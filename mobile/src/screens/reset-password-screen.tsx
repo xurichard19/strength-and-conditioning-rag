@@ -29,7 +29,7 @@ function ResetFeedback({ recovery, error }: { recovery: boolean; error: string |
   return (
     <>
       {!recovery ? <View style={[styles.feedback, { backgroundColor: colors.tintSoft }]}><AppText tone="tint" style={styles.feedbackText}>Open this screen from the recovery link in your email.</AppText></View> : null}
-      {error ? <View accessibilityRole="alert" style={[styles.feedback, { backgroundColor: `${colors.danger}12` }]}><AppText style={[styles.feedbackText, { color: colors.danger }]}>{error}</AppText></View> : null}
+      {error ? <View accessibilityRole="alert" style={[styles.feedback, styles.error, { backgroundColor: colors.card, borderLeftColor: colors.danger }]}><AppText style={[styles.feedbackText, { color: colors.danger }]}>{error}</AppText></View> : null}
     </>
   );
 }
@@ -97,4 +97,5 @@ const styles = StyleSheet.create({
   input: { flex: 1, height: 55, fontFamily: fonts.regular, fontSize: 15 }, eyeButton: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
   requirements: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }, requirement: { fontSize: 11, lineHeight: 16, marginRight: 8 },
   feedback: { borderRadius: 13, paddingHorizontal: 12, paddingVertical: 10 }, feedbackText: { fontSize: 12, lineHeight: 17 },
+  error: { borderLeftWidth: 3 },
 });

@@ -91,7 +91,8 @@ function FeedbackMessage({ feedback }: { feedback: AuthFeedback }) {
   useAnnouncement(feedback?.text);
   if (!feedback) return null;
   const color = feedback.kind === 'error' ? colors.danger : colors.success;
-  return <View accessibilityRole="alert" style={[styles.feedback, { backgroundColor: `${color}12` }]}><AppText style={[styles.feedbackText, { color }]}>{feedback.text}</AppText></View>;
+  // A plain card keeps red text at 5.5:1; the old 7% red tint dropped it below 4.5:1.
+  return <View accessibilityRole="alert" style={[styles.feedback, { backgroundColor: colors.card, borderLeftColor: color }]}><AppText style={[styles.feedbackText, { color }]}>{feedback.text}</AppText></View>;
 }
 
 function ConfigurationMessage() {
@@ -144,7 +145,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, height: 55, paddingRight: 12, fontFamily: fonts.regular, fontSize: 15 },
   eyeButton: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
   hint: { marginTop: 8, marginLeft: 2, fontSize: 11, lineHeight: 16 },
-  feedback: { borderRadius: 13, paddingHorizontal: 12, paddingVertical: 10 },
+  feedback: { borderRadius: 13, borderLeftWidth: 3, paddingHorizontal: 12, paddingVertical: 10 },
   feedbackText: { fontSize: 12, lineHeight: 17 },
   forgotButton: { minHeight: 44, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6 },
   smallAction: { fontSize: 13, lineHeight: 17 },
