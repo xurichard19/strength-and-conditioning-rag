@@ -127,7 +127,7 @@ function OnboardingFlow() {
         </ScrollView>
         {reviewing ? (
           <View style={styles.reviewFooter}>
-            <PrimaryButton loading={saving} onPress={() => void finish()}>{editing ? 'Save changes' : 'Save and open chat'}</PrimaryButton>
+            <PrimaryButton loading={saving} onPress={() => void finish()}>{editing ? 'Save changes' : 'Save my answers'}</PrimaryButton>
             <SecondaryButton disabled={saving} onPress={() => move(QUESTION_IDS.length)}>Back to my answers</SecondaryButton>
           </View>
         ) : (

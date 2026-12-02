@@ -270,7 +270,7 @@ test('duration wheel choice survives navigation and is shown in hours before sav
   assert.equal(wheel().props.minutes, 105);
   f.press('Next'); f.press('Next'); f.press('0'); f.press('Next'); f.press('Review answers');
   assert.ok(f.text('3 days · 1 hour 45 min\nMon · Wed · Fri'));
-  f.press('Save and open chat'); f.complete(true); await new Promise(setImmediate);
+  f.press('Save my answers'); f.complete(true); await new Promise(setImmediate);
   assert.equal(f.saves[0].answers.sessionMinutes, 105);
 });
 
@@ -283,7 +283,7 @@ test('notes and unsent text survive review and save once; a failed save can be r
   f.press('Review answers'); f.press('Back to my answers');
   assert.ok(f.text('Shoulder discomfort overhead'));
   f.press('Review answers');
-  const save = f.button('Save and open chat').props.onPress;
+  const save = f.button('Save my answers').props.onPress;
   save(); save();
   assert.equal(f.saves.length, 1);
   assert.deepEqual(plain(f.saves[0].answers.notes), ['I have some discomfort', 'Shoulder discomfort overhead']);
@@ -292,7 +292,7 @@ test('notes and unsent text survive review and save once; a failed save can be r
   f.state.notice = 'Unable to save'; f.complete(false); await new Promise(setImmediate);
   assert.ok(f.text('Unable to save'));
   assert.deepEqual(f.paths, []);
-  f.press('Save and open chat'); f.complete(true); await new Promise(setImmediate);
+  f.press('Save my answers'); f.complete(true); await new Promise(setImmediate);
   assert.deepEqual(f.paths, ['/(tabs)/today']);
 });
 
