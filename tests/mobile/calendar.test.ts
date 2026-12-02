@@ -91,7 +91,6 @@ function fixture(sessions: TestModule[] = [], state: TestModule = {}, today = '2
     '@/components/calendar-day-actions': { CalendarDayActions: 'day-actions' },
     '@/components/sports-workout-details': { SportsWorkoutDetails: 'sport-details' },
     '@/components/workout-details': { WorkoutDetails: 'workout-details' },
-    '@/data/mock': { milestones: [{ text: 'First time squatting 60 kg', when: '12 Aug' }] },
     '@/lib/calendar': calendar,
     '@/lib/dates': { todayIso: () => today, isToday: date => date === today, formatDay: date => calendar.calendarLabel(date, { weekday: 'short' }) },
     '@/state/app-context': { useApp: () => ({ sessions, colors, authSession: owner ? { user: { id: owner } } : null, block: { week: 3, of: 8, name: 'Strength' }, refreshPreview: refresh }) },
@@ -138,7 +137,7 @@ test('Today features only planned workouts and opens real details for every work
   assert.equal(nodes(screen.render()).filter(node => node.type === 'primary').length, 1);
   assert.match(screen.text(), /Squat/);
   assert.doesNotMatch(screen.text(), /Tomorrow|Old plan|deleted|Move|No workout today|training preview|Ease this week/);
-  assert.match(screen.text(), /Recent progress.*First time squatting 60 kg.*A milestone from .*12 Aug/);
+  assert.doesNotMatch(screen.text(), /Recent progress|milestone/, 'no demo progress is presented as the user\'s own');
   screen.click('Start Strength');
   assert.equal(screen.details()?.type, 'workout-details');
   assert.equal(screen.details()?.props.session.exercises[0].prescriptions[0], 'Set 1 · 8 reps');

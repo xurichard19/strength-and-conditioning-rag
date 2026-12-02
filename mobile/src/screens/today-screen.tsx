@@ -1,11 +1,10 @@
-import { Activity, Check, ChevronRight, Dumbbell, Moon, Sparkles } from 'lucide-react-native';
+import { Activity, Check, ChevronRight, Dumbbell, Moon } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 
 import { SportsWorkoutDetails } from '@/components/sports-workout-details';
 import { WorkoutDetails } from '@/components/workout-details';
 import { AppText, Card, PrimaryButton, Screen, SecondaryButton, SectionTitle } from '@/components/ui';
-import { milestones } from '@/data/mock';
 import { calendarLabel, calendarTime, shiftDays, type CalendarEntry } from '@/lib/calendar';
 import { todayIso } from '@/lib/dates';
 import { useApp } from '@/state/app-context';
@@ -90,14 +89,6 @@ export default function TodayScreen() {
       <AppText style={styles.restTitle}>No workout today.</AppText>
       <AppText tone="secondary" style={styles.body}>Take it easy and enjoy a little recovery.</AppText>
     </Card> : null}
-    <SectionTitle>Recent progress</SectionTitle>
-    <Card style={styles.row}>
-      <View style={[styles.milestoneIcon, { backgroundColor: colors.tintSoft }]}><Sparkles color={colors.tintText} size={20} /></View>
-      <View style={styles.copy}>
-        <AppText weight="semibold">{milestones[0].text}</AppText>
-        <AppText tone="secondary" style={styles.caption}>A milestone from {milestones[0].when}</AppText>
-      </View>
-    </Card>
     {selected && opened ? selected.kind === 'sport'
       ? <SportsWorkoutDetails key={`${opened.userId}:${opened.id}`} session={selected} userId={opened.userId} onClose={() => setOpened(null)} />
       : <WorkoutDetails session={selected} onClose={() => setOpened(null)} /> : null}
@@ -117,7 +108,6 @@ const styles = StyleSheet.create({
   number: { width: 22, fontSize: 11, fontVariant: ['tabular-nums'] },
   compact: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18 },
   compactTitle: { fontSize: 16, lineHeight: 22 },
-  milestoneIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   rest: { alignItems: 'center', gap: 12, paddingVertical: 30 },
   restTitle: { fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
   pressed: { opacity: 0.7 },
