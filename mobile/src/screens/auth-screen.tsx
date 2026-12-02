@@ -74,7 +74,9 @@ export default function AuthScreen() {
     if (!result.ok) setFeedback({ kind: 'error', text: result.message });
   };
 
-  const canSubmit = Boolean(email.trim()) && (mode === 'reset' || password.length >= 6) && liveApiConfigured;
+  // New passwords follow the reset rule; existing accounts may predate it, so sign-in only needs one.
+  const passwordReady = mode === 'reset' || (mode === 'sign-up' ? password.length >= 8 : password.length > 0);
+  const canSubmit = Boolean(email.trim()) && passwordReady && liveApiConfigured;
   const content = screenCopy[mode];
 
   return (

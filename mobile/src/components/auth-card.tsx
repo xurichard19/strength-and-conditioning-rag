@@ -78,10 +78,10 @@ function PasswordField({ mode, value, visible, canSubmit, onChange, onToggle, on
       <AppText weight="medium" style={styles.label}>Password</AppText>
       <View style={[styles.inputShell, { backgroundColor: colors.card, borderColor: colors.controlBorder }]}>
         <LockKeyhole color={colors.textTertiary} size={18} />
-        <TextInput accessibilityLabel="Password" autoCapitalize="none" autoComplete={creating ? 'new-password' : 'current-password'} secureTextEntry={!visible} value={value} onChangeText={onChange} onSubmitEditing={() => { if (canSubmit) onSubmit(); }} placeholder={creating ? 'At least 6 characters' : 'Your password'} placeholderTextColor={colors.textTertiary} style={[styles.input, { color: colors.text }]} />
+        <TextInput accessibilityLabel="Password" autoCapitalize="none" autoComplete={creating ? 'new-password' : 'current-password'} secureTextEntry={!visible} value={value} onChangeText={onChange} onSubmitEditing={() => { if (canSubmit) onSubmit(); }} placeholder={creating ? 'At least 8 characters' : 'Your password'} placeholderTextColor={colors.textTertiary} style={[styles.input, { color: colors.text }]} />
         <Pressable accessibilityRole="button" accessibilityLabel={visible ? 'Hide password' : 'Show password'} onPress={onToggle} style={styles.eyeButton}>{visible ? <EyeOff color={colors.textSecondary} size={18} /> : <Eye color={colors.textSecondary} size={18} />}</Pressable>
       </View>
-      <AppText tone="secondary" style={styles.hint}>{creating ? 'Use at least 6 characters.' : 'Use your existing Arcel credentials.'}</AppText>
+      <AppText tone="secondary" style={styles.hint}>{creating ? 'Use at least 8 characters.' : 'Use your existing Arcel credentials.'}</AppText>
     </View>
   );
 }
