@@ -100,7 +100,6 @@ function SportsWorkoutEditor({ id, userId }: { id: string; userId: string }) {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let current = true;
-    setError(null);
     backendFor(userId).getSportsWorkout(id).then(row => { if (current) setExisting(row); })
       .catch(failure => { if (current) setError(errorMessage(failure, 'Could not load this workout.')); });
     return () => { current = false; };
@@ -108,7 +107,7 @@ function SportsWorkoutEditor({ id, userId }: { id: string; userId: string }) {
   useAnnouncement(error);
   if (error) return <Card style={styles.loadError}>
     <AppText>{error}</AppText>
-    <SecondaryButton onPress={() => setAttempt(value => value + 1)}>Try again</SecondaryButton>
+    <SecondaryButton onPress={() => { setError(null); setAttempt(value => value + 1); }}>Try again</SecondaryButton>
   </Card>;
   if (!existing) return <ActivityIndicator accessibilityLabel="Loading workout" color={colors.tint} style={styles.loading} />;
   return <SportsWorkoutForm date={existing.scheduled_date} userId={userId} existing={existing} />;
