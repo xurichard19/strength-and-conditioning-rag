@@ -14,6 +14,7 @@ import { MessageTextSelection, messageTextProps } from '@/components/message-tex
 import { quickQuestions } from '@/data/mock';
 import { fonts } from '@/design/tokens';
 import type { ChatMessage, ChatSource } from '@/domain/types';
+import { useAnnouncement } from '@/lib/a11y';
 import { webUrl } from '@/lib/links';
 import { useApp } from '@/state/app-context';
 
@@ -224,6 +225,7 @@ function ChatHeader({ onMenu, onOptions, compact, onExpand, onClose }: WindowCon
 function ChatHistory({ context, compact, onSelectText }: { context?: string; compact?: boolean; onSelectText: (message: ChatMessage) => void }) {
   const { colors, chatMessages, chatBusy, chatLoading, chatError, hasOlderMessages, refreshChat } = useApp();
   const busy = chatBusy || chatLoading;
+  useAnnouncement(chatError);
   return <>
     {chatError ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => void refreshChat()} style={[styles.historyNotice, { backgroundColor: colors.fill }]}><AppText style={styles.historyNoticeText}>{chatError} Tap to reload.</AppText></Pressable> : null}
     {hasOlderMessages ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => void refreshChat(true)} style={styles.historyMore}><AppText tone="tint" style={styles.historyNoticeText}>Load older messages</AppText></Pressable> : null}

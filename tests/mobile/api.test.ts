@@ -583,6 +583,7 @@ function providerFixture(apiOverrides: Record<string, (...args: TestValue[]) => 
     },
   } satisfies Stubs;
   const calls: TestValue[] = [];
+  const announcements: string[] = [];
   const api = {
     getProfile: async () => ({ id: 'user-a', display_name: 'Ada', timezone: 'UTC' }),
     getOnboarding: async () => null,
@@ -600,6 +601,7 @@ function providerFixture(apiOverrides: Record<string, (...args: TestValue[]) => 
   const provider = load('state/app-context.tsx', {
     react: hooks, 'react/jsx-runtime': { jsx: (_type, props) => (value = props.value) },
     'expo-crypto': { randomUUID },
+    '@/lib/a11y': { announce: (message: string) => announcements.push(message) },
     './chat-cache': { createChatCache },
     './calendar-cache': { createCalendarCache },
     'expo-haptics': {},
@@ -626,7 +628,7 @@ function providerFixture(apiOverrides: Record<string, (...args: TestValue[]) => 
       await new Promise(resolve => setImmediate(resolve));
     }
   }
-  return { flush, calls, get value() { return value; }, auth: (...args: TestValue[]) => authListener(...args),
+  return { flush, calls, announcements, get value() { return value; }, auth: (...args: TestValue[]) => authListener(...args),
     get pendingTimers() { return timers.size; },
     advance(milliseconds: number) {
       now += milliseconds;
@@ -840,6 +842,7 @@ test('streamed text appears immediately, then publishes bursts at most once per 
   assert.equal(f.value.chatMessages.at(-1)!.pending, false);
   assert.equal(f.value.chatBusy, false);
   assert.equal(f.pendingTimers, 0);
+  assert.deepEqual(f.announcements, ['Arcel replied.'], 'screen readers hear when the reply is done');
   const completed = f.value.chatMessages;
   f.advance(100); await f.flush();
   assert.equal(f.value.chatMessages, completed);
@@ -859,6 +862,7 @@ test('a failed stream immediately flushes queued text and leaves no delayed publ
   assert.equal(f.value.chatBusy, false);
   assert.equal(f.value.chatError, 'interrupted');
   assert.equal(f.pendingTimers, 0);
+  assert.deepEqual(f.announcements, [], 'a failed reply is not announced as a reply; the chat screen announces the error');
 });
 
 test('switching conversations cancels display work but retains all buffered reply text', async () => {
@@ -1131,7 +1135,7 @@ function chatScreenFixture(provider: ReturnType<typeof providerFixture>) {
     '@/components/message-text-selection': { messageTextProps: () => ({}) },
     '@/components/conversation-menu': { ConversationSidebar: 'sidebar', ConversationActions: 'options' },
     '@/data/mock': { quickQuestions: [] }, '@/design/tokens': { fonts: {}, radius: {} },
-    '@/lib/links': { webUrl }, '@/state/app-context': { useApp: () => provider.value },
+    '@/lib/links': { webUrl }, '@/lib/a11y': { useAnnouncement: () => {} }, '@/state/app-context': { useApp: () => provider.value },
   });
   const render = () => { cursor = 0; return screen.default(); };
   function find(predicate: (node: TestNode) => boolean) {
@@ -1444,7 +1448,7 @@ test('sidebar owns its modal safe area without adding a second top inset', () =>
     'react-native': { Modal: 'modal', View: 'view', StyleSheet: { create: value => value } },
     'react-native-safe-area-context': { SafeAreaProvider: 'safe-provider', SafeAreaView: 'safe-view' },
     '@/design/tokens': { fonts: {} },
-    '@/lib/errors': {}, './ui': {}, '@/state/app-context': { useApp: () => ({ colors: {}, conversations: [] }) },
+    '@/lib/errors': {}, '@/lib/a11y': { useAnnouncement: () => {} }, './ui': {}, '@/state/app-context': { useApp: () => ({ colors: {}, conversations: [] }) },
   });
   const modal = ConversationSidebar({ onClose() {}, onSelect() {} });
   const provider = modal.props.children;
@@ -1463,7 +1467,7 @@ test('sidebar pull refresh dims all content even when empty, forces a read, and 
     react: { useState: () => [refreshing, (value: boolean) => { refreshing = value; }], useRef: () => ref },
     'react/jsx-runtime': { jsx, jsxs: jsx }, 'lucide-react-native': {},
     'react-native': { FlatList: 'list', RefreshControl: 'refresh', StyleSheet: { create: value => value } },
-    'react-native-safe-area-context': {}, '@/lib/errors': {}, './ui': {},
+    'react-native-safe-area-context': {}, '@/lib/errors': {}, '@/lib/a11y': { useAnnouncement: () => {} }, './ui': {},
     '@/design/tokens': { fonts: {} },
     '@/state/app-context': { useApp: () => ({ colors: {}, conversations: [],
       refreshConversations: async (older: boolean, force: boolean) => {

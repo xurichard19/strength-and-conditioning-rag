@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText, PrimaryButton } from '@/components/ui';
 import { fonts, radius } from '@/design/tokens';
+import { useAnnouncement } from '@/lib/a11y';
 import { useApp } from '@/state/app-context';
 
 function PasswordRequirements({ password, confirmation }: { password: string; confirmation: string }) {
@@ -24,6 +25,7 @@ function PasswordRequirements({ password, confirmation }: { password: string; co
 
 function ResetFeedback({ recovery, error }: { recovery: boolean; error: string | null }) {
   const { colors } = useApp();
+  useAnnouncement(error);
   return (
     <>
       {!recovery ? <View style={[styles.feedback, { backgroundColor: colors.tintSoft }]}><AppText tone="tint" style={styles.feedbackText}>Open this screen from the recovery link in your email.</AppText></View> : null}

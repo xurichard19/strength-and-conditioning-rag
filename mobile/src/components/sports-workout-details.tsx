@@ -2,6 +2,7 @@ import { Activity, CalendarDays, Clock3, Ellipsis, FileText, Gauge, Timer, Trash
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAnnouncement } from '@/lib/a11y';
 import { calendarLabel, calendarTime, type CalendarEntry } from '@/lib/calendar';
 import { errorMessage } from '@/lib/errors';
 import { backendFor } from '@/services/api';
@@ -60,6 +61,7 @@ export function SportsWorkoutDetails({ session, userId, onClose }: {
   const [action, setAction] = useState<'details' | 'menu' | 'delete'>('details');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error);
   const pending = useRef(false);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);

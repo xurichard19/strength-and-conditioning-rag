@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SelectionField } from '@/components/selection-field';
 import { AppText, Card, PrimaryButton } from '@/components/ui';
 import { fonts } from '@/design/tokens';
+import { useAnnouncement } from '@/lib/a11y';
 import { calendarLabel } from '@/lib/calendar';
 import { errorMessage } from '@/lib/errors';
 import { durationOptions, intensityOptions, sportsWorkoutInput, sportOptions, startTimeOptions, validScheduledDate } from '@/lib/sports-workout';
@@ -33,6 +34,9 @@ function SportsWorkoutForm({ date, userId }: { date: string; userId: string }) {
   const [saved, setSaved] = useState<SportsWorkout | null>(null);
   const submitting = useRef(false);
   const submissionId = useRef<string | null>(null);
+  // The error already has an Android live region; the saved card replaces the form silently.
+  useAnnouncement(error, true);
+  useAnnouncement(saved ? 'Sports workout saved.' : null);
 
   const save = async () => {
     if (submitting.current || saved) return;

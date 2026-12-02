@@ -217,6 +217,7 @@ function fixture(editing = false, savedAnswers: Answers = {}) {
     '@/design/tokens': { fonts: {}, radius: {}, shadow: {} },
     '@/lib/onboarding': { ...onboarding, TRAINING_DAYS: [...onboarding.TRAINING_DAYS], SPORTS: [...onboarding.SPORTS], QUESTION_IDS: [...onboarding.QUESTION_IDS] },
     '@/lib/session-duration': { ...sessionDuration, SESSION_DURATIONS: [...sessionDuration.SESSION_DURATIONS] },
+    '@/lib/a11y': { useAnnouncement: () => {} },
     '@/state/app-context': { useApp: () => state },
   } satisfies Stubs;
   const { default: Screen } = load('screens/onboarding-screen.tsx', modules);

@@ -78,6 +78,7 @@ function formFixture(write: (input: SportsWorkoutInput) => Promise<unknown>, dat
     'lucide-react-native': {}, '@/design/tokens': { fonts: {} },
     '@/components/ui': { AppText: 'text', Card: 'card', PrimaryButton: 'save' },
     '@/components/selection-field': { SelectionField: 'field' },
+    '@/lib/a11y': { useAnnouncement: () => {} },
     '@/lib/calendar': calendar, '@/lib/sports-workout': options,
     '@/lib/errors': { errorMessage: (error, fallback) => error.message || fallback },
     '@/services/api': { backendFor: owner => ({ createSportsWorkout: async (input: SportsWorkoutInput) => { calls.push({ owner, input }); return write(input); } }) },
@@ -231,7 +232,7 @@ function detailFixture(write: () => Promise<unknown>, fields: TestModule = {}) {
     'expo-linear-gradient': { LinearGradient: 'gradient' },
     'react-native': { View: 'view', Pressable: 'button', ScrollView: 'scroll', StyleSheet: { create: value => value } },
     './action-sheet': { ActionSheet: 'sheet' }, './ui': { AppText: 'text', PrimaryButton: 'button', SecondaryButton: 'button' },
-    '@/lib/calendar': calendar, '@/lib/errors': { errorMessage: error => error.message },
+    '@/lib/calendar': calendar, '@/lib/errors': { errorMessage: error => error.message }, '@/lib/a11y': { useAnnouncement: () => {} },
     '@/services/api': { backendFor: owner => ({ deleteSportsWorkout: async (id: string) => { calls.push({ owner, id }); return write(); } }) },
     '@/state/app-context': { useApp: () => ({ colors: { endurance: '#63E6E2' }, invalidateCalendar: (...args: string[]) => invalidations.push(args) }) },
   });

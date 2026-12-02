@@ -8,6 +8,7 @@ import { AppState, Platform, useColorScheme } from 'react-native';
 import { palettes, type ColorScheme, type Palette, type ThemeMode } from '@/design/tokens';
 import { currentBlock, defaultProfile, initialWeek, initialProposal } from '@/data/mock';
 import type { ChatMessage, ChatMode, Effort, Profile, Proposal, ProgressMetric, Session } from '@/domain/types';
+import { announce } from '@/lib/a11y';
 import { errorMessage } from '@/lib/errors';
 import {
   backendFor, deviceTimezone, getAuthSession, profileFromApi, sessionFromAuthUrl,
@@ -602,6 +603,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       savedReply = true;
       run.confirmed = true;
       run.rows[1] = { ...run.rows[1], id: savedId, pending: false };
+      announce('Arcel replied.');
     } catch (error) {
       if (!current()) return;
       run.error = errorMessage(error, 'Chat failed. Reopen the conversation to load saved messages.');

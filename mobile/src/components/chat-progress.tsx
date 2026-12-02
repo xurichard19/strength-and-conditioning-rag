@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
 import type { ChatStage } from '@/domain/types';
+import { useAnnouncement } from '@/lib/a11y';
 import { useApp } from '@/state/app-context';
 import { AppText } from './ui';
 
@@ -30,6 +31,8 @@ export function ChatProgress({ stage }: { stage?: ChatStage }) {
     return () => { animation.stop(); phase.setValue(0); };
   }, [phase, reduceMotion]));
   const label = labels[stage ?? 'thinking'];
+  // Android reads the live region below; iOS has none, so announce each stage there.
+  useAnnouncement(`${label}…`, true);
   return <View accessible accessibilityLabel={`${label}…`} accessibilityLiveRegion="polite" style={styles.progress}>
     <AppText tone="secondary" style={styles.label}>{label}</AppText>
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.dots}>

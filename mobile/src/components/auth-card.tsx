@@ -2,6 +2,7 @@ import { ArrowLeft, Eye, EyeOff, KeyRound, LockKeyhole, Mail } from 'lucide-reac
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { fonts, radius } from '@/design/tokens';
+import { useAnnouncement } from '@/lib/a11y';
 import { liveApiConfigured } from '@/services/api';
 import { useApp } from '@/state/app-context';
 
@@ -87,6 +88,7 @@ function PasswordField({ mode, value, visible, canSubmit, onChange, onToggle, on
 
 function FeedbackMessage({ feedback }: { feedback: AuthFeedback }) {
   const { colors } = useApp();
+  useAnnouncement(feedback?.text);
   if (!feedback) return null;
   const color = feedback.kind === 'error' ? colors.danger : colors.success;
   return <View accessibilityRole="alert" style={[styles.feedback, { backgroundColor: `${color}12` }]}><AppText style={[styles.feedbackText, { color }]}>{feedback.text}</AppText></View>;

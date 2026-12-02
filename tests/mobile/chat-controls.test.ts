@@ -8,6 +8,7 @@ function fixture(reduceMotion = false) {
   let starts = 0; let stops = 0; let dismissals = 0; let removals = 0; let resets = 0;
   let timing!: TestModule;
   let chatMode = 'quick';
+  const announced: [string, boolean | undefined][] = [];
   const modules = {
     react: {
       useState: initial => {
@@ -38,6 +39,7 @@ function fixture(reduceMotion = false) {
       Easing: { linear: 'linear' },
     },
     './ui': { AppText: 'text' }, './glass-surface': { GlassBackdrop: 'glass-backdrop' },
+    '@/lib/a11y': { useAnnouncement: (message: string, iosOnly?: boolean) => { announced.push([message, iosOnly]); } },
     '@/state/app-context': { useApp: () => ({ colors: {}, chatMode,
       setChatMode: (value: string) => { chatMode = value; } }) },
   } satisfies Stubs;
@@ -46,7 +48,7 @@ function fixture(reduceMotion = false) {
     render: (component: TestValue, props: TestModule = {}) => { cursor = 0; return nodes(component(props)); },
     mount: () => effects[0](), focus: () => focus(),
     reduce: (value: boolean) => reduced(value),
-    counts: () => ({ starts, stops, dismissals, removals, resets }), timing: () => timing,
+    counts: () => ({ starts, stops, dismissals, removals, resets }), timing: () => timing, announced,
   };
 }
 
@@ -98,6 +100,7 @@ test('each pre-answer stage announces its label without exposing decorative cont
     assert.equal(tree[0].props.accessibilityLabel, label);
     assert.equal(tree[0].props.accessibilityLiveRegion, 'polite');
     assert.ok(tree.some(node => node.props.importantForAccessibility === 'no-hide-descendants'));
+    assert.deepEqual(f.announced.at(-1), [label, true], 'iOS hears each stage; Android keeps its live region');
   }
 });
 

@@ -30,7 +30,7 @@ const modules: TestModule = {
   },
   'expo-linking': { openURL: async (url: string) => { openedUrls.push(url); } }, 'expo-linear-gradient': {}, 'lucide-react-native': { ArrowUpRight: 'external-arrow' }, 'react-native-safe-area-context': {},
   '@/state/app-context': { useApp: () => app }, '@/design/tokens': { fonts: {}, radius: {}, shadow: {} },
-  '@/lib/errors': {}, '@/lib/links': {}, '@/data/mock': { quickQuestions: [] }, '@/components/conversation-menu': {},
+  '@/lib/errors': {}, '@/lib/links': {}, '@/lib/a11y': { useAnnouncement: () => {} }, '@/data/mock': { quickQuestions: [] }, '@/components/conversation-menu': {},
   '@/components/chat-mode-selector': { ChatModeSelector: 'mode-selector' },
   '@/components/chat-progress': { ChatProgress: 'progress' },
 } satisfies Stubs;

@@ -14,6 +14,7 @@ import {
   BALANCE_LABELS, onboardingDraft, onboardingSubmission, QUESTION_IDS, questionError,
   SPORTS, TRAINING_DAYS, VENUE_LABELS, type OnboardingDraft, type QuestionId, type Venue,
 } from '@/lib/onboarding';
+import { useAnnouncement } from '@/lib/a11y';
 import { formatSessionDuration } from '@/lib/session-duration';
 import { useApp } from '@/state/app-context';
 
@@ -61,6 +62,8 @@ function OnboardingFlow() {
   useEffect(() => {
     if (shouldRedirect) router.replace('/(tabs)/today');
   }, [shouldRedirect]);
+  useAnnouncement(validation);
+  useAnnouncement(reviewing ? notice : null);
 
   const move = (to: number) => {
     Keyboard.dismiss();

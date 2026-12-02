@@ -4,6 +4,7 @@ import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pre
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { fonts } from '@/design/tokens';
+import { useAnnouncement } from '@/lib/a11y';
 import { errorMessage } from '@/lib/errors';
 import { useApp } from '@/state/app-context';
 import { AppText, PrimaryButton, SecondaryButton } from './ui';
@@ -34,6 +35,7 @@ export function ConversationActions({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error);
   const perform = async () => {
     if (busy || action === 'menu') return;
     setBusy(true); setError(null);
