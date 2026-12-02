@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState, Platform, useColorScheme } from 'react-native';
 
 import { palettes, type ColorScheme, type Palette, type ThemeMode } from '@/design/tokens';
-import { currentBlock, defaultProfile, initialWeek, initialProposal, progressMetrics } from '@/data/mock';
+import { currentBlock, defaultProfile, initialWeek, initialProposal } from '@/data/mock';
 import type { ChatMessage, ChatMode, Effort, Profile, Proposal, ProgressMetric, Session } from '@/domain/types';
 import { errorMessage } from '@/lib/errors';
 import {
@@ -617,7 +617,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value: AppContextValue = {
     chatDraft, chatMode, setChatMode,
     hydrated, accountReady, accountError, passwordRecovery, profile, onboardingAnswers,
-    sessions, proposal, block: currentBlock, metrics: progressMetrics, authSession,
+    // Progress tracking is not connected yet; demo numbers must never read as the user's own.
+    sessions, proposal, block: currentBlock, metrics: [], authSession,
     previewMode: true, colors, colorScheme, notice, chatMessages, chatBusy, chatError,
     chatLoading, hasOlderMessages, refreshChat, finishOnboarding,
     conversations, conversationsLoading, conversationsError, hasOlderConversations, refreshConversations, openConversation,

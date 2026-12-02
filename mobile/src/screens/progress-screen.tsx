@@ -53,7 +53,11 @@ export default function ProgressScreen() {
   const maxSessions = 5;
   const sessionCount = consistency.reduce((total, week) => total + week.strength + week.cardio, 0);
 
-  if (!metrics.length) return <Screen title="Progress" onRefresh={refreshPreview}><Card><AppText>No training history yet. Progress tracking is not connected in this build.</AppText></Card></Screen>;
+  if (!metrics.length) return <Screen title="Progress" onRefresh={refreshPreview} preview={false}><Card style={styles.empty}>
+    <TrendingUp color={colors.textSecondary} size={26} strokeWidth={1.5} />
+    <AppText style={styles.emptyTitle}>Progress is coming soon.</AppText>
+    <AppText tone="secondary" style={styles.emptyCopy}>Once you can log workouts, your trends and milestones will show up here.</AppText>
+  </Card></Screen>;
 
   return (
     <Screen title="Progress" subtitle="A longer view of your training." onRefresh={refreshPreview}>
@@ -101,6 +105,9 @@ export default function ProgressScreen() {
 }
 
 const styles = StyleSheet.create({
+  empty: { alignItems: 'center', gap: 12, paddingVertical: 30 },
+  emptyTitle: { fontSize: 22, lineHeight: 28, letterSpacing: -0.4, textAlign: 'center' },
+  emptyCopy: { fontSize: 14, lineHeight: 22, textAlign: 'center' },
   consistencyHeader: { gap: 3, marginBottom: 22 },
   consistencyValue: { fontSize: 34, lineHeight: 42, letterSpacing: -1, fontVariant: ['tabular-nums'] },
   legend: { flexDirection: 'row', gap: 20, marginBottom: 14 },
