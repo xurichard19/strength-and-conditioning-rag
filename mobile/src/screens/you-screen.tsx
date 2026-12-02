@@ -4,12 +4,13 @@ import { StyleSheet, View } from 'react-native';
 
 import { PolicyLinks } from '@/components/policy-links';
 import { AppText, Card, ChoiceChip, DisclosureRow, Screen, SectionTitle } from '@/components/ui';
-import { rememberedNotes } from '@/data/mock';
 import type { ThemeMode } from '@/design/tokens';
+import { onboardingNotes } from '@/lib/onboarding';
 import { useApp } from '@/state/app-context';
 
 export default function YouScreen() {
-  const { colors, profile, setThemeMode, refreshLiveData } = useApp();
+  const { colors, profile, onboardingAnswers, setThemeMode, refreshLiveData } = useApp();
+  const notes = onboardingNotes(onboardingAnswers);
   const themes: { label: string; value: ThemeMode }[] = [{ label: 'System', value: 'system' }, { label: 'Light', value: 'light' }, { label: 'Dark', value: 'dark' }];
   return (
     <Screen title={profile.displayName.trim() || 'You'} subtitle="Your training, on your terms." onRefresh={refreshLiveData} preview={false}>
@@ -32,12 +33,12 @@ export default function YouScreen() {
 
       <SectionTitle>What Arcel remembers</SectionTitle>
       <Card style={styles.notesCard}>
-        {rememberedNotes.map((note, index) => (
-          <View key={note.text} style={[styles.note, index < rememberedNotes.length - 1 && { borderBottomColor: colors.separator, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+        {notes.length ? notes.map((note, index) => (
+          <View key={`${index}-${note}`} style={[styles.note, index < notes.length - 1 && { borderBottomColor: colors.separator, borderBottomWidth: StyleSheet.hairlineWidth }]}>
             <ShieldCheck color={colors.textTertiary} size={18} strokeWidth={1.5} />
-            <View style={styles.copy}><AppText style={styles.noteText}>{note.text}</AppText><AppText tone="secondary" style={styles.noteWhen}>{note.when}</AppText></View>
+            <View style={styles.copy}><AppText style={styles.noteText}>{note}</AppText></View>
           </View>
-        ))}
+        )) : <AppText tone="secondary" style={[styles.note, styles.noteText]}>Nothing yet. Notes you add during setup show up here.</AppText>}
       </Card>
 
       <SectionTitle>Settings</SectionTitle>
@@ -72,6 +73,5 @@ const styles = StyleSheet.create({
   note: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 18 },
   copy: { flex: 1 },
   noteText: { fontSize: 14, lineHeight: 22 },
-  noteWhen: { fontSize: 11, lineHeight: 16, marginTop: 6 },
   settingsCard: { paddingVertical: 0 },
 });

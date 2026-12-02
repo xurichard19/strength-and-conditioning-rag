@@ -42,6 +42,14 @@ export function balanceValue(balance: Balance): number {
   return BALANCES.indexOf(balance) * BALANCE_STEP;
 }
 
+/** Saved free-text notes; earlier versions stored a single `note` string. */
+export function onboardingNotes(answers: Answers): string[] {
+  if (Array.isArray(answers.notes)) {
+    return answers.notes.filter((note): note is string => typeof note === 'string' && Boolean(note.trim()));
+  }
+  return typeof answers.note === 'string' && answers.note.trim() ? [answers.note.trim()] : [];
+}
+
 /** Opening setup is read-only. Legacy completion remains valid until the user chooses to save. */
 export function onboardingDraft(profile: Profile, answers: Answers): OnboardingDraft {
   const balance = BALANCES.find(value => value === answers.balance)
@@ -58,9 +66,7 @@ export function onboardingDraft(profile: Profile, answers: Answers): OnboardingD
     // The old experience bands do not tell us an exact fortnight count.
     lifts14: typeof answers.lifts14 === 'number' && Number.isInteger(answers.lifts14) && answers.lifts14 >= 0
       ? Math.min(6, answers.lifts14) : profile.onboardingComplete ? null : 2,
-    notes: Array.isArray(answers.notes)
-      ? answers.notes.filter((note): note is string => typeof note === 'string' && Boolean(note.trim()))
-      : typeof answers.note === 'string' && answers.note.trim() ? [answers.note.trim()] : [],
+    notes: onboardingNotes(answers),
   };
 }
 

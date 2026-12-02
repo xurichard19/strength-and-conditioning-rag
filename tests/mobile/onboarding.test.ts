@@ -53,6 +53,12 @@ test('v2 saves the actual questions, typed notes, and a consistent profile that 
   assert.deepEqual(plain(reopened.notes), plain(result.answers.notes));
 });
 
+test('saved notes are read the same way by onboarding and the You tab', () => {
+  assert.deepEqual(plain(onboarding.onboardingNotes({ notes: [' Knee is fine ', '', 3, 'Travel weeks'] })), [' Knee is fine ', 'Travel weeks']);
+  assert.deepEqual(plain(onboarding.onboardingNotes({ note: '  Legacy note  ' })), ['Legacy note']);
+  assert.deepEqual(plain(onboarding.onboardingNotes({})), []);
+});
+
 test('required choices are checked while goals and notes remain optional', () => {
   const draft = onboarding.onboardingDraft(profile, {});
   assert.ok(onboarding.questionError('sport', draft));
