@@ -54,3 +54,45 @@ test('after a password reset the screen opens on Sign in, matching its message',
   assert.equal(screen.card().mode, 'sign-in');
   assert.match(screen.card().feedback.text, /Sign in with your new password/);
 });
+
+function authCard(mode: 'sign-in' | 'sign-up' | 'reset') {
+  const refs: TestValue[] = []; let cursor = 0; let submits = 0;
+  const { AuthCard } = load('components/auth-card.tsx', {
+    react: { useRef: initial => { const index = cursor++; return refs[index] ??= { current: initial }; } },
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
+    'lucide-react-native': {},
+    'react-native': { Pressable: 'button', TextInput: 'input', View: 'view', StyleSheet: { create: (styles: TestModule) => styles, hairlineWidth: 1 } },
+    '@/design/tokens': { fonts: {}, radius: {} },
+    '@/lib/a11y': { useAnnouncement: () => {} },
+    '@/services/api': { liveApiConfigured: true },
+    '@/state/app-context': { useApp: () => ({ colors: {} }) },
+    './ui': { AppText: 'text', PrimaryButton: 'primary' },
+  });
+  const expand = (node: TestValue): TestValue => {
+    if (!node || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') return expand(node.type(node.props));
+    return { ...node, props: { ...node.props, children: expand(node.props.children) } };
+  };
+  const props = { mode, email: 'a@test.invalid', password: '', showPassword: false, busy: false, accountLoading: false, canSubmit: true,
+    feedback: null, onModeChange() {}, onEmailChange() {}, onPasswordChange() {}, onTogglePassword() {}, onGoogle() {},
+    onSubmit: () => { submits++; } };
+  const input = (label: string) => { cursor = 0; return nodes(expand(AuthCard(props))).find(node => node.type === 'input' && node.props.accessibilityLabel === label)?.props; };
+  return { input, get submits() { return submits; } };
+}
+
+test('Return on the email field moves to the password field, or sends the reset link', () => {
+  const card = authCard('sign-in');
+  const email = card.input('Email')!;
+  assert.deepEqual([email.returnKeyType, email.submitBehavior], ['next', 'submit'], 'keep the keyboard open while moving on');
+  let focused = 0;
+  card.input('Password')!.ref.current = { focus: () => { focused++; } };
+  email.onSubmitEditing();
+  assert.equal(focused, 1);
+  assert.equal(card.submits, 0, 'Return on email never submits a half-filled form');
+  const reset = authCard('reset');
+  assert.equal(reset.input('Password'), undefined);
+  assert.equal(reset.input('Email')!.returnKeyType, 'send');
+  reset.input('Email')!.onSubmitEditing();
+  assert.equal(reset.submits, 1);
+});

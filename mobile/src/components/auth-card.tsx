@@ -1,5 +1,6 @@
 import { ArrowLeft, Eye, EyeOff, KeyRound, LockKeyhole, Mail } from 'lucide-react-native';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useRef, type RefObject } from 'react';
+import { Pressable, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 
 import { fonts, radius } from '@/design/tokens';
 import { useAnnouncement } from '@/lib/a11y';
@@ -56,20 +57,23 @@ function ModeSwitch({ mode, onChange }: Pick<AuthCardProps, 'mode'> & { onChange
   );
 }
 
-function EmailField({ value, submitOnEnter, onChange, onSubmit }: { value: string; submitOnEnter: boolean; onChange: (value: string) => void; onSubmit: () => void }) {
+function EmailField({ value, submitOnEnter, onChange, onSubmit, onNext }: { value: string; submitOnEnter: boolean; onChange: (value: string) => void; onSubmit: () => void; onNext: () => void }) {
   const { colors } = useApp();
   return (
     <View>
       <AppText weight="medium" style={styles.label}>Email</AppText>
       <View style={[styles.inputShell, { backgroundColor: colors.card, borderColor: colors.controlBorder }]}>
         <Mail color={colors.textTertiary} size={18} />
-        <TextInput accessibilityLabel="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={value} onChangeText={onChange} onSubmitEditing={() => { if (submitOnEnter) onSubmit(); }} placeholder="you@example.com" placeholderTextColor={colors.textTertiary} style={[styles.input, { color: colors.text }]} />
+        <TextInput accessibilityLabel="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={value} onChangeText={onChange}
+          // Reset has no password field, so Return sends; otherwise it moves on without closing the keyboard.
+          returnKeyType={submitOnEnter ? 'send' : 'next'} submitBehavior={submitOnEnter ? 'blurAndSubmit' : 'submit'}
+          onSubmitEditing={() => { if (submitOnEnter) onSubmit(); else onNext(); }} placeholder="you@example.com" placeholderTextColor={colors.textTertiary} style={[styles.input, { color: colors.text }]} />
       </View>
     </View>
   );
 }
 
-function PasswordField({ mode, value, visible, canSubmit, onChange, onToggle, onSubmit }: Pick<AuthCardProps, 'mode' | 'canSubmit'> & { value: string; visible: boolean; onChange: (value: string) => void; onToggle: () => void; onSubmit: () => void }) {
+function PasswordField({ mode, value, visible, canSubmit, inputRef, onChange, onToggle, onSubmit }: Pick<AuthCardProps, 'mode' | 'canSubmit'> & { value: string; visible: boolean; inputRef: RefObject<TextInputInstance | null>; onChange: (value: string) => void; onToggle: () => void; onSubmit: () => void }) {
   const { colors } = useApp();
   if (mode === 'reset') return null;
   const creating = mode === 'sign-up';
@@ -78,7 +82,7 @@ function PasswordField({ mode, value, visible, canSubmit, onChange, onToggle, on
       <AppText weight="medium" style={styles.label}>Password</AppText>
       <View style={[styles.inputShell, { backgroundColor: colors.card, borderColor: colors.controlBorder }]}>
         <LockKeyhole color={colors.textTertiary} size={18} />
-        <TextInput accessibilityLabel="Password" autoCapitalize="none" autoComplete={creating ? 'new-password' : 'current-password'} secureTextEntry={!visible} value={value} onChangeText={onChange} onSubmitEditing={() => { if (canSubmit) onSubmit(); }} placeholder={creating ? 'At least 8 characters' : 'Your password'} placeholderTextColor={colors.textTertiary} style={[styles.input, { color: colors.text }]} />
+        <TextInput ref={inputRef} accessibilityLabel="Password" returnKeyType="go" autoCapitalize="none" autoComplete={creating ? 'new-password' : 'current-password'} secureTextEntry={!visible} value={value} onChangeText={onChange} onSubmitEditing={() => { if (canSubmit) onSubmit(); }} placeholder={creating ? 'At least 8 characters' : 'Your password'} placeholderTextColor={colors.textTertiary} style={[styles.input, { color: colors.text }]} />
         <Pressable accessibilityRole="button" accessibilityLabel={visible ? 'Hide password' : 'Show password'} onPress={onToggle} style={styles.eyeButton}>{visible ? <EyeOff color={colors.textSecondary} size={18} /> : <Eye color={colors.textSecondary} size={18} />}</Pressable>
       </View>
       <AppText tone="secondary" style={styles.hint}>{creating ? 'Use at least 8 characters.' : 'Use your existing Arcel credentials.'}</AppText>
@@ -117,12 +121,13 @@ function GoogleButton({ disabled, onPress }: { disabled: boolean; onPress: () =>
 export function AuthCard(props: AuthCardProps) {
   const { colors } = useApp();
   const socialDisabled = props.busy || !liveApiConfigured;
+  const passwordRef = useRef<TextInputInstance>(null);
   return (
     <View style={styles.formCard}>
       <ModeSwitch mode={props.mode} onChange={props.onModeChange} />
       <View style={styles.fields}>
-        <EmailField value={props.email} submitOnEnter={props.mode === 'reset'} onChange={props.onEmailChange} onSubmit={props.onSubmit} />
-        <PasswordField mode={props.mode} value={props.password} visible={props.showPassword} canSubmit={props.canSubmit} onChange={props.onPasswordChange} onToggle={props.onTogglePassword} onSubmit={props.onSubmit} />
+        <EmailField value={props.email} submitOnEnter={props.mode === 'reset'} onChange={props.onEmailChange} onSubmit={props.onSubmit} onNext={() => passwordRef.current?.focus()} />
+        <PasswordField mode={props.mode} value={props.password} visible={props.showPassword} canSubmit={props.canSubmit} inputRef={passwordRef} onChange={props.onPasswordChange} onToggle={props.onTogglePassword} onSubmit={props.onSubmit} />
       </View>
       <FeedbackMessage feedback={props.feedback} />
       <ConfigurationMessage />
