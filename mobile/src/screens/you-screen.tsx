@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Bell, CalendarClock, CircleUserRound, Link2, Palette, RotateCcw, ShieldCheck } from 'lucide-react-native';
+import { CircleUserRound, Palette, RotateCcw, ShieldCheck } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { PolicyLinks } from '@/components/policy-links';
@@ -43,10 +43,7 @@ export default function YouScreen() {
 
       <SectionTitle>Settings</SectionTitle>
       <Card style={styles.settingsCard}>
-        <DisclosureRow title="Account & sync" value="Preview" icon={CircleUserRound} onPress={() => router.push('/account')} />
-        <DisclosureRow title="Reminders" value="Not wired" icon={Bell} onPress={() => {}} />
-        <DisclosureRow title="Calendar" value="Not wired" icon={CalendarClock} onPress={() => {}} />
-        <DisclosureRow title="Connected apps" value="Not wired" icon={Link2} onPress={() => {}} />
+        <DisclosureRow title="Account & sync" icon={CircleUserRound} onPress={() => router.push('/account')} />
         <DisclosureRow title="Redo onboarding" icon={RotateCcw} onPress={() => { router.push('/onboarding?edit=1'); }} last />
       </Card>
       <PolicyLinks />
