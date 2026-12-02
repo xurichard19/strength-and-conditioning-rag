@@ -51,8 +51,9 @@ function DailyWorkout({ session, onOpen }: { session: CalendarEntry; onOpen: () 
         <AppText style={[styles.body, styles.copy]}>{exercise.name}</AppText>
       </View>)}
     </View> : null}
-    <PrimaryButton accessibilityLabel={`Start ${session.title}`} accessibilityHint="Opens the saved exercises and set targets" onPress={onOpen}>
-      Start session
+    {/* Logging isn't wired yet, so this opens the read-only prescription; don't promise a session. */}
+    <PrimaryButton accessibilityLabel={`View workout, ${session.title}`} accessibilityHint="Opens the saved exercises and set targets" onPress={onOpen}>
+      View workout
     </PrimaryButton>
   </Card>;
 }

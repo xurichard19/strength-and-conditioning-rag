@@ -138,7 +138,8 @@ test('Today features only planned workouts and opens real details for every work
   assert.match(screen.text(), /Squat/);
   assert.doesNotMatch(screen.text(), /Tomorrow|Old plan|deleted|Move|No workout today|training preview|Ease this week/);
   assert.doesNotMatch(screen.text(), /Recent progress|milestone/, 'no demo progress is presented as the user\'s own');
-  screen.click('Start Strength');
+  assert.doesNotMatch(screen.text(), /Start session/, 'the button opens details, it does not start a session');
+  screen.click('View workout, Strength');
   assert.equal(screen.details()?.type, 'workout-details');
   assert.equal(screen.details()?.props.session.exercises[0].prescriptions[0], 'Set 1 · 8 reps');
   screen.details()!.props.onClose(); assert.equal(screen.details(), undefined);
