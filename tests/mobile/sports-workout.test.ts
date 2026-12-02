@@ -56,7 +56,7 @@ test('sports writes use the existing POST endpoint and never make calendar/plann
   assert.equal('user_id' in JSON.parse(body), false);
   let attempts = 0;
   const failed = createBackend(async () => { attempts++; return new Response('{"detail":"unavailable"}', { status: 503 }); });
-  await assert.rejects(failed.createSportsWorkout(input), /unavailable/);
+  await assert.rejects(failed.createSportsWorkout(input), { status: 503, detail: 'unavailable' });
   assert.equal(attempts, 1);
 });
 
@@ -213,7 +213,7 @@ test('sports deletion uses the owner-authenticated DELETE endpoint and never ret
   assert.deepEqual(plain(calls), [{ path: '/sports-workouts/a%2Fb', config: { method: 'DELETE' } }]);
   let attempts = 0;
   const failed = createBackend(async () => { attempts++; return new Response('{"detail":"offline"}', { status: 503 }); });
-  await assert.rejects(failed.deleteSportsWorkout('sport'), /offline/);
+  await assert.rejects(failed.deleteSportsWorkout('sport'), { status: 503, detail: 'offline' });
   assert.equal(attempts, 1);
 });
 

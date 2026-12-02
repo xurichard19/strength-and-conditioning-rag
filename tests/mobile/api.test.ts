@@ -257,7 +257,7 @@ const stream = (text: string) => {
     controller.close();
   } });
 };
-function authFixture() {
+function authFixture(fetchImpl?: (url: string, options?: RequestInit) => Promise<Response>) {
   let session: { user: { id: string }; access_token: string } | null = { user: { id: 'user-a' }, access_token: 'fresh-token' };
   const requests: [string, RequestInit?][] = [];
   const auth: Record<string, (...args: TestValue[]) => TestValue> = { getSession: async () => ({ data: { session } }),
@@ -273,7 +273,9 @@ function authFixture() {
       assert.equal(key, 'sb_publishable_test'); options = opts; return { auth };
     } },
     'expo-auth-session': { makeRedirectUri: () => 'arcel://' },
-    'expo/fetch': { fetch: async (url: string, options?: RequestInit) => { requests.push([url, options]); return response({}); } },
+    'expo/fetch': { fetch: async (url: string, options?: RequestInit) => {
+      requests.push([url, options]); return fetchImpl ? fetchImpl(url, options) : response({});
+    } },
     'expo-linking': { createURL: path => `arcel://${path}` },
     'expo-web-browser': {}, 'react-native': { Platform: { OS: 'ios' }, AppState: { addEventListener() {} } },
     './backend': backend,
@@ -402,7 +404,7 @@ test('chat handles split UTF-8, sources, and final persistence receipt without t
 test('chat rejects interrupted, malformed, and server-error streams', async () => {
   for (const [body, expected] of [
     ['{"type":"text","delta":"partial"}\n', /before the reply was confirmed/],
-    ['{"type":"error","message":"save failed"}', /save failed/],
+    ['{"type":"error","message":"save failed"}', /couldn’t finish that reply/],
     ['not-json', /JSON|Unexpected/],
     ['{"type":"done"}', /Invalid chat/],
   ] as const) await assert.rejects(backend.readChatStream(stream(body), () => {}, () => {}), expected);
@@ -432,10 +434,33 @@ test('blank stream lines are ignored but an empty completion id is not a saved r
     () => {}, () => {}), /before the reply was confirmed/);
 });
 
+test('API failures read as plain language and keep the server detail for debugging', async () => {
+  for (const [status, message] of [[401, /session ended/], [403, /access to that/], [404, /couldn’t be found/],
+    [409, /changed somewhere else/], [422, /wasn’t valid/], [429, /Too many requests/], [500, /having trouble/],
+    [503, /having trouble/], [418, /Something went wrong/]] as const) {
+    const api = backend.createBackend(async () => response({ detail: 'internal identifier' }, status));
+    await assert.rejects(api.saveProfile('Ada', 'UTC'), (error: TestValue) => {
+      assert.match(error.message, message);
+      assert.doesNotMatch(error.message, /internal identifier/, `status ${status} leaked the server detail`);
+      assert.equal(error.status, status); assert.equal(error.detail, 'internal identifier');
+      return true;
+    });
+  }
+});
+
+test('an unreachable server reads as a connection problem, while deliberate aborts stay aborts', async () => {
+  const offline = authFixture(async () => { throw new TypeError('Network request failed'); });
+  await assert.rejects(offline.api.backendFor('user-a').saveProfile('Ada', 'UTC'),
+    { message: 'Couldn’t reach Arcel. Check your connection and try again.' });
+  const aborted = authFixture(async () => { throw Object.assign(new Error('Aborted'), { name: 'AbortError' }); });
+  await assert.rejects(aborted.api.backendFor('user-a').saveProfile('Ada', 'UTC'), { name: 'AbortError' });
+});
+
 test('failed POST exposes the server error and is not retried', async () => {
   let count = 0;
   const api = backend.createBackend(async () => { count++; return response({ detail: 'chat unavailable' }, 503); });
-  await assert.rejects(api.streamChat('hello', () => {}, () => {}, undefined, 'conversation-a'), /chat unavailable/);
+  await assert.rejects(api.streamChat('hello', () => {}, () => {}, undefined, 'conversation-a'),
+    { message: 'Arcel is having trouble right now. Please try again in a moment.', status: 503, detail: 'chat unavailable' });
   assert.equal(count, 1);
 });
 
@@ -475,7 +500,7 @@ test('read deadlines cover response bodies and clear after success or API errors
   body.enqueue(new TextEncoder().encode('null')); body.close();
   assert.deepEqual(await f.createBackend(async () => response([])).getConversations(), []);
   assert.equal(f.pendingTimers, 0);
-  await assert.rejects(f.createBackend(async () => response({ detail: 'offline' }, 503)).getProfile(), /offline/);
+  await assert.rejects(f.createBackend(async () => response({ detail: 'offline' }, 503)).getProfile(), { status: 503, detail: 'offline' });
   assert.equal(f.pendingTimers, 0);
 });
 

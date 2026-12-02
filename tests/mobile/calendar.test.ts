@@ -358,7 +358,7 @@ test('calendar GET uses inclusive range parameters, preserves empty responses, a
   for (const status of [401, 409, 500]) {
     let calls = 0;
     const failing = createBackend(async () => { calls++; return new Response('{"detail":"failed"}', { status }); });
-    await assert.rejects(failing.getCalendarRange('2026-01-01', '2026-01-31'), /failed/);
+    await assert.rejects(failing.getCalendarRange('2026-01-01', '2026-01-31'), { status, detail: 'failed' });
     assert.equal(calls, status === 409 ? 2 : 1);
   }
 });

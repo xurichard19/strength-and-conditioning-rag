@@ -49,9 +49,10 @@ test('planning history preserves revision cursors, zero, and empty pages', async
 test('planning reads surface API failures without retrying or falling back to empty data', async () => {
   let calls = 0;
   const api = createBackend(async () => { calls++; return response({ detail: 'Sign in again.' }, 401); });
-  await assert.rejects(api.getPlanningJobs(), /Sign in again\./);
-  await assert.rejects(api.getPlanningSchedule(), /Sign in again\./);
-  await assert.rejects(api.getPlanningHistory(), /Sign in again\./);
-  await assert.rejects(api.getPlanningChange('missing'), /Sign in again\./);
+  const expired = { message: 'Your session ended. Please sign in again.', status: 401, detail: 'Sign in again.' };
+  await assert.rejects(api.getPlanningJobs(), expired);
+  await assert.rejects(api.getPlanningSchedule(), expired);
+  await assert.rejects(api.getPlanningHistory(), expired);
+  await assert.rejects(api.getPlanningChange('missing'), expired);
   assert.equal(calls, 4);
 });

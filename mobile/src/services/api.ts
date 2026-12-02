@@ -144,6 +144,13 @@ export function backendFor(userId: string) {
     headers.set('Authorization', `Bearer ${session.access_token}`);
     if (!headers.has('Accept')) headers.set('Accept', 'application/json');
     if (options.body) headers.set('Content-Type', 'application/json');
-    return expoFetch(`${apiBaseUrl}${path}`, { ...options, headers });
+    try {
+      return await expoFetch(`${apiBaseUrl}${path}`, { ...options, headers });
+    } catch (error) {
+      // An abort is deliberate (a closed chat or a timeout); anything else means Arcel was unreachable.
+      // Check the name, not instanceof: aborts may be DOMExceptions or come from another realm.
+      if ((error as { name?: unknown } | null)?.name === 'AbortError') throw error;
+      throw new Error('Couldn’t reach Arcel. Check your connection and try again.', { cause: error });
+    }
   });
 }

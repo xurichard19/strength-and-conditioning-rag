@@ -11,7 +11,8 @@ test('account deletion sends one DELETE /account and never retries the write', a
   assert.deepEqual(plain(calls), [{ path: '/account', config: { method: 'DELETE' } }]);
   let attempts = 0;
   const failed = createBackend(async () => { attempts++; return new Response('{"detail":"supabase auth is unavailable"}', { status: 503 }); });
-  await assert.rejects(failed.deleteAccount(), /supabase auth is unavailable/);
+  await assert.rejects(failed.deleteAccount(),
+    { message: 'Arcel is having trouble right now. Please try again in a moment.', detail: 'supabase auth is unavailable' });
   assert.equal(attempts, 1);
 });
 

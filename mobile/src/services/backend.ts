@@ -54,10 +54,34 @@ export function deviceTimezone(): string | undefined {
 }
 
 /** Decode API errors without retrying writes whose outcome may be unknown. */
+/** A failed API response. People see `message`; the server's internal `detail` stays for debugging. */
+class ApiError extends Error {
+  readonly status: number;
+  readonly detail?: string;
+  constructor(status: number, detail?: string) {
+    super(statusMessage(status));
+    this.name = 'ApiError';
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+/** Server details are lowercase identifiers like "planning dispatcher unavailable"; never show them. */
+function statusMessage(status: number) {
+  if (status === 401) return 'Your session ended. Please sign in again.';
+  if (status === 403) return 'You don’t have access to that.';
+  if (status === 404) return 'That couldn’t be found. It may have been deleted.';
+  if (status === 409) return 'That changed somewhere else. Refresh and try again.';
+  if (status === 429) return 'Too many requests. Please wait a moment and try again.';
+  if (status === 400 || status === 422) return 'Something in that request wasn’t valid. Please check it and try again.';
+  if (status >= 500) return 'Arcel is having trouble right now. Please try again in a moment.';
+  return 'Something went wrong. Please try again.';
+}
+
 async function checked(response: Response): Promise<Response> {
   if (response.ok) return response;
   const body = await response.json().catch(() => null);
-  throw new Error(typeof body?.detail === 'string' ? body.detail : `Request failed (${response.status}).`);
+  throw new ApiError(response.status, typeof body?.detail === 'string' ? body.detail : undefined);
 }
 
 /** Keep every survey answer together; identity and local display preferences stay separate. */
@@ -194,7 +218,7 @@ export async function readChatStream(body: ReadableStream<Uint8Array>,
     if (!line.trim()) return;
     const event = JSON.parse(line);
     switch (event?.type) {
-      case 'error': throw new Error(event.message ?? 'Chat failed.');
+      case 'error': throw new Error('Arcel couldn’t finish that reply. Please try again.', { cause: event.message });
       case 'text':
         if (typeof event.delta !== 'string') break;
         onText(event.delta); return;
