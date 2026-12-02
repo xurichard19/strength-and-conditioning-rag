@@ -55,10 +55,12 @@ function CalendarDay({ date, sessions, selected, loaded, compact = false, inMont
       accessibilityHint="Hold for day options" accessibilityActions={[{ name: 'longpress', label: 'Day options' }]}
       onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'longpress') onHold(); }}
       onLongPress={onHold} delayLongPress={450}
-      onPress={onSelect} style={[appearance.container, { opacity: inMonth ? 1 : 0.45 }]}>
+      onPress={onSelect} style={appearance.container}>
       {!compact ? <AppText tone={tone} weight="medium" style={styles.dayLabel}>{formatDay(date)}</AppText> : null}
       <View style={appearance.disc}>
-        <AppText tone={selected ? 'inverse' : 'default'} weight={selected || today ? 'medium' : 'regular'} style={styles.dayNumber}>{Number(date.slice(-2))}</AppText>
+        {/* Other-month days stay tappable, so they're quieter by colour (7.7:1), not faded below 4.5:1. */}
+        <AppText tone={selected ? 'inverse' : 'default'} weight={selected || today ? 'medium' : 'regular'}
+          style={[styles.dayNumber, !inMonth && !selected && { color: colors.textTertiary }]}>{Number(date.slice(-2))}</AppText>
       </View>
       <View style={styles.dayDots}>
         {kinds.map((kind) => {

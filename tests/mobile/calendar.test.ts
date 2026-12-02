@@ -292,6 +292,16 @@ test('holding a date opens that day’s actions in week and month views, with an
   assert.equal(screen.routes.length, 0);
 });
 
+test('other-month days are quieter by colour, not faded below readable contrast', () => {
+  const screen = fixture();
+  screen.click('Month view');
+  const outside = screen.find('Wednesday, December 31, 2025. Workouts not loaded')!;
+  assert.equal([outside.props.style].flat().some(style => style?.opacity !== undefined && style.opacity < 1), false);
+  const number = nodes(outside).find(node => node.props.children === 31)!;
+  const tertiary = load('design/tokens.ts').palettes.dark.textTertiary;
+  assert.equal(Object.assign({}, ...[number.props.style].flat().filter(Boolean)).color, tertiary);
+});
+
 test('day markers tell workouts from sports sessions by shape, not colour alone', () => {
   const entries = calendar.calendarSnapshot({ revision: 1, workouts: [workout('Lift', '2026-01-30')],
     sports_workouts: [sports('boxing', '2026-01-30')] }).entries;
