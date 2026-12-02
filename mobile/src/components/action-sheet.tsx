@@ -20,7 +20,7 @@ export function ActionSheet({ title, onClose, children, headerAction, glass = fa
         {glass ? <GlassBackdrop style={styles.surface} /> : null}
         <View style={[styles.handle, { backgroundColor: colors.controlBorder }]} />
         <View style={[styles.header, { borderBottomColor: colors.separator }]}>
-          <AppText weight="medium" style={styles.title}>{title}</AppText>
+          <AppText accessibilityRole="header" weight="medium" style={styles.title}>{title}</AppText>
           {headerAction}
           <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPress={onClose} style={styles.close}>
             <X color={colors.textSecondary} size={22} />

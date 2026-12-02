@@ -140,7 +140,7 @@ export function Screen({
         <Animated.View style={[styles.pageHeader, entranceStyle]}>
           <View style={styles.pageHeaderCopy}>
             <AppText tone="tint" weight="medium" style={styles.brandLabel}>ARCEL</AppText>
-            <AppText style={styles.largeTitle}>{title}</AppText>
+            <AppText accessibilityRole="header" style={styles.largeTitle}>{title}</AppText>
             {subtitle ? <AppText tone="secondary" style={styles.subtitle}>{subtitle}</AppText> : null}
           </View>
         </Animated.View>
@@ -169,7 +169,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
-  return <AppText weight="medium" style={styles.sectionTitle}>{children}</AppText>;
+  return <AppText accessibilityRole="header" weight="medium" style={styles.sectionTitle}>{children}</AppText>;
 }
 
 export function PrimaryButton({

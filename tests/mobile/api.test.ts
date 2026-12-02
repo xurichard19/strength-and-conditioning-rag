@@ -1423,6 +1423,15 @@ function refreshScreenFixture(onRefresh?: () => Promise<void>, state = { refresh
   };
 }
 
+test('screen titles are headings, so screen readers can jump between them', () => {
+  const headings: TestValue[] = [];
+  JSON.parse(refreshScreenFixture().output(), (_key, value) => {
+    if (value?.accessibilityRole === 'header') headings.push(value.children);
+    return value;
+  });
+  assert.deepEqual(headings, ['Test']);
+});
+
 test('pull-to-refresh spins and darkens the page until completion and blocks duplicate pulls', async () => {
   let finish!: (value?: TestValue) => void; let calls = 0;
   const screen = refreshScreenFixture(() => {
