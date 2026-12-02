@@ -142,9 +142,9 @@ function OnboardingFlow() {
             <Pressable accessibilityRole="button" onPress={() => move(step - 1)} style={styles.navLink}>
               <ChevronLeft color={colors.textSecondary} size={19} /><AppText tone="secondary" weight="medium">Back</AppText>
             </Pressable>
-            <Pressable accessibilityRole="button" onPress={next} style={styles.navLink}>
-              <AppText tone="tint" weight="semibold">{returnToReview ? 'Back to review' : question === 'notes' ? 'Review answers' : 'Next'}</AppText><ChevronRight color={colors.tintText} size={19} />
-            </Pressable>
+            <PrimaryButton onPress={next} style={styles.nextButton}>
+              {returnToReview ? 'Back to review' : question === 'notes' ? 'Review answers' : 'Next'}
+            </PrimaryButton>
           </View>
         )}
       </KeyboardAvoidingView>
@@ -353,7 +353,8 @@ const styles = StyleSheet.create({
   sliderLabels: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
   balanceLabel: { textAlign: 'center', marginTop: 14, fontSize: 18 },
   hint: { fontSize: 12, lineHeight: 19, textAlign: 'center', marginTop: 20, maxWidth: 340, alignSelf: 'center' },
-  footer: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 18, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 18, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  nextButton: { flex: 1 },
   navLink: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
   message: { fontSize: 14, lineHeight: 21, textAlign: 'center', marginTop: 20 },
   welcomeBrand: { paddingHorizontal: 28, paddingTop: 28 },
