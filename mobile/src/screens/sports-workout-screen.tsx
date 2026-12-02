@@ -26,8 +26,10 @@ function close() {
  * With `existing`, the same form edits that workout instead; a repeated PATCH is harmless.
  */
 function SportsWorkoutForm({ date, userId, existing }: { date: string; userId: string; existing?: SportsWorkout }) {
-  const { colors, invalidateCalendar } = useApp();
-  const [sport, setSport] = useState(existing?.sport ?? 'boxing');
+  const { colors, invalidateCalendar, onboardingAnswers } = useApp();
+  // New workouts start on the sport chosen in onboarding (same list); Boxing only as a fallback.
+  const usualSport = sportOptions.find(option => option.label === onboardingAnswers.sport)?.value ?? 'boxing';
+  const [sport, setSport] = useState(existing?.sport ?? usualSport);
   const [startTime, setStartTime] = useState(existing?.start_time?.slice(0, 5) ?? '09:00');
   const [duration, setDuration] = useState(existing?.planned_duration_minutes ? String(existing.planned_duration_minutes) : '60');
   const [intensity, setIntensity] = useState<string>(existing?.intensity ?? 'moderate');

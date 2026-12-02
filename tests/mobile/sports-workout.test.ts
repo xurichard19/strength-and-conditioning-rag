@@ -63,7 +63,7 @@ test('sports writes use the existing POST endpoint and never make calendar/plann
 function formFixture(write: (input: SportsWorkoutInput) => Promise<unknown>, date = '2026-09-20', userId: string | null = 'owner',
   edit?: { id: string; load: () => Promise<unknown> }) {
   const slots: TestValue[] = []; let cursor = 0; const calls: { owner: string; input: SportsWorkoutInput }[] = []; const invalidations: string[][] = [];
-  const loads: string[] = [];
+  const loads: string[] = []; let onboardingAnswers: TestModule = {};
   const screen = load('screens/sports-workout-screen.tsx', {
     react: {
       useState: initial => {
@@ -94,7 +94,7 @@ function formFixture(write: (input: SportsWorkoutInput) => Promise<unknown>, dat
         const input = { id, ...changes }; calls.push({ owner, input }); return write(input);
       },
     }) },
-    '@/state/app-context': { useApp: () => ({ colors: {}, authSession: userId ? { user: { id: userId } } : null,
+    '@/state/app-context': { useApp: () => ({ colors: {}, authSession: userId ? { user: { id: userId } } : null, onboardingAnswers,
       invalidateCalendar: (...args: string[]) => invalidations.push(args) }) },
   });
   const expand = (node: TestValue): TestValue => {
@@ -105,6 +105,7 @@ function formFixture(write: (input: SportsWorkoutInput) => Promise<unknown>, dat
   };
   const render = () => { cursor = 0; return expand(screen.default()); };
   return { calls, render, invalidations, loads,
+    setOnboarding: (answers: TestModule) => { onboardingAnswers = answers; },
     button: (label: string) => children(render()).find(node => ['save', 'retry'].includes(node.type) && node.props.children === label)?.props,
     field: (label: string) => children(render()).find(node => node.type === 'field' && node.props.label === label)!.props,
     notes: () => children(render()).find(node => node.type === 'input')!.props,
@@ -194,6 +195,14 @@ test('a fresh form represents a new workout even when all fields are identical',
   const { id: firstId, ...firstFields } = first.calls[0].input;
   const { id: nextId, ...nextFields } = next.calls[0].input;
   assert.ok(firstId && nextId); assert.deepEqual(plain(firstFields), plain(nextFields));
+});
+
+test('a new workout starts on the sport chosen during onboarding', () => {
+  const tennis = formFixture(async input => input); tennis.setOnboarding({ sport: 'Tennis' });
+  assert.equal(tennis.field('Sport').value, 'tennis');
+  const unknown = formFixture(async input => input); unknown.setOnboarding({ sport: 'Cycling' });
+  assert.equal(unknown.field('Sport').value, 'boxing', 'falls back when the saved sport is not an option');
+  assert.equal(formFixture(async input => input).field('Sport').value, 'boxing');
 });
 
 test('sports edits read the saved row and PATCH only editable fields', async () => {
