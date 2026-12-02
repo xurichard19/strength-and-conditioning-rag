@@ -1,4 +1,5 @@
-import { Activity, CalendarDays, Clock3, Ellipsis, FileText, Gauge, Timer, Trash2 } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { Activity, CalendarDays, Clock3, Ellipsis, FileText, Gauge, Pencil, Timer, Trash2 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -92,7 +93,13 @@ export function SportsWorkoutDetails({ session, userId, onClose }: {
     {action === 'details' ? <WorkoutFields session={session} /> : <View style={styles.actions}>
       {action === 'delete' ? <AppText tone="secondary" style={styles.confirmation}>This removes {session.title.toLowerCase()} on {calendarLabel(session.date, { month: 'short', day: 'numeric', year: 'numeric' })} from your calendar. This cannot be undone.</AppText> : null}
       {error ? <AppText accessibilityRole="alert" style={{ color: colors.danger }}>{error}</AppText> : null}
-      {action === 'menu' ? <SecondaryButton destructive icon={Trash2} style={styles.button} onPress={() => setAction('delete')}>Delete workout</SecondaryButton> :
+      {action === 'menu' ? <>
+        <SecondaryButton icon={Pencil} style={styles.button} onPress={() => {
+          onClose();
+          router.push({ pathname: '/sports-workout', params: { date: session.date, id: session.id } });
+        }}>Edit workout</SecondaryButton>
+        <SecondaryButton destructive icon={Trash2} style={styles.button} onPress={() => setAction('delete')}>Delete workout</SecondaryButton>
+      </> :
       <PrimaryButton destructive loading={busy} disabled={busy} style={styles.button} accessibilityLabel="Delete workout" onPress={() => void remove()}>
         {busy ? 'Deleting…' : 'Delete workout'}
       </PrimaryButton>}

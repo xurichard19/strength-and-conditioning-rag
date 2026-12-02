@@ -158,6 +158,11 @@ export function createBackend(request: ApiRequest) {
     createSportsWorkout: (workout: SportsWorkoutInput) => json<SportsWorkout>('/sports-workouts', {
       method: 'POST', body: JSON.stringify(workout),
     }),
+    getSportsWorkout: (id: string) => json<SportsWorkout>(`/sports-workouts/${encodeURIComponent(id)}`),
+    /** Sends every editable field; the server keeps ownership and status. */
+    updateSportsWorkout: (id: string, changes: Omit<SportsWorkoutInput, 'id'>) => json<SportsWorkout>(`/sports-workouts/${encodeURIComponent(id)}`, {
+      method: 'PATCH', body: JSON.stringify(changes),
+    }),
     deleteSportsWorkout: (id: string) => json<SportsWorkout>(`/sports-workouts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     getConversation: (id: string) => json<Conversation>(`/chat/conversations/${encodeURIComponent(id)}`),
     renameConversation: (id: string, title: string) => json<Conversation>(`/chat/conversations/${encodeURIComponent(id)}`, {

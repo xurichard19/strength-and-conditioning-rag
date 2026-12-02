@@ -60,8 +60,10 @@ test('sports writes use the existing POST endpoint and never make calendar/plann
   assert.equal(attempts, 1);
 });
 
-function formFixture(write: (input: SportsWorkoutInput) => Promise<unknown>, date = '2026-09-20', userId: string | null = 'owner') {
+function formFixture(write: (input: SportsWorkoutInput) => Promise<unknown>, date = '2026-09-20', userId: string | null = 'owner',
+  edit?: { id: string; load: () => Promise<unknown> }) {
   const slots: TestValue[] = []; let cursor = 0; const calls: { owner: string; input: SportsWorkoutInput }[] = []; const invalidations: string[][] = [];
+  const loads: string[] = [];
   const screen = load('screens/sports-workout-screen.tsx', {
     react: {
       useState: initial => {
@@ -69,19 +71,29 @@ function formFixture(write: (input: SportsWorkoutInput) => Promise<unknown>, dat
         return [slots[index], (value: TestValue) => { slots[index] = value; }];
       },
       useRef: initial => { const index = cursor++; return slots[index] ??= { current: initial }; },
+      useEffect: (effect, deps: unknown[]) => {
+        const index = cursor++; const previous = slots[index];
+        if (!previous || deps.some((value, i) => value !== previous[i])) { slots[index] = deps; effect(); }
+      },
     },
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
-    'react-native': { View: 'view', TextInput: 'input', ScrollView: 'scroll', Pressable: 'button', KeyboardAvoidingView: 'keyboard', Keyboard: { dismiss() {} }, Platform: { OS: 'ios' }, StyleSheet: { create: value => value } },
+    'react-native': { View: 'view', TextInput: 'input', ScrollView: 'scroll', Pressable: 'button', KeyboardAvoidingView: 'keyboard', Keyboard: { dismiss() {} }, Platform: { OS: 'ios' }, StyleSheet: { create: value => value }, ActivityIndicator: 'spinner' },
     'react-native-safe-area-context': { SafeAreaView: 'safe' },
     'expo-crypto': { randomUUID },
-    'expo-router': { router: { canGoBack: () => true, back() {} }, useLocalSearchParams: () => ({ date }) },
+    'expo-router': { router: { canGoBack: () => true, back() {} }, useLocalSearchParams: () => (edit ? { date, id: edit.id } : { date }) },
     'lucide-react-native': {}, '@/design/tokens': { fonts: {} },
-    '@/components/ui': { AppText: 'text', Card: 'card', PrimaryButton: 'save' },
+    '@/components/ui': { AppText: 'text', Card: 'card', PrimaryButton: 'save', SecondaryButton: 'retry' },
     '@/components/selection-field': { SelectionField: 'field' },
     '@/lib/a11y': { useAnnouncement: () => {} },
     '@/lib/calendar': calendar, '@/lib/sports-workout': options,
     '@/lib/errors': { errorMessage: (error, fallback) => error.message || fallback },
-    '@/services/api': { backendFor: owner => ({ createSportsWorkout: async (input: SportsWorkoutInput) => { calls.push({ owner, input }); return write(input); } }) },
+    '@/services/api': { backendFor: owner => ({
+      createSportsWorkout: async (input: SportsWorkoutInput) => { calls.push({ owner, input }); return write(input); },
+      getSportsWorkout: async (id: string) => { loads.push(id); return edit!.load(); },
+      updateSportsWorkout: async (id: string, changes: Omit<SportsWorkoutInput, 'id'>) => {
+        const input = { id, ...changes }; calls.push({ owner, input }); return write(input);
+      },
+    }) },
     '@/state/app-context': { useApp: () => ({ colors: {}, authSession: userId ? { user: { id: userId } } : null,
       invalidateCalendar: (...args: string[]) => invalidations.push(args) }) },
   });
@@ -92,7 +104,8 @@ function formFixture(write: (input: SportsWorkoutInput) => Promise<unknown>, dat
     return { ...node, props: { ...node.props, children: expand(node.props.children) } };
   };
   const render = () => { cursor = 0; return expand(screen.default()); };
-  return { calls, render, invalidations,
+  return { calls, render, invalidations, loads,
+    button: (label: string) => children(render()).find(node => ['save', 'retry'].includes(node.type) && node.props.children === label)?.props,
     field: (label: string) => children(render()).find(node => node.type === 'field' && node.props.label === label)!.props,
     notes: () => children(render()).find(node => node.type === 'input')!.props,
     save: () => children(render()).find(node => node.type === 'save' && node.props.children === 'Save sports workout')?.props,
@@ -183,6 +196,54 @@ test('a fresh form represents a new workout even when all fields are identical',
   assert.ok(firstId && nextId); assert.deepEqual(plain(firstFields), plain(nextFields));
 });
 
+test('sports edits read the saved row and PATCH only editable fields', async () => {
+  const calls: { path: string; config?: RequestInit }[] = [];
+  const api = createBackend(async (path, config) => { calls.push({ path, config }); return new Response(JSON.stringify({ id: 'a/b' })); });
+  await api.getSportsWorkout('a/b');
+  const changes = options.sportsWorkoutInput('2026-09-20', 'tennis', '18:30', '60', 'easy', 'Light hit');
+  await api.updateSportsWorkout('a/b', changes);
+  assert.equal(calls[0].path, '/sports-workouts/a%2Fb'); assert.equal(calls[0].config?.method, undefined);
+  assert.equal(calls[1].path, '/sports-workouts/a%2Fb'); assert.equal(calls[1].config?.method, 'PATCH');
+  const body = JSON.parse(String(calls[1].config?.body));
+  assert.deepEqual(body, plain(changes));
+  for (const key of ['id', 'user_id', 'status']) assert.equal(key in body, false, key);
+});
+
+const savedTennis = { id: 'sport-1', user_id: 'owner', status: 'planned', sport: 'tennis', scheduled_date: '2026-09-20',
+  start_time: '18:30:00', planned_duration_minutes: 90, intensity: 'hard', notes: 'Bring rackets' };
+
+test('editing starts from the saved workout and saves changes to that same workout', async () => {
+  const form = formFixture(async input => ({ ...savedTennis, ...input }), '2026-09-20', 'owner',
+    { id: 'sport-1', load: async () => savedTennis });
+  form.render(); await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual([form.field('Sport').value, form.field('Start time').value, form.field('Duration').value, form.field('Intensity').value],
+    ['tennis', '18:30', '90', 'hard']);
+  assert.equal(form.notes().value, 'Bring rackets');
+  assert.match(JSON.stringify(form.render()), /Edit sports workout/);
+  assert.equal(form.save(), undefined, 'not the create button');
+  form.field('Duration').onChange('60');
+  form.button('Save changes')!.onPress(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(form.calls.length, 1);
+  assert.deepEqual(plain(form.calls[0].input), plain({ id: 'sport-1',
+    ...options.sportsWorkoutInput('2026-09-20', 'tennis', '18:30', '60', 'hard', 'Bring rackets') }));
+  assert.match(JSON.stringify(form.render()), /Sports workout updated/);
+  assert.deepEqual(form.invalidations, [['owner', '2026-09-20', '2026-09-20']]);
+  assert.deepEqual(form.loads, ['sport-1']);
+});
+
+test('a workout that fails to load offers a retry instead of an empty form', async () => {
+  let attempts = 0;
+  const form = formFixture(async input => input, '2026-09-20', 'owner', { id: 'sport-1', load: async () => {
+    if (++attempts === 1) throw new Error('offline'); return savedTennis;
+  } });
+  form.render(); await new Promise(resolve => setImmediate(resolve));
+  assert.match(JSON.stringify(form.render()), /offline/);
+  assert.equal(form.button('Save changes'), undefined);
+  form.button('Try again')!.onPress(); form.render(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(form.field('Sport').value, 'tennis');
+  assert.equal(attempts, 2);
+});
+
 test('day menu suggests a question about that day and carries the chosen date into the sports screen', () => {
   const routes: TestValue[] = []; let closes = 0;
   const { CalendarDayActions } = load('components/calendar-day-actions.tsx', {
@@ -219,7 +280,7 @@ test('sports deletion uses the owner-authenticated DELETE endpoint and never ret
 
 function detailFixture(write: () => Promise<unknown>, fields: TestModule = {}) {
   const slots: TestValue[] = []; let cursor = 0; let closes = 0; const cleanups: (() => void)[] = [];
-  const calls: { owner: string; id: string }[] = []; const invalidations: string[][] = [];
+  const calls: { owner: string; id: string }[] = []; const invalidations: string[][] = []; const routes: TestValue[] = [];
   const session = { id: 'sport', kind: 'sport', date: '2026-09-20', title: 'Boxing', status: 'planned',
     startTime: '18:30:00', minutes: 60, intensity: 'moderate', notes: 'Technique\nBring wraps', ...fields };
   const { SportsWorkoutDetails } = load('components/sports-workout-details.tsx', {
@@ -231,7 +292,8 @@ function detailFixture(write: () => Promise<unknown>, fields: TestModule = {}) {
       useRef: initial => { const i = cursor++; return slots[i] ??= { current: initial }; },
       useEffect: fn => { const i = cursor++; if (!(i in slots)) { slots[i] = true; cleanups.push(fn()); } },
     },
-    'react/jsx-runtime': { jsx, jsxs: jsx }, 'lucide-react-native': { Ellipsis: 'icon' },
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' }, 'lucide-react-native': { Ellipsis: 'icon' },
+    'expo-router': { router: { push: (target: TestValue) => routes.push(target) } },
     'expo-linear-gradient': { LinearGradient: 'gradient' },
     'react-native': { View: 'view', Pressable: 'button', ScrollView: 'scroll', StyleSheet: { create: value => value } },
     './action-sheet': { ActionSheet: 'sheet' }, './ui': { AppText: 'text', PrimaryButton: 'button', SecondaryButton: 'button' },
@@ -248,7 +310,7 @@ function detailFixture(write: () => Promise<unknown>, fields: TestModule = {}) {
   const render = () => { cursor = 0; return expand(SportsWorkoutDetails({ session, userId: 'owner', onClose: () => closes++ })); };
   const button = (label: string) => children(render()).find(node => node.type === 'button' && node.props.children === label)?.props;
   const options = () => render().props.headerAction.props.onPress();
-  return { render, button, options, calls, invalidations, unmount: () => cleanups.forEach(fn => fn?.()), get closes() { return closes; } };
+  return { render, button, options, calls, invalidations, routes, unmount: () => cleanups.forEach(fn => fn?.()), get closes() { return closes; } };
 }
 
 test('details show all cached sports fields and full notes without requests, including empty optionals', () => {
@@ -277,6 +339,14 @@ test('delete requires confirmation, blocks duplicate taps/dismissal, and invalid
   assert.equal(f.closes, 1);
   assert.deepEqual(f.invalidations, [['owner', '2026-09-20', '2026-09-20']]);
   confirm(); assert.equal(f.calls.length, 1);
+});
+
+test('the options menu can edit a sports workout as well as delete it', () => {
+  const f = detailFixture(async () => {});
+  f.options(); f.button('Edit workout')!.onPress();
+  assert.equal(f.closes, 1, 'the sheet closes before the form opens');
+  assert.deepEqual(plain(f.routes), [{ pathname: '/sports-workout', params: { date: '2026-09-20', id: 'sport' } }]);
+  assert.equal(f.calls.length, 0);
 });
 
 test('failed deletion keeps a retryable confirmation and invalidates an uncertain result', async () => {
