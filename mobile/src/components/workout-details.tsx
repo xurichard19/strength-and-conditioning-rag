@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
   summary: { gap: 14 },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   icon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  eyebrow: { flex: 1, fontSize: 10, lineHeight: 16, letterSpacing: 1.1 },
+  eyebrow: { flex: 1, fontSize: 11, lineHeight: 16, letterSpacing: 1.1 },
   statusDot: { width: 5, height: 5, borderRadius: 3 },
   status: { fontSize: 12, lineHeight: 18 },
   date: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },

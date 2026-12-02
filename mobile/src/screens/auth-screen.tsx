@@ -116,11 +116,11 @@ const styles = StyleSheet.create({
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
   brand: { fontSize: 15, lineHeight: 20, letterSpacing: 3, textTransform: 'uppercase' },
   brandRule: { height: 16, width: StyleSheet.hairlineWidth },
-  brandDescriptor: { fontSize: 8, lineHeight: 12, letterSpacing: 1.1 },
+  brandDescriptor: { fontSize: 11, lineHeight: 15, letterSpacing: 1.1 },
   intro: { marginTop: 44, marginBottom: 30 },
   title: { fontSize: 38, lineHeight: 43, letterSpacing: -1.5 },
   copy: { marginTop: 12, fontSize: 15, lineHeight: 24, maxWidth: 330 },
   trustRow: { marginTop: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   trustText: { flexShrink: 1, fontSize: 11, lineHeight: 17 },
-  legal: { marginTop: 10, textAlign: 'center', fontSize: 10, lineHeight: 15 },
+  legal: { marginTop: 10, textAlign: 'center', fontSize: 12, lineHeight: 17 },
 });

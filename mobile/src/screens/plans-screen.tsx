@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 18, lineHeight: 25, letterSpacing: -0.3 },
   body: { fontSize: 14, lineHeight: 22 },
   caption: { fontSize: 12, lineHeight: 18 },
-  eyebrow: { fontSize: 10, lineHeight: 16, letterSpacing: 1.1 },
+  eyebrow: { fontSize: 11, lineHeight: 16, letterSpacing: 1.1 },
   weekPicker: { flexDirection: 'row', borderRadius: 13, padding: 4, marginVertical: 6, flexWrap: 'wrap' },
   week: { flex: 1, minWidth: 65, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 10, padding: 6 },
   footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 14, marginTop: 6 },

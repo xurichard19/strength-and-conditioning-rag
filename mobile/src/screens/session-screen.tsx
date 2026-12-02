@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
   summary: { padding: 20 },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   copy: { flex: 1 },
-  eyebrow: { fontSize: 10, lineHeight: 16, letterSpacing: 1, textTransform: 'uppercase' },
+  eyebrow: { fontSize: 11, lineHeight: 16, letterSpacing: 1, textTransform: 'uppercase' },
   title: { fontSize: 32, lineHeight: 40, letterSpacing: -0.8, fontVariant: ['tabular-nums'] },
   unit: { fontSize: 14, lineHeight: 20 },
   exerciseCount: { alignItems: 'flex-end' },

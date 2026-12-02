@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
   factDivider: { borderLeftWidth: StyleSheet.hairlineWidth, paddingLeft: 16 },
   factNumber: { fontSize: 29, lineHeight: 33, letterSpacing: -1, fontVariant: ['tabular-nums'] },
   factEquipment: { fontSize: 15, lineHeight: 21, paddingTop: 5 },
-  factLabel: { fontSize: 10, lineHeight: 14, letterSpacing: 0.35 },
+  factLabel: { fontSize: 11, lineHeight: 16, letterSpacing: 0.35 },
   days: { flexDirection: 'row', gap: 14, marginTop: 22, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, flexWrap: 'wrap' },
   day: { flexDirection: 'row', gap: 5, alignItems: 'center', minHeight: 20 },
   dayDot: { width: 4, height: 4, borderRadius: 2 },

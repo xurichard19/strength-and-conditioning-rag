@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   sidebar: { width: '88%', maxWidth: 380, paddingHorizontal: 24, paddingBottom: 20, borderRightWidth: StyleSheet.hairlineWidth },
   sidebarHeader: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingVertical: 28 },
   sidebarHeaderCopy: { flex: 1, gap: 9 },
-  eyebrow: { fontSize: 10, lineHeight: 14, letterSpacing: 1.5 },
+  eyebrow: { fontSize: 11, lineHeight: 16, letterSpacing: 1.5 },
   sidebarTitle: { fontSize: 26, lineHeight: 33, letterSpacing: -0.9 },
   close: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   newChat: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 52, borderRadius: 26 },

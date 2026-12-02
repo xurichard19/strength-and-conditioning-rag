@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   exerciseTitle: { fontSize: 17, lineHeight: 23 }, exerciseTarget: { marginTop: 3, fontSize: 12, lineHeight: 18 }, exerciseBody: { paddingTop: 22 },
   formTip: { borderLeftWidth: 2, paddingLeft: 12, paddingVertical: 3 }, formText: { fontSize: 13, lineHeight: 20 }, why: { fontSize: 13, lineHeight: 20, marginTop: 12, marginBottom: 20 },
   setHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }, setRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
-  setNumber: { width: 24, textAlign: 'center', fontSize: 11 }, inputHeading: { flex: 1, textAlign: 'center', fontSize: 10, letterSpacing: 1, textTransform: 'uppercase' }, inputWide: { flex: 1, textAlign: 'center', fontSize: 10, letterSpacing: 1, textTransform: 'uppercase' }, doneSpace: { width: 44 },
+  setNumber: { width: 24, textAlign: 'center', fontSize: 11 }, inputHeading: { flex: 1, textAlign: 'center', fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' }, inputWide: { flex: 1, textAlign: 'center', fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' }, doneSpace: { width: 44 },
   numberInput: { flex: 1, minWidth: 0, height: 48, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, textAlign: 'center', fontFamily: fonts.medium, fontSize: 17, fontVariant: ['tabular-nums'] }, timeTarget: { flex: 1, height: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }, timeTargetText: { fontSize: 15 },
   done: { width: 44, height: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   setActions: { flexDirection: 'row', gap: 8, marginTop: 8 }, actionButton: { flex: 1, minHeight: 44, paddingHorizontal: 8 },

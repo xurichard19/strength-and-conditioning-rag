@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
   barColumn: { flex: 1, alignItems: 'center', gap: 5 },
   bars: { height: 78, flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   bar: { width: 5, borderRadius: 2 },
-  weekLabel: { fontSize: 8, lineHeight: 10 },
+  weekLabel: { fontSize: 11, lineHeight: 15 },
   caption: { fontSize: 12, lineHeight: 18 },
   metricCard: { gap: 18 },
   metricHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },

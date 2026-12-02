@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   copy: { flex: 1, minWidth: 0, gap: 5 },
   badge: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  eyebrow: { fontSize: 10, lineHeight: 16, letterSpacing: 1.1, textTransform: 'uppercase' },
+  eyebrow: { fontSize: 11, lineHeight: 16, letterSpacing: 1.1, textTransform: 'uppercase' },
   title: { fontSize: 27, lineHeight: 34, letterSpacing: -0.7 },
   body: { fontSize: 14, lineHeight: 22 },
   caption: { fontSize: 12, lineHeight: 18 },

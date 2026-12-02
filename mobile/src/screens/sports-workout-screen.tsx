@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: 22, paddingBottom: 40, gap: 14, width: '100%', maxWidth: 680, alignSelf: 'center' },
   back: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', marginBottom: 8 },
-  eyebrow: { fontSize: 10, lineHeight: 16, letterSpacing: 1.4, textTransform: 'uppercase' },
+  eyebrow: { fontSize: 11, lineHeight: 16, letterSpacing: 1.4, textTransform: 'uppercase' },
   title: { fontSize: 36, lineHeight: 42, letterSpacing: -1.1 },
   date: { fontSize: 14, lineHeight: 20 },
   description: { fontSize: 15, lineHeight: 23, marginTop: 4, marginBottom: 12 },

@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   summary: { borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 22, gap: 18 },
   summaryHeader: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   sportIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  eyebrow: { flex: 1, fontSize: 10, lineHeight: 15, letterSpacing: 1 },
+  eyebrow: { flex: 1, fontSize: 11, lineHeight: 16, letterSpacing: 1 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   statusDot: { width: 5, height: 5, borderRadius: 3 },
   statusText: { fontSize: 11, lineHeight: 15 },

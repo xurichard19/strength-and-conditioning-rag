@@ -47,5 +47,5 @@ const styles = StyleSheet.create({
   window: { flexShrink: 1, overflow: 'hidden', maxHeight: '100%' },
   handleArea: { minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 5 },
   handle: { width: 36, height: 4, borderRadius: 2 },
-  hint: { fontSize: 10, lineHeight: 14 },
+  hint: { fontSize: 11, lineHeight: 16 },
 });
