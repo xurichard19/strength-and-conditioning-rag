@@ -61,6 +61,8 @@ test('saved notes are read the same way by onboarding and the You tab', () => {
 
 test('required choices are checked while goals and notes remain optional', () => {
   const draft = onboarding.onboardingDraft(profile, {});
+  assert.equal(draft.lifts14, null, 'a new user must choose a lifting count; none is pre-selected');
+  assert.ok(onboarding.questionError('lifts14', draft));
   assert.ok(onboarding.questionError('sport', draft));
   assert.ok(onboarding.questionError('sport', { ...draft, sport: 'Cycling' }));
   assert.ok(onboarding.questionError('trainingDays', { ...draft, trainingDays: [] }));

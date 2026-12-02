@@ -63,9 +63,10 @@ export function onboardingDraft(profile: Profile, answers: Answers): OnboardingD
     trainingDays: TRAINING_DAYS.filter(day => profile.trainingDays.includes(day)),
     sessionMinutes: normalizeSessionMinutes(profile.sessionMinutes),
     venue,
-    // The old experience bands do not tell us an exact fortnight count.
+    // Never pre-pick a count: a default would pass validation unread, and old experience bands
+    // don't give an exact fortnight count either.
     lifts14: typeof answers.lifts14 === 'number' && Number.isInteger(answers.lifts14) && answers.lifts14 >= 0
-      ? Math.min(6, answers.lifts14) : profile.onboardingComplete ? null : 2,
+      ? Math.min(6, answers.lifts14) : null,
     notes: onboardingNotes(answers),
   };
 }
