@@ -170,6 +170,15 @@ test('Today distinguishes rest days from loading and failed reads and keeps pull
   }
 });
 
+test('a day without a workout offers a next step instead of a dead end', () => {
+  const screen = fixture([], {}, '2026-01-31', 'today');
+  const ask = nodes(screen.render()).find(node => node.type === 'retry' && node.props.children === 'Ask Arcel');
+  assert.ok(ask, 'missing Ask Arcel');
+  ask.props.onPress();
+  assert.deepEqual(screen.routes, ['/chat']);
+  screen.unmount();
+});
+
 test('Today updates at midnight/resume and open details track saved changes, deletions and account switches', () => {
   const entries = calendar.calendarSnapshot({ ...empty(), workouts: [workout('Today', '2026-01-31'), workout('Next day', '2026-02-01')] }).entries;
   const screen = fixture(entries, {}, '2026-01-31', 'today');

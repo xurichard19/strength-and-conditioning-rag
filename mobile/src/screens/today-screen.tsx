@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Activity, Check, ChevronRight, Dumbbell, Moon } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
@@ -88,7 +89,8 @@ export default function TodayScreen() {
     {data && !loading && !error && !sessions.length ? <Card style={styles.rest}>
       <Moon size={26} color={colors.textSecondary} strokeWidth={1.5} />
       <AppText style={styles.restTitle}>No workout today.</AppText>
-      <AppText tone="secondary" style={styles.body}>Take it easy and enjoy a little recovery.</AppText>
+      <AppText tone="secondary" style={[styles.body, styles.restCopy]}>Take it easy, or ask Arcel how to make the most of the day.</AppText>
+      <SecondaryButton onPress={() => router.push('/chat')} style={styles.restAction}>Ask Arcel</SecondaryButton>
     </Card> : null}
     {selected && opened ? selected.kind === 'sport'
       ? <SportsWorkoutDetails key={`${opened.userId}:${opened.id}`} session={selected} userId={opened.userId} onClose={() => setOpened(null)} />
@@ -111,5 +113,7 @@ const styles = StyleSheet.create({
   compactTitle: { fontSize: 16, lineHeight: 22 },
   rest: { alignItems: 'center', gap: 12, paddingVertical: 30 },
   restTitle: { fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
+  restCopy: { textAlign: 'center' },
+  restAction: { alignSelf: 'stretch', marginTop: 4 },
   pressed: { opacity: 0.7 },
 });
