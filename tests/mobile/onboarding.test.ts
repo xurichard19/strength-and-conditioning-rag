@@ -277,6 +277,18 @@ test('duration wheel choice survives navigation and is shown in hours before sav
   assert.equal(f.saves[0].answers.sessionMinutes, 105);
 });
 
+test('any review answer opens its question and returns straight to the review', async () => {
+  const f = fixture(); f.toNotes(); f.press('Review answers');
+  f.press('Sport: Tennis');
+  assert.equal(f.button('Tennis').props.accessibilityState.checked, true, 'opens the sport question itself');
+  f.press('Boxing'); f.press('Back to review');
+  assert.ok(f.button('Sport: Boxing'), 'back on the review with the change, without re-answering the rest');
+  f.press('Recent lifting: 0 sessions in 2 weeks'); f.press('3'); f.press('Back to review');
+  f.press('Save my answers'); f.complete(true); await new Promise(setImmediate);
+  assert.equal(f.saves[0].answers.sport, 'Boxing');
+  assert.equal(f.saves[0].answers.lifts14, 3);
+});
+
 test('notes and unsent text survive review and save once; a failed save can be retried', async () => {
   const f = fixture(); f.toNotes();
   f.input('Tell Arcel anything else', ' Shoulder discomfort overhead ');

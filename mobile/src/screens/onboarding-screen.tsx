@@ -49,6 +49,8 @@ function OnboardingFlow() {
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [validation, setValidation] = useState<string | null>(null);
+  // Set when an answer is opened from the review, so Next returns there instead of stepping on.
+  const [returnToReview, setReturnToReview] = useState(false);
   const saveInFlight = useRef(false);
   const scroll = useRef<ScrollViewInstance>(null);
   const question = QUESTION_IDS[step - 1];
@@ -81,8 +83,10 @@ function OnboardingFlow() {
       update({ notes: [...draft.notes, note.trim()] });
       setNote('');
     }
+    if (returnToReview) { setReturnToReview(false); move(QUESTION_IDS.length + 1); return; }
     move(step + 1);
   };
+  const editAnswer = (id: QuestionId) => { setReturnToReview(true); move(QUESTION_IDS.indexOf(id) + 1); };
   const finish = async () => {
     if (saveInFlight.current) return;
     saveInFlight.current = true;
@@ -121,7 +125,7 @@ function OnboardingFlow() {
         </View>
         <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
           <Animated.View key={step} entering={(direction > 0 ? FadeInRight : FadeInLeft).duration(220).reduceMotion(ReduceMotion.System)} style={styles.stage}>
-            {reviewing ? <ReviewStep draft={draft} /> : (
+            {reviewing ? <ReviewStep draft={draft} onEdit={editAnswer} /> : (
               <Question id={question} draft={draft} update={update} note={note} setNote={setNote} />
             )}
             {validation ? <AppText accessibilityRole="alert" style={[styles.message, { color: colors.danger }]}>{validation}</AppText> : null}
@@ -139,7 +143,7 @@ function OnboardingFlow() {
               <ChevronLeft color={colors.textSecondary} size={19} /><AppText tone="secondary" weight="medium">Back</AppText>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={next} style={styles.navLink}>
-              <AppText tone="tint" weight="semibold">{question === 'notes' ? 'Review answers' : 'Next'}</AppText><ChevronRight color={colors.tintText} size={19} />
+              <AppText tone="tint" weight="semibold">{returnToReview ? 'Back to review' : question === 'notes' ? 'Review answers' : 'Next'}</AppText><ChevronRight color={colors.tintText} size={19} />
             </Pressable>
           </View>
         )}
@@ -293,7 +297,7 @@ function NotesStep({ draft, update, note, setNote }: Pick<QuestionProps, 'draft'
   </>;
 }
 
-function ReviewStep({ draft }: { draft: OnboardingDraft }) {
+function ReviewStep({ draft, onEdit }: { draft: OnboardingDraft; onEdit: (id: QuestionId) => void }) {
   const { colors } = useApp();
   const days = TRAINING_DAYS.filter(day => draft.trainingDays.includes(day));
   return <>
@@ -301,20 +305,26 @@ function ReviewStep({ draft }: { draft: OnboardingDraft }) {
     <Heading>A little more you.</Heading>
     <AppText tone="secondary" style={styles.reviewCopy}>Your sport, your goals, and the time you have. Save these answers so Arcel has your context when you chat.</AppText>
     <Card style={styles.summary}>
-      <Summary label="Sport" value={draft.sport} />
-      {draft.sportGoal.trim() ? <Summary label="This season" value={draft.sportGoal.trim()} /> : null}
-      <Summary label="Focus" value={BALANCE_LABELS[draft.balance]} />
-      <Summary label="Your week" value={`${days.length} days · ${formatSessionDuration(draft.sessionMinutes)}\n${days.join(' · ')}`} />
-      <Summary label="Setup" value={VENUE_LABELS[draft.venue]} />
-      <Summary label="Recent lifting" value={`${draft.lifts14 === 6 ? '6+' : draft.lifts14} sessions in 2 weeks`} />
-      {draft.notes.length ? <Summary label="Your notes" value={draft.notes.join('\n\n')} /> : null}
+      <Summary label="Sport" value={draft.sport} onPress={() => onEdit('sport')} />
+      {draft.sportGoal.trim() ? <Summary label="This season" value={draft.sportGoal.trim()} onPress={() => onEdit('sportGoal')} /> : null}
+      <Summary label="Focus" value={BALANCE_LABELS[draft.balance]} onPress={() => onEdit('balance')} />
+      <Summary label="Your week" value={`${days.length} days · ${formatSessionDuration(draft.sessionMinutes)}\n${days.join(' · ')}`} onPress={() => onEdit('trainingDays')} />
+      <Summary label="Setup" value={VENUE_LABELS[draft.venue]} onPress={() => onEdit('venue')} />
+      <Summary label="Recent lifting" value={`${draft.lifts14 === 6 ? '6+' : draft.lifts14} sessions in 2 weeks`} onPress={() => onEdit('lifts14')} />
+      {draft.notes.length ? <Summary label="Your notes" value={draft.notes.join('\n\n')} onPress={() => onEdit('notes')} /> : null}
     </Card>
-    <AppText tone="secondary" style={styles.hint}>You can update these anytime in You → Settings.</AppText>
+    <AppText tone="secondary" style={styles.hint}>Tap any answer to change it. You can also update these anytime in You → Settings.</AppText>
   </>;
 }
 
-function Summary({ label, value }: { label: string; value: string }) {
-  return <View style={styles.summaryRow}><AppText tone="secondary" style={styles.summaryLabel}>{label}</AppText><AppText weight="medium" style={styles.summaryValue}>{value}</AppText></View>;
+function Summary({ label, value, onPress }: { label: string; value: string; onPress: () => void }) {
+  const { colors } = useApp();
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} accessibilityHint="Opens this question so you can change it"
+    onPress={onPress} style={({ pressed }) => [styles.summaryRow, pressed && styles.pressed]}>
+    <AppText tone="secondary" style={styles.summaryLabel}>{label}</AppText>
+    <AppText weight="medium" style={styles.summaryValue}>{value}</AppText>
+    <ChevronRight color={colors.textTertiary} size={16} style={styles.summaryChevron} />
+  </Pressable>;
 }
 
 const styles = StyleSheet.create({
@@ -369,5 +379,6 @@ const styles = StyleSheet.create({
   summaryRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingVertical: 12 },
   summaryLabel: { width: 92, fontSize: 12, lineHeight: 20 },
   summaryValue: { flex: 1, textAlign: 'right', fontSize: 13, lineHeight: 20 },
+  summaryChevron: { marginTop: 2 },
   reviewFooter: { width: '100%', maxWidth: 460, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 12, paddingBottom: 16, gap: 8 },
 });
