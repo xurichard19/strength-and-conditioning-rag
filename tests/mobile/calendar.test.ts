@@ -292,6 +292,17 @@ test('holding a date opens that day’s actions in week and month views, with an
   assert.equal(screen.routes.length, 0);
 });
 
+test('day markers tell workouts from sports sessions by shape, not colour alone', () => {
+  const entries = calendar.calendarSnapshot({ revision: 1, workouts: [workout('Lift', '2026-01-30')],
+    sports_workouts: [sports('boxing', '2026-01-30')] }).entries;
+  const screen = fixture(entries);
+  const day = screen.days().find(node => node.props.accessibilityLabel.startsWith('Friday, January 30, 2026'))!;
+  const shapes = nodes(day).map(node => Object.assign({}, ...[node.props.style].flat()))
+    .filter(style => style.width === 6 && style.height === 6)
+    .map(style => style.borderWidth ? 'ring' : style.backgroundColor ? 'filled' : 'unknown');
+  assert.deepEqual(shapes.sort(), ['filled', 'ring']);
+});
+
 test('adding a sports workout is a visible button for the selected day, not only a long press', () => {
   const screen = fixture();
   screen.find('Friday, January 30, 2026. No workouts planned')!.props.onPress();

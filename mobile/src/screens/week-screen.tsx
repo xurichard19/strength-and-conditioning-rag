@@ -46,7 +46,8 @@ function CalendarDay({ date, sessions, selected, loaded, compact = false, inMont
   const { colors } = useApp();
   const today = isToday(date);
   const tone = selected ? 'inverse' : 'secondary';
-  const dots = [...new Set(sessions.map((session) => entryColor(session, colors)))];
+  // Workouts are filled dots and sports sessions rings: the two colours differ by hue alone.
+  const kinds = [...new Set(sessions.map((session) => session.kind))];
   const appearance = dayAppearance(colors, selected, today, compact);
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected }}
@@ -60,7 +61,10 @@ function CalendarDay({ date, sessions, selected, loaded, compact = false, inMont
         <AppText tone={selected ? 'inverse' : 'default'} weight={selected || today ? 'medium' : 'regular'} style={styles.dayNumber}>{Number(date.slice(-2))}</AppText>
       </View>
       <View style={styles.dayDots}>
-        {dots.map((color) => <View key={color} style={[styles.dayDot, { backgroundColor: selected && !compact ? colors.strongText : color }]} />)}
+        {kinds.map((kind) => {
+          const color = selected && !compact ? colors.strongText : kind === 'sport' ? colors.endurance : colors.strength;
+          return <View key={kind} style={[styles.dayDot, kind === 'sport' ? { borderColor: color, borderWidth: 1.5 } : { backgroundColor: color }]} />;
+        })}
       </View>
     </Pressable>
   );
@@ -264,8 +268,8 @@ const styles = StyleSheet.create({
   dayLabel: { fontSize: 10, lineHeight: 15 },
   dayDisc: { minWidth: 36, minHeight: 36, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
   dayNumber: { fontSize: 19, lineHeight: 25 },
-  dayDots: { flexDirection: 'row', gap: 3, height: 5 },
-  dayDot: { width: 5, height: 5, borderRadius: 3 },
+  dayDots: { flexDirection: 'row', gap: 3, height: 6 },
+  dayDot: { width: 6, height: 6, borderRadius: 3 },
   selectedCard: { gap: 14, padding: 20 },
   sessionEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sessionEyebrow: { flex: 1, fontSize: 10, lineHeight: 16, letterSpacing: 1.1, textTransform: 'uppercase' },

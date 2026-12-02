@@ -69,7 +69,7 @@ export default function ProgressScreen() {
         </View>
         <View style={styles.legend}>
           <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: colors.strength }]} /><AppText tone="secondary" style={styles.legendText}>Strength</AppText></View>
-          <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: colors.endurance }]} /><AppText tone="secondary" style={styles.legendText}>Cardio</AppText></View>
+          <View style={styles.legendItem}><View style={[styles.legendDot, { borderColor: colors.endurance, borderWidth: 1.5 }]} /><AppText tone="secondary" style={styles.legendText}>Cardio</AppText></View>
         </View>
         <View style={styles.barChart}>
           {consistency.map((week) => (
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   consistencyValue: { fontSize: 34, lineHeight: 42, letterSpacing: -1, fontVariant: ['tabular-nums'] },
   legend: { flexDirection: 'row', gap: 20, marginBottom: 14 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendDot: { width: 5, height: 5, borderRadius: 3 },
+  legendDot: { width: 7, height: 7, borderRadius: 4 },
   legendText: { fontSize: 12 },
   barChart: { height: 108, flexDirection: 'row', alignItems: 'flex-end', gap: 4, marginBottom: 18 },
   barColumn: { flex: 1, alignItems: 'center', gap: 5 },
