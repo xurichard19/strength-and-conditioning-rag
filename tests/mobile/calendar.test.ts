@@ -182,13 +182,13 @@ test('a day without a workout offers a next step instead of a dead end', () => {
 test('Today updates at midnight/resume and open details track saved changes, deletions and account switches', () => {
   const entries = calendar.calendarSnapshot({ ...empty(), workouts: [workout('Today', '2026-01-31'), workout('Next day', '2026-02-01')] }).entries;
   const screen = fixture(entries, {}, '2026-01-31', 'today');
-  screen.click('Start Today');
+  screen.click('View workout, Today');
   screen.setEntries([{ ...entries[0], title: 'Updated' }, entries[1]]);
   assert.equal(screen.details()?.props.session.title, 'Updated');
   screen.midnight('2026-02-01');
   assert.match(screen.text(), /Next day/); assert.equal(screen.details(), undefined);
   assert.deepEqual(screen.ranges.at(-1), ['2026-02-01', '2026-02-01']);
-  screen.click('Start Next day'); screen.setOwner('other'); assert.equal(screen.details(), undefined);
+  screen.click('View workout, Next day'); screen.setOwner('other'); assert.equal(screen.details(), undefined);
   screen.setOwner('owner'); screen.setEntries([]); assert.equal(screen.details(), undefined);
   screen.resume('2026-02-03'); screen.render();
   assert.deepEqual(screen.ranges.at(-1), ['2026-02-03', '2026-02-03']);
