@@ -12,7 +12,7 @@ from app.http import http_lifespan
 from app.observability import init_sentry
 
 # import routers
-from app.api.routers import calendar, chat, health, onboarding, planning, profile, sports_workouts, workouts
+from app.api.routers import account, calendar, chat, health, onboarding, planning, profile, sports_workouts, workouts
 from app.api.schemas import AppResponse
 
 
@@ -44,6 +44,7 @@ app = FastAPI(title=settings.app_name, lifespan=lifespan)
 app.include_router(chat.router)
 app.include_router(planning.router)
 app.include_router(profile.router)
+app.include_router(account.router)
 app.include_router(onboarding.router)
 app.include_router(workouts.router)
 app.include_router(calendar.router)

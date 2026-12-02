@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 from uuid import UUID
 
-from app.api.routers import calendar, chat, health, onboarding, planning, profile, sports_workouts, workouts
+from app.api.routers import account, calendar, chat, health, onboarding, planning, profile, sports_workouts, workouts
 from app.contracts import MessageRecord, PlanningHistoryPage, PlanningScheduleRecord, ReplanJobRecord, SportsWorkoutInput, SportsWorkoutRecord, SportsWorkoutUpdate, WorkoutWriteResult
 from app.db.supabase import SupabaseDataError
 from tests.backend.test_profile import NOW, USER, api_client
@@ -21,7 +21,7 @@ SCHEDULE = PlanningScheduleRecord(user_id=USER.id, next_refresh_at=NOW, created_
 
 def client(auth=True):
     api = api_client(auth, routers=[module.router for module in
-        (calendar, chat, health, onboarding, planning, profile, sports_workouts, workouts)])
+        (account, calendar, chat, health, onboarding, planning, profile, sports_workouts, workouts)])
     api.app.state.chat_graph = object()
     return api
 
@@ -34,6 +34,7 @@ class EndpointTests(unittest.TestCase):
     def test_every_private_endpoint_requires_auth(self):
         routes = [
             ('GET', '/profile', None), ('PATCH', '/profile', {'display_name': 'Ada'}),
+            ('DELETE', '/account', None),
             ('GET', '/onboarding', None), ('PUT', '/onboarding', {'answers': {}}),
             ('POST', '/onboarding/complete', None),
             ('GET', '/calendar?start_date=2026-09-14&end_date=2026-09-20', None),
