@@ -1,11 +1,10 @@
 import { router } from 'expo-router';
 import { ArrowLeft, Cloud, CloudOff, LogOut, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText, Card, PrimaryButton, SecondaryButton } from '@/components/ui';
-import { fonts, radius } from '@/design/tokens';
 import { useAnnouncement } from '@/lib/a11y';
 import { liveApiConfigured } from '@/services/api';
 import { useApp } from '@/state/app-context';
@@ -65,33 +64,6 @@ function DeleteAccount() {
   );
 }
 
-function AccountForm() {
-  const { colors, signIn, signUp, refreshLiveData } = useApp();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState<'in' | 'up' | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const authenticate = async (mode: 'in' | 'up') => {
-    setBusy(mode); setMessage(null);
-    const result = mode === 'in' ? await signIn(email.trim(), password) : await signUp(email.trim(), password);
-    setBusy(null); setMessage(result.ok ? result.message ?? 'Connected.' : result.message);
-    if (result.ok) await refreshLiveData();
-  };
-  const disabled = !liveApiConfigured || !email || password.length < 6;
-  return (
-    <View style={styles.form}>
-      <AppText weight="medium" style={styles.sectionTitle}>Connect when the backend is ready</AppText>
-      <AppText weight="medium" style={styles.label}>Email</AppText>
-      <TextInput accessibilityLabel="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} placeholder="Email" placeholderTextColor={colors.textTertiary} style={[styles.input, { color: colors.text, backgroundColor: colors.card, borderColor: colors.controlBorder }]} />
-      <AppText weight="medium" style={styles.label}>Password</AppText>
-      <TextInput accessibilityLabel="Password" autoCapitalize="none" autoComplete="password" secureTextEntry value={password} onChangeText={setPassword} placeholder="Password" placeholderTextColor={colors.textTertiary} style={[styles.input, { color: colors.text, backgroundColor: colors.card, borderColor: colors.controlBorder }]} />
-      {message ? <AppText tone="secondary" style={styles.message}>{message}</AppText> : null}
-      <PrimaryButton disabled={disabled} loading={busy === 'in'} onPress={() => void authenticate('in')}>Sign in</PrimaryButton>
-      <SecondaryButton disabled={disabled} loading={busy === 'up'} onPress={() => void authenticate('up')}>Create account</SecondaryButton>
-    </View>
-  );
-}
-
 export default function AccountScreen() {
   const { colors, authSession } = useApp();
 
@@ -103,8 +75,8 @@ export default function AccountScreen() {
           <View style={styles.intro}><AppText style={styles.title}>Account & sync</AppText><AppText tone="secondary" style={styles.subtitle}>Manage your connection to Arcel.</AppText></View>
           <ConnectionStatus />
           <BackendNotice />
-          {authSession ? <SignedInActions /> : <AccountForm />}
-          <AppText tone="secondary" style={styles.footnote}>Profile, onboarding, and chat use the live API. Planning and workout syncing are not connected yet.</AppText>
+          {authSession ? <SignedInActions /> : null}
+          <AppText tone="secondary" style={styles.footnote}>Your answers, plan, and chat history are saved to your account. Workout logging is coming soon.</AppText>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -127,9 +99,6 @@ const styles = StyleSheet.create({
   info: { marginTop: 4 },
   infoCopy: { fontSize: 13, lineHeight: 21, marginTop: 10 },
   form: { gap: 12, marginTop: 16 },
-  sectionTitle: { fontSize: 22, lineHeight: 29, letterSpacing: -0.4, marginBottom: 10 },
-  label: { fontSize: 12, lineHeight: 17, marginTop: 8, marginLeft: 2 },
-  input: { height: 56, borderRadius: radius.panel, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, fontFamily: fonts.regular, fontSize: 15 },
   message: { fontSize: 12, lineHeight: 18 },
   deleteEntry: { marginTop: 24 },
   deleteCard: { gap: 14, marginTop: 24 },

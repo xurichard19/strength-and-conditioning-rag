@@ -31,7 +31,6 @@ function accountScreen(deleteAccount: () => Promise<{ ok: boolean; message?: str
       TextInput: 'input', View: 'view', StyleSheet: { create: (styles: TestModule) => styles } },
     'react-native-safe-area-context': { SafeAreaView: 'safe' },
     '@/components/ui': { AppText: 'text', Card: 'card', PrimaryButton: 'primary', SecondaryButton: 'secondary' },
-    '@/design/tokens': { fonts: {}, radius: {} },
     '@/lib/a11y': { useAnnouncement: (message: string | null) => { announced.push(message); } },
     '@/services/api': { liveApiConfigured: true },
     '@/state/app-context': { useApp: () => ({ colors: { danger: '#B4443C' }, authSession: { user: { id: 'user-a', email: 'a@test.invalid' } },
@@ -66,6 +65,12 @@ test('deleting an account takes two deliberate steps and says exactly what is lo
   await screen.press('Delete account');
   await screen.press('Delete my account');
   assert.equal(deletes, 1);
+});
+
+test('account settings use plain language, with no developer sign-in form', () => {
+  const text = accountScreen(async () => ({ ok: true })).text();
+  assert.match(text, /Your answers, plan, and chat history are saved to your account\. Workout logging is coming soon\./);
+  assert.doesNotMatch(text, /backend is ready|live API|not connected yet/);
 });
 
 test('a failed deletion stays on the confirmation with an announced, retryable error', async () => {
