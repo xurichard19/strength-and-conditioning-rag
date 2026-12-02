@@ -237,8 +237,10 @@ function ChatHistory({ context, compact, onSelectText }: { context?: string; com
 }
 
 export default function ChatScreen({ compact, onExpand, onClose }: WindowControls = {}) {
-  const params = useLocalSearchParams<{ context?: string }>();
+  const params = useLocalSearchParams<{ context?: string; draft?: string }>();
   const context = Array.isArray(params.context) ? params.context[0] : params.context;
+  const prefill = Array.isArray(params.draft) ? params.draft[0] : params.draft;
+  const offeredPrefill = useRef<string | undefined>(undefined);
   const { colors, authSession, chatDraft: chatDraftRef, chatMessages, chatBusy, chatLoading, sendChat, refreshConversations, openConversation, activeConversationId } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -271,11 +273,14 @@ export default function ChatScreen({ compact, onExpand, onClose }: WindowControl
   // Resizing keeps this screen mounted; route focus only dismisses auxiliary menus.
   useFocusEffect(useCallback(() => {
     focused.current = true;
+    // Offer a suggested question once, and only into an empty composer; never send it.
+    if (prefill && offeredPrefill.current !== prefill && !chatDraftRef.current.trim()) chatDraftRef.current = prefill;
+    offeredPrefill.current = prefill;
     setDraft(chatDraftRef.current);
     setMenuOpen(false); setOptionsOpen(false); setSelection(null);
     followContent();
     return () => { focused.current = false; setSelection(null); };
-  }, [chatDraftRef, followContent]));
+  }, [chatDraftRef, followContent, prefill]));
   const selectConversation = (id?: string, title?: string) => {
     following.current = true;
     openConversation(id, title); changeDraft(''); setMenuOpen(false); setSelection(null);

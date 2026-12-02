@@ -1137,7 +1137,7 @@ test('switching conversations discards a late history response', async () => {
 });
 
 // Exercise the real screen's focus and sidebar callbacks without a native renderer.
-function chatScreenFixture(provider: ReturnType<typeof providerFixture>) {
+function chatScreenFixture(provider: ReturnType<typeof providerFixture>, params: Record<string, string> = {}) {
   const slots: TestValue[] = []; let cursor = 0; let onFocus: (() => (() => void) | undefined) | undefined; let cleanup: (() => void) | undefined;
   const screen = load('screens/chat-screen.tsx', {
     react: {
@@ -1150,7 +1150,7 @@ function chatScreenFixture(provider: ReturnType<typeof providerFixture>) {
       useCallback: fn => fn, useEffect: () => {},
     },
     'react/jsx-runtime': { jsx, jsxs: jsx },
-    'expo-router': { useLocalSearchParams: () => ({}), useFocusEffect: fn => { onFocus = fn; } },
+    'expo-router': { useLocalSearchParams: () => params, useFocusEffect: fn => { onFocus = fn; } },
     'expo-linking': {}, 'lucide-react-native': {},
     'react-native': { Platform: { OS: 'ios' }, StyleSheet: { create: value => value } },
     'react-native-safe-area-context': {},
@@ -1180,6 +1180,23 @@ function chatScreenFixture(provider: ReturnType<typeof providerFixture>) {
     composer: () => find(node => node.type?.name === 'Composer'),
   };
 }
+
+test('a calendar day opens chat with an editable question, never sent and never over a draft', async () => {
+  const f = providerFixture();
+  await f.flush(); await f.value.signIn('a', 'password'); await f.flush();
+  const question = 'What should I focus on in my training on Saturday, January 2?';
+  const screen = chatScreenFixture(f, { draft: question });
+  screen.focus(); await f.flush();
+  assert.equal(screen.composer().draft, question);
+  assert.equal(f.value.chatMessages.length, 0, 'nothing is sent on the user\'s behalf');
+  screen.composer().onChange(''); screen.blur(); screen.focus(); await f.flush();
+  assert.equal(screen.composer().draft, '', 'a cleared suggestion does not return on refocus');
+
+  f.value.chatDraft.current = 'My own question';
+  const again = chatScreenFixture(f, { draft: question });
+  again.focus(); await f.flush();
+  assert.equal(again.composer().draft, 'My own question');
+});
 
 test('returning to the chat tab preserves selection, messages, and draft without refetching', async () => {
   let reads = 0;

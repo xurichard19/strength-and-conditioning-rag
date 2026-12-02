@@ -183,7 +183,7 @@ test('a fresh form represents a new workout even when all fields are identical',
   assert.ok(firstId && nextId); assert.deepEqual(plain(firstFields), plain(nextFields));
 });
 
-test('day menu opens Chat without prompting and carries the chosen date into the sports screen', () => {
+test('day menu suggests a question about that day and carries the chosen date into the sports screen', () => {
   const routes: TestValue[] = []; let closes = 0;
   const { CalendarDayActions } = load('components/calendar-day-actions.tsx', {
     'react/jsx-runtime': { jsx, jsxs: jsx },
@@ -196,7 +196,10 @@ test('day menu opens Chat without prompting and carries the chosen date into the
   assert.equal(menu.props.glass, true);
   const buttons = children(menu).filter(node => node.type === 'button');
   buttons[0].props.onPress(); buttons[1].props.onPress();
-  assert.deepEqual(plain(routes), ['/chat', { pathname: '/sports-workout', params: { date: '2027-01-02' } }]);
+  assert.deepEqual(plain(routes), [
+    { pathname: '/chat', params: { draft: 'What should I focus on in my training on Saturday, January 2?' } },
+    { pathname: '/sports-workout', params: { date: '2027-01-02' } },
+  ]);
   assert.equal(closes, 2);
 });
 

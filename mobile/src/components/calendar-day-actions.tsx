@@ -13,8 +13,9 @@ export function CalendarDayActions({ date, onClose }: { date: string; onClose: (
     <View style={styles.group}>
       <Pressable accessibilityRole="button" accessibilityLabel="Chat about this day" onPress={() => {
         onClose();
-        // Day-specific prompting is intentionally deferred; preserve the current chat.
-        router.push('/chat');
+        // Suggest a question about the day in the composer; the current chat and any draft are kept.
+        const day = calendarLabel(date, { weekday: 'long', month: 'long', day: 'numeric' });
+        router.push({ pathname: '/chat', params: { draft: `What should I focus on in my training on ${day}?` } });
       }} style={[styles.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator }]}>
         <Sparkles color={colors.tintText} size={20} strokeWidth={1.6} />
         <AppText weight="medium" style={styles.copy}>Chat about this day</AppText>
