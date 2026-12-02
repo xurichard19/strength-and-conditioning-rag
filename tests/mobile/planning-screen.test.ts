@@ -113,8 +113,11 @@ test('loading, failures and empty state stay truthful and support retry and pull
   f.click('Retry'); assert.equal(f.refreshes, 1);
   Object.assign(f.state, { loaded: true, overviewLoaded: true, error: null }); f.render();
   assert.equal(f.screen().props.preview, false);
-  assert.match(f.text(), /Your plan starts here/); assert.match(f.text(), /No plan history yet/);
+  assert.match(f.text(), /Your plan isn’t ready yet/); assert.match(f.text(), /No plan history yet/);
+  assert.doesNotMatch(f.text(), /Complete onboarding/, 'everyone on this tab has already finished onboarding');
   await f.screen().props.onRefresh(); assert.equal(f.refreshes, 2);
+  f.state.jobs = [job]; f.render();
+  assert.match(f.text(), /Your first plan is being built/);
 });
 
 test('overview uses saved weeks and counts, distinguishes missing summary and expired coverage', async () => {

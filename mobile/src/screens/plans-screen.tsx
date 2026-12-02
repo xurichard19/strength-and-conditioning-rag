@@ -187,8 +187,11 @@ function PlansContent({ userId }: { userId: string }) {
         <SecondaryButton onPress={() => void refresh()} disabled={loading}>Retry</SecondaryButton>
       </Card> : null}
       {schedule ? <PlanOverview schedule={schedule} calendar={calendar} checkedAt={checkedAt} compact={timeline} /> : overviewLoaded ? <Card style={styles.stack}>
-        <AppText style={styles.heading}>Your plan starts here.</AppText>
-        <AppText tone="secondary">Complete onboarding to set up your training plan.</AppText>
+        {/* Everyone here has finished onboarding; a missing plan means it's being built or not published yet. */}
+        <AppText style={styles.heading}>{jobs.length ? 'Your first plan is being built.' : 'Your plan isn’t ready yet.'}</AppText>
+        <AppText tone="secondary">{jobs.length
+          ? 'Arcel is turning your onboarding answers into your first weeks of training.'
+          : 'Pull down to refresh. If it still doesn’t appear, ask Arcel in chat.'}</AppText>
       </Card> : null}
       {jobs.map(job => <JobCard key={job.id} job={job} />)}
       {jobsLoaded && !jobs.length ? <AppText tone="secondary" style={[styles.caption, { textAlign: 'center' }]}>
