@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { jsx, load, nodes, type TestModule, type TestValue } from './helpers.ts';
+
+function authScreen({ returning = false, params = {}, app = {} }: { returning?: boolean; params?: TestModule; app?: TestModule } = {}) {
+  const slots: TestValue[] = []; let cursor = 0;
+  const Screen = load('screens/auth-screen.tsx', {
+    react: {
+      useState: initial => {
+        const index = cursor++; if (!(index in slots)) slots[index] = initial;
+        return [slots[index], (value: TestValue) => { slots[index] = typeof value === 'function' ? value(slots[index]) : value; }];
+      },
+      useRef: initial => { const index = cursor++; return slots[index] ??= { current: initial }; },
+      useEffect: (effect, deps: unknown[]) => {
+        const index = cursor++; const previous = slots[index];
+        if (!previous || deps.some((value, i) => value !== previous[i])) { slots[index] = deps; effect(); }
+      },
+    },
+    'react/jsx-runtime': { jsx, jsxs: jsx },
+    'expo-router': { router: { replace() {} }, useLocalSearchParams: () => params },
+    'lucide-react-native': {},
+    'react-native': { KeyboardAvoidingView: 'keyboard', Platform: { OS: 'ios' }, ScrollView: 'scroll', View: 'view',
+      StyleSheet: { create: (styles: TestModule) => styles, hairlineWidth: 1 } },
+    'react-native-safe-area-context': { SafeAreaView: 'safe' },
+    '@/components/auth-card': { AuthCard: 'auth-card' },
+    '@/components/policy-links': { PolicyLinks: 'policy-links' },
+    '@/components/ui': { AppText: 'text' },
+    '@/lib/returning-user': { hasSignedInBefore: async () => returning },
+    '@/services/api': { liveApiConfigured: true },
+    '@/state/app-context': { useApp: () => ({ colors: {}, accountReady: false, authSession: null, profile: {}, notice: null,
+      requestPasswordReset: async () => ({ ok: true }), signIn: async () => ({ ok: true }), signUp: async () => ({ ok: true }),
+      signInWithGoogle: async () => ({ ok: true }), ...app }) },
+  }).default;
+  const card = () => { cursor = 0; return nodes(Screen()).find(node => node.type === 'auth-card')!.props; };
+  return { card, settle: () => new Promise(resolve => setImmediate(resolve)) };
+}
+
+test('a new device opens on Create account; one that has signed in before opens on Sign in', async () => {
+  const fresh = authScreen(); fresh.card(); await fresh.settle();
+  assert.equal(fresh.card().mode, 'sign-up');
+  const returning = authScreen({ returning: true }); returning.card(); await returning.settle();
+  assert.equal(returning.card().mode, 'sign-in');
+});
+
+test('the remembered default never overrides a mode the person already picked', async () => {
+  const screen = authScreen({ returning: true });
+  screen.card().onModeChange('sign-up');
+  await screen.settle();
+  assert.equal(screen.card().mode, 'sign-up');
+});
+
+test('after a password reset the screen opens on Sign in, matching its message', () => {
+  const screen = authScreen({ params: { reset: 'success' } });
+  assert.equal(screen.card().mode, 'sign-in');
+  assert.match(screen.card().feedback.text, /Sign in with your new password/);
+});

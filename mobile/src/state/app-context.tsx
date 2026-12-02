@@ -10,6 +10,7 @@ import { currentBlock, defaultProfile, initialWeek, initialProposal } from '@/da
 import type { ChatMessage, ChatMode, Effort, Profile, Proposal, ProgressMetric, Session } from '@/domain/types';
 import { announce } from '@/lib/a11y';
 import { errorMessage } from '@/lib/errors';
+import { forgetSignedIn, rememberSignedIn } from '@/lib/returning-user';
 import {
   backendFor, deviceTimezone, getAuthSession, profileFromApi, sessionFromAuthUrl,
   requestPasswordReset as apiRequestPasswordReset, signIn as apiSignIn,
@@ -158,6 +159,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const userId = session?.user.id ?? null;
     if (owner.current !== userId) {
       owner.current = userId;
+      if (userId) rememberSignedIn();
       chatDraft.current = '';
       conversation.current = null;
       setActiveConversationId(null);
@@ -527,6 +529,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await apiSignOut().catch(() => undefined);
     acceptSession(null);
     setPasswordRecovery(false);
+    forgetSignedIn();
     setNotice('Your account and its data were deleted.');
     return { ok: true };
   };

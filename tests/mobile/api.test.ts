@@ -609,7 +609,7 @@ function providerFixture(apiOverrides: Record<string, (...args: TestValue[]) => 
   } satisfies Stubs;
   const calls: TestValue[] = [];
   const announcements: string[] = [];
-  let signOuts = 0; let signOutFails = false;
+  let signOuts = 0; let signOutFails = false; const deviceMemory: string[] = [];
   const api = {
     getProfile: async () => ({ id: 'user-a', display_name: 'Ada', timezone: 'UTC' }),
     getOnboarding: async () => null,
@@ -629,6 +629,7 @@ function providerFixture(apiOverrides: Record<string, (...args: TestValue[]) => 
     react: hooks, 'react/jsx-runtime': { jsx: (_type, props) => (value = props.value) },
     'expo-crypto': { randomUUID },
     '@/lib/a11y': { announce: (message: string) => announcements.push(message) },
+    '@/lib/returning-user': { rememberSignedIn: () => { deviceMemory.push('remember'); }, forgetSignedIn: () => { deviceMemory.push('forget'); } },
     './chat-cache': { createChatCache },
     './calendar-cache': { createCalendarCache },
     'expo-haptics': {},
@@ -656,7 +657,7 @@ function providerFixture(apiOverrides: Record<string, (...args: TestValue[]) => 
     }
   }
   return { flush, calls, announcements, get value() { return value; }, auth: (...args: TestValue[]) => authListener(...args),
-    get signOuts() { return signOuts; }, failSignOut: () => { signOutFails = true; },
+    get signOuts() { return signOuts; }, failSignOut: () => { signOutFails = true; }, deviceMemory,
     get pendingTimers() { return timers.size; },
     advance(milliseconds: number) {
       now += milliseconds;
@@ -903,6 +904,7 @@ test('deleting the account ends the session and says what happened', async () =>
   assert.equal(f.signOuts, 1, 'clear the device session even though the server user is gone');
   assert.equal(f.value.authSession, null, 'a failed local sign-out cannot keep a deleted account signed in');
   assert.equal(f.value.notice, 'Your account and its data were deleted.');
+  assert.deepEqual(f.deviceMemory, ['remember', 'forget'], 'signing in is remembered; a deleted account is forgotten');
 });
 
 test('a failed account deletion keeps the user signed in with a retryable message', async () => {

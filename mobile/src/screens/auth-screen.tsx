@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ShieldCheck } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AuthCard, type AuthFeedback, type AuthMode } from '@/components/auth-card';
 import { PolicyLinks } from '@/components/policy-links';
 import { AppText } from '@/components/ui';
+import { hasSignedInBefore } from '@/lib/returning-user';
 import { liveApiConfigured } from '@/services/api';
 import { useApp } from '@/state/app-context';
 
@@ -29,7 +30,8 @@ export default function AuthScreen() {
     signInWithGoogle,
     signUp,
   } = useApp();
-  const [mode, setMode] = useState<AuthMode>('sign-up');
+  const [mode, setMode] = useState<AuthMode>(params.reset === 'success' ? 'sign-in' : 'sign-up');
+  const modeChosen = useRef(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -43,7 +45,15 @@ export default function AuthScreen() {
     router.replace(profile.onboardingComplete ? '/(tabs)/today' : '/onboarding');
   }, [accountReady, authSession, profile.onboardingComplete]);
 
+  // Someone who has signed in on this device before is offered sign-in, unless they already picked.
+  useEffect(() => {
+    let active = true;
+    void hasSignedInBefore().then(returning => { if (active && returning && !modeChosen.current) setMode('sign-in'); });
+    return () => { active = false; };
+  }, []);
+
   const chooseMode = (next: AuthMode) => {
+    modeChosen.current = true;
     setMode(next);
     setPassword('');
     setFeedback(null);
