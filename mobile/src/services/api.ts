@@ -97,7 +97,11 @@ export async function signInWithGoogle() {
   if (!data.url) throw new Error('Google sign-in could not be started.');
 
   const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-  if (result.type !== 'success') throw new Error('Google sign-in was canceled.');
+  if (result.type === 'cancel' || result.type === 'dismiss') {
+    // Closing the sheet is a choice, not a failure; callers show nothing for it.
+    throw Object.assign(new Error('Google sign-in was canceled.'), { name: 'SignInCancelled' });
+  }
+  if (result.type !== 'success') throw new Error('Google sign-in couldn’t be completed. Please try again.');
   return sessionFromAuthUrl(result.url);
 }
 

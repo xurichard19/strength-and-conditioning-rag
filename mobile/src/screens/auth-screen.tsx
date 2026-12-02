@@ -81,7 +81,7 @@ export default function AuthScreen() {
     setFeedback(null);
     const result = await signInWithGoogle();
     setBusy(false);
-    if (!result.ok) setFeedback({ kind: 'error', text: result.message });
+    if (!result.ok && !result.cancelled) setFeedback({ kind: 'error', text: result.message });
   };
 
   // New passwords follow the reset rule; existing accounts may predate it, so sign-in only needs one.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { jsx, load, nodes, type TestModule, type TestValue } from './helpers.ts';
+import { jsx, load, nodes, plain, type TestModule, type TestValue } from './helpers.ts';
 
 function authScreen({ returning = false, params = {}, app = {} }: { returning?: boolean; params?: TestModule; app?: TestModule } = {}) {
   const slots: TestValue[] = []; let cursor = 0;
@@ -53,6 +53,15 @@ test('after a password reset the screen opens on Sign in, matching its message',
   const screen = authScreen({ params: { reset: 'success' } });
   assert.equal(screen.card().mode, 'sign-in');
   assert.match(screen.card().feedback.text, /Sign in with your new password/);
+});
+
+test('cancelling Google sign-in shows nothing; a real failure still shows an error', async () => {
+  const cancelled = authScreen({ app: { signInWithGoogle: async () => ({ ok: false, message: '', cancelled: true }) } });
+  cancelled.card().onGoogle(); await cancelled.settle();
+  assert.equal(cancelled.card().feedback, null);
+  const failed = authScreen({ app: { signInWithGoogle: async () => ({ ok: false, message: 'Something went wrong. Please try again.' }) } });
+  failed.card().onGoogle(); await failed.settle();
+  assert.deepEqual(plain(failed.card().feedback), { kind: 'error', text: 'Something went wrong. Please try again.' });
 });
 
 function authCard(mode: 'sign-in' | 'sign-up' | 'reset') {

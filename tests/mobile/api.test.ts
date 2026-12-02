@@ -257,7 +257,7 @@ const stream = (text: string) => {
     controller.close();
   } });
 };
-function authFixture(fetchImpl?: (url: string, options?: RequestInit) => Promise<Response>) {
+function authFixture(fetchImpl?: (url: string, options?: RequestInit) => Promise<Response>, browser: TestModule = {}) {
   let session: { user: { id: string }; access_token: string } | null = { user: { id: 'user-a' }, access_token: 'fresh-token' };
   const requests: [string, RequestInit?][] = [];
   const auth: Record<string, (...args: TestValue[]) => TestValue> = { getSession: async () => ({ data: { session } }),
@@ -277,7 +277,7 @@ function authFixture(fetchImpl?: (url: string, options?: RequestInit) => Promise
       requests.push([url, options]); return fetchImpl ? fetchImpl(url, options) : response({});
     } },
     'expo-linking': { createURL: path => `arcel://${path}` },
-    'expo-web-browser': {}, 'react-native': { Platform: { OS: 'ios' }, AppState: { addEventListener() {} } },
+    'expo-web-browser': browser, 'react-native': { Platform: { OS: 'ios' }, AppState: { addEventListener() {} } },
     './backend': backend,
   });
   return { api, auth, requests, options, setSession: (value: typeof session) => { session = value; } };
@@ -643,6 +643,7 @@ function providerFixture(apiOverrides: Record<string, (...args: TestValue[]) => 
       deviceTimezone: () => 'UTC',
       signIn: async () => ({ user: { id: 'user-a' }, access_token: 'token' }),
       signOut: async () => { signOuts++; if (signOutFails) throw new Error('offline'); },
+      signInWithGoogle: async () => { throw Object.assign(new Error('Google sign-in was canceled.'), { name: 'SignInCancelled' }); },
       supabase: { auth: { onAuthStateChange: fn => (authListener = fn, { data: { subscription: { unsubscribe() {} } } }) } },
     },
   }, {
@@ -892,6 +893,22 @@ test('a failed stream immediately flushes queued text and leaves no delayed publ
   assert.equal(f.value.chatError, 'interrupted');
   assert.equal(f.pendingTimers, 0);
   assert.deepEqual(f.announcements, [], 'a failed reply is not announced as a reply; the chat screen announces the error');
+});
+
+test('closing the Google sheet is a cancel, while other sheet failures stay errors', async () => {
+  for (const [type, expected] of [['cancel', { name: 'SignInCancelled' }], ['dismiss', { name: 'SignInCancelled' }],
+    ['locked', { message: 'Google sign-in couldn’t be completed. Please try again.' }]] as const) {
+    const f = authFixture(undefined, { openAuthSessionAsync: async () => ({ type }) });
+    f.auth.signInWithOAuth = async () => ({ data: { url: 'https://accounts.test/oauth' }, error: null });
+    await assert.rejects(f.api.signInWithGoogle(), expected);
+  }
+});
+
+test('a cancelled Google sign-in reports no error and keeps the user signed out', async () => {
+  const f = providerFixture();
+  await f.flush();
+  assert.deepEqual(plain(await f.value.signInWithGoogle()), { ok: false, message: '', cancelled: true });
+  assert.equal(f.value.authSession, null);
 });
 
 test('deleting the account ends the session and says what happened', async () => {

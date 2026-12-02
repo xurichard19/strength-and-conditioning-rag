@@ -36,7 +36,7 @@ function stopChatRun(run: ChatRun) {
   run.controller.abort();
 }
 
-type AuthActionResult = { ok: true; message?: string } | { ok: false; message: string };
+type AuthActionResult = { ok: true; message?: string } | { ok: false; message: string; cancelled?: true };
 
 type AppContextValue = {
   chatDraft: RefObject<string>;
@@ -506,7 +506,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Browser OAuth completes through the auth subscription after redirect.
       if (session) acceptSession(session);
       return { ok: true, message: session ? undefined : confirmation };
-    } catch (error) { return { ok: false, message: errorMessage(error, 'Authentication failed.') }; }
+    } catch (error) {
+      if ((error as { name?: unknown } | null)?.name === 'SignInCancelled') return { ok: false, message: '', cancelled: true };
+      return { ok: false, message: errorMessage(error, 'Authentication failed.') };
+    }
   }
   const signIn = (email: string, password: string) => authAction(() => apiSignIn(email, password));
   const signUp = (email: string, password: string) => authAction(() => apiSignUp(email, password),
