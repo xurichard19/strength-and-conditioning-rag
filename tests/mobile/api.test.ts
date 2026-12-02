@@ -584,6 +584,7 @@ function providerFixture(apiOverrides: Record<string, (...args: TestValue[]) => 
   } satisfies Stubs;
   const calls: TestValue[] = [];
   const announcements: string[] = [];
+  let signOuts = 0; let signOutFails = false;
   const api = {
     getProfile: async () => ({ id: 'user-a', display_name: 'Ada', timezone: 'UTC' }),
     getOnboarding: async () => null,
@@ -595,6 +596,7 @@ function providerFixture(apiOverrides: Record<string, (...args: TestValue[]) => 
     saveProfile: async () => { calls.push('profile'); },
     saveAnswers: async answers => { calls.push(['answers', plain(answers)]); },
     completeOnboarding: async () => { calls.push('complete'); return { answers: { note: 'saved' }, completed_at: 'now' }; },
+    deleteAccount: async () => { calls.push('deleteAccount'); },
     ...apiOverrides,
   } satisfies Stubs;
   let authListener!: (...args: TestValue[]) => void;
@@ -614,7 +616,7 @@ function providerFixture(apiOverrides: Record<string, (...args: TestValue[]) => 
       backendFor: () => api, getAuthSession: async () => null, profileFromApi: backend.profileFromApi,
       deviceTimezone: () => 'UTC',
       signIn: async () => ({ user: { id: 'user-a' }, access_token: 'token' }),
-      signOut: async () => {},
+      signOut: async () => { signOuts++; if (signOutFails) throw new Error('offline'); },
       supabase: { auth: { onAuthStateChange: fn => (authListener = fn, { data: { subscription: { unsubscribe() {} } } }) } },
     },
   }, {
@@ -629,6 +631,7 @@ function providerFixture(apiOverrides: Record<string, (...args: TestValue[]) => 
     }
   }
   return { flush, calls, announcements, get value() { return value; }, auth: (...args: TestValue[]) => authListener(...args),
+    get signOuts() { return signOuts; }, failSignOut: () => { signOutFails = true; },
     get pendingTimers() { return timers.size; },
     advance(milliseconds: number) {
       now += milliseconds;
@@ -863,6 +866,27 @@ test('a failed stream immediately flushes queued text and leaves no delayed publ
   assert.equal(f.value.chatError, 'interrupted');
   assert.equal(f.pendingTimers, 0);
   assert.deepEqual(f.announcements, [], 'a failed reply is not announced as a reply; the chat screen announces the error');
+});
+
+test('deleting the account ends the session and says what happened', async () => {
+  const f = providerFixture();
+  await f.flush(); await f.value.signIn('a', 'password'); await f.flush();
+  f.failSignOut();
+  assert.deepEqual(plain(await f.value.deleteAccount()), { ok: true });
+  await f.flush();
+  assert.ok(f.calls.includes('deleteAccount'));
+  assert.equal(f.signOuts, 1, 'clear the device session even though the server user is gone');
+  assert.equal(f.value.authSession, null, 'a failed local sign-out cannot keep a deleted account signed in');
+  assert.equal(f.value.notice, 'Your account and its data were deleted.');
+});
+
+test('a failed account deletion keeps the user signed in with a retryable message', async () => {
+  const f = providerFixture({ deleteAccount: async () => { throw new Error('supabase auth is unavailable'); } });
+  await f.flush(); await f.value.signIn('a', 'password'); await f.flush();
+  assert.deepEqual(plain(await f.value.deleteAccount()), { ok: false, message: 'supabase auth is unavailable' });
+  await f.flush();
+  assert.equal(f.signOuts, 0);
+  assert.equal(f.value.authSession?.user.id, 'user-a');
 });
 
 test('switching conversations cancels display work but retains all buffered reply text', async () => {

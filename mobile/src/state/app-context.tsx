@@ -89,6 +89,7 @@ type AppContextValue = {
   requestPasswordReset: (email: string) => Promise<AuthActionResult>;
   updatePassword: (password: string) => Promise<AuthActionResult>;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<AuthActionResult>;
   refreshLiveData: () => Promise<void>;
   refreshPreview: () => Promise<void>;
   calendarCache: CalendarCache;
@@ -517,6 +518,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try { await apiSignOut(); acceptSession(null); setPasswordRecovery(false); }
     catch (error) { setNotice(errorMessage(error, 'Could not sign out. Please retry.')); }
   };
+  const deleteAccount = async (): Promise<AuthActionResult> => {
+    const userId = owner.current;
+    if (!userId) return { ok: false, message: 'Please sign in first.' };
+    try { await backendFor(userId).deleteAccount(); }
+    catch (error) { return { ok: false, message: errorMessage(error, 'Could not delete your account. Please try again.') }; }
+    // The server user is gone; sign-out only clears this device, so its error cannot undo anything.
+    await apiSignOut().catch(() => undefined);
+    acceptSession(null);
+    setPasswordRecovery(false);
+    setNotice('Your account and its data were deleted.');
+    return { ok: true };
+  };
   const updatePassword = async (password: string): Promise<AuthActionResult> => {
     try { await apiUpdatePassword(password); await apiSignOut(); acceptSession(null); setPasswordRecovery(false); return { ok: true }; }
     catch (error) { return { ok: false, message: errorMessage(error, 'Could not update password.') }; }
@@ -628,7 +641,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setThemeMode, updateProfile, acceptProposal, declineProposal,
     updateSet, addSet, removeSet, skipExercise, setEffort, finishSession,
     signIn, signInWithGoogle, signUp, requestPasswordReset, updatePassword,
-    signOut, refreshLiveData, refreshPreview, calendarCache, invalidateCalendar, sendChat,
+    signOut, deleteAccount, refreshLiveData, refreshPreview, calendarCache, invalidateCalendar, sendChat,
   };
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

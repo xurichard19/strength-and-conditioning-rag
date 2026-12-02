@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
-import { ArrowLeft, Cloud, CloudOff, LogOut } from 'lucide-react-native';
+import { ArrowLeft, Cloud, CloudOff, LogOut, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText, Card, PrimaryButton, SecondaryButton } from '@/components/ui';
 import { fonts, radius } from '@/design/tokens';
+import { useAnnouncement } from '@/lib/a11y';
 import { liveApiConfigured } from '@/services/api';
 import { useApp } from '@/state/app-context';
 
@@ -31,7 +32,36 @@ function SignedInActions() {
     <View style={styles.form}>
       <PrimaryButton onPress={() => void refreshLiveData()}>Refresh account</PrimaryButton>
       <SecondaryButton icon={LogOut} onPress={() => void signOut()}>Sign out</SecondaryButton>
+      <DeleteAccount />
     </View>
+  );
+}
+
+/** Two steps on purpose: the first tap only explains what is lost. */
+function DeleteAccount() {
+  const { colors, deleteAccount } = useApp();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error);
+  const remove = async () => {
+    if (busy) return;
+    setBusy(true); setError(null);
+    const result = await deleteAccount();
+    // On success the session ends and this screen is replaced by sign-in.
+    if (!result.ok) { setBusy(false); setError(result.message); }
+  };
+  if (!confirming) {
+    return <SecondaryButton destructive icon={Trash2} style={styles.deleteEntry} onPress={() => setConfirming(true)}>Delete account</SecondaryButton>;
+  }
+  return (
+    <Card style={styles.deleteCard}>
+      <AppText accessibilityRole="header" weight="semibold" style={styles.deleteTitle}>Delete your account?</AppText>
+      <AppText tone="secondary" style={styles.infoCopy}>This permanently deletes your account, training plan, workouts, chat history, and onboarding answers. This cannot be undone.</AppText>
+      {error ? <AppText accessibilityRole="alert" style={[styles.message, { color: colors.danger }]}>{error}</AppText> : null}
+      <PrimaryButton destructive loading={busy} onPress={() => void remove()}>Delete my account</PrimaryButton>
+      <SecondaryButton disabled={busy} onPress={() => { setError(null); setConfirming(false); }}>Keep my account</SecondaryButton>
+    </Card>
   );
 }
 
@@ -101,5 +131,8 @@ const styles = StyleSheet.create({
   label: { fontSize: 12, lineHeight: 17, marginTop: 8, marginLeft: 2 },
   input: { height: 56, borderRadius: radius.panel, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, fontFamily: fonts.regular, fontSize: 15 },
   message: { fontSize: 12, lineHeight: 18 },
+  deleteEntry: { marginTop: 24 },
+  deleteCard: { gap: 14, marginTop: 24 },
+  deleteTitle: { fontSize: 18, lineHeight: 24 },
   footnote: { fontSize: 11, lineHeight: 18, textAlign: 'center', paddingHorizontal: 6, marginTop: 16 },
 });

@@ -142,6 +142,10 @@ export function createBackend(request: ApiRequest) {
     deleteConversation: async (id: string) => {
       await checked(await request(`/chat/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' }));
     },
+    /** Permanently delete the signed-in account and everything it owns. */
+    deleteAccount: async () => {
+      await checked(await request('/account', { method: 'DELETE' }));
+    },
     getConversations: (before?: string) => json<Conversation[]>(`/chat/conversations${before ? `?before=${encodeURIComponent(before)}` : ''}`),
     getMessages: (conversationId: string, before?: SavedMessage) => {
       const query = new URLSearchParams({ limit: '20', conversation_id: conversationId });
