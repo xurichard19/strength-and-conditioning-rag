@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Check, Eye, EyeOff, LockKeyhole } from 'lucide-react-native';
+import { Check, Circle, Eye, EyeOff, LockKeyhole } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,16 +9,22 @@ import { fonts, radius } from '@/design/tokens';
 import { useAnnouncement } from '@/lib/a11y';
 import { useApp } from '@/state/app-context';
 
-function PasswordRequirements({ password, confirmation }: { password: string; confirmation: string }) {
+/** Met and unmet differ by shape and spoken state, not tick colour alone. */
+function Requirement({ met, label }: { met: boolean; label: string }) {
   const { colors } = useApp();
-  const longEnough = password.length >= 8;
-  const matches = Boolean(confirmation) && password === confirmation;
+  return (
+    <View accessible accessibilityLabel={`${label}, ${met ? 'met' : 'not met yet'}`} style={styles.requirementItem}>
+      {met ? <Check color={colors.success} size={15} /> : <Circle color={colors.textTertiary} size={13} />}
+      <AppText tone="secondary" style={styles.requirement}>{label}</AppText>
+    </View>
+  );
+}
+
+function PasswordRequirements({ password, confirmation }: { password: string; confirmation: string }) {
   return (
     <View style={styles.requirements}>
-      <Check color={longEnough ? colors.success : colors.textTertiary} size={15} />
-      <AppText tone="secondary" style={styles.requirement}>At least 8 characters</AppText>
-      <Check color={matches ? colors.success : colors.textTertiary} size={15} />
-      <AppText tone="secondary" style={styles.requirement}>Passwords match</AppText>
+      <Requirement met={password.length >= 8} label="At least 8 characters" />
+      <Requirement met={Boolean(confirmation) && password === confirmation} label="Passwords match" />
     </View>
   );
 }
@@ -96,6 +102,7 @@ const styles = StyleSheet.create({
   inputShell: { minHeight: 56, borderRadius: radius.panel, borderWidth: StyleSheet.hairlineWidth, paddingLeft: 13, flexDirection: 'row', alignItems: 'center', gap: 9 },
   input: { flex: 1, height: 55, fontFamily: fonts.regular, fontSize: 15 }, eyeButton: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
   requirements: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }, requirement: { fontSize: 11, lineHeight: 16, marginRight: 8 },
+  requirementItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   feedback: { borderRadius: 13, paddingHorizontal: 12, paddingVertical: 10 }, feedbackText: { fontSize: 12, lineHeight: 17 },
   error: { borderLeftWidth: 3 },
 });
