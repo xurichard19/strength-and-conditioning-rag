@@ -292,6 +292,15 @@ test('holding a date opens that day’s actions in week and month views, with an
   assert.equal(screen.routes.length, 0);
 });
 
+test('adding a sports workout is a visible button for the selected day, not only a long press', () => {
+  const screen = fixture();
+  screen.find('Friday, January 30, 2026. No workouts planned')!.props.onPress();
+  const add = nodes(screen.render()).find(node => node.type === 'retry' && node.props.children === 'Add sports workout');
+  assert.ok(add, 'missing Add sports workout');
+  add.props.onPress();
+  assert.deepEqual(plain(screen.routes), [{ pathname: '/sports-workout', params: { date: '2026-01-30' } }]);
+});
+
 test('multiple same-day sessions appear in the agenda and adjacent-month selection follows the date', () => {
   const sessions = ['Strength session', 'Evening run'].map((title, index) => ({
     id: `session-${index}`, title, date: '2026-01-31', kind: index ? 'sport' : 'workout',

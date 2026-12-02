@@ -1,4 +1,5 @@
-import { Activity, ArrowUpRight, Check, ChevronLeft, ChevronRight, Dumbbell, Ellipsis } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { Activity, ArrowUpRight, Check, ChevronLeft, ChevronRight, Dumbbell, Ellipsis, Plus } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -224,6 +225,9 @@ export default function WeekScreen() {
         </Pressable>
       </View>
       <DayAgenda sessions={selected} ready={Boolean(data) && !loading && !error} onOpen={openSession} />
+      <SecondaryButton icon={Plus} onPress={() => router.push({ pathname: '/sports-workout', params: { date: selectedDate } })}>
+        Add sports workout
+      </SecondaryButton>
 
       {view === 'week' && weekSessions.length > 0 ? <>
         <SectionTitle>At a glance</SectionTitle>
