@@ -124,6 +124,21 @@ function fixture(sessions: TestModule[] = [], state: TestModule = {}, today = '2
   };
 }
 
+test('Calendar marks today with a 2px accent ring in both week and month views', () => {
+  const screen = fixture([], {}, '2026-01-31', 'week');
+  const ringOf = (date: RegExp) => {
+    const day = screen.days().find(node => date.test(node.props.accessibilityLabel));
+    assert.ok(day);
+    // The ring sits on the day in week view and on its number disc in month view.
+    return [day, ...nodes(day)].map((node: TestValue) => Object.assign({}, ...[node.props?.style].flat(Infinity).filter(Boolean)))
+      .some(style => style.borderWidth === 2);
+  };
+  assert.equal(ringOf(/, today\./), true);
+  assert.equal(ringOf(/January 30, 2026\./), false);
+  screen.click('Month view');
+  assert.equal(ringOf(/, today\./), true);
+});
+
 test('Today and Calendar show a placeholder card until the first load arrives, not an empty heading', () => {
   for (const page of ['today', 'week']) {
     const loading = fixture([], { data: null, loading: true }, '2026-01-31', page);

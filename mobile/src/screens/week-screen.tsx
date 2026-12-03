@@ -28,7 +28,9 @@ function entryDetails(entry: CalendarEntry) {
 }
 
 function dayAppearance(colors: Palette, selected: boolean, today: boolean, compact: boolean) {
-  const highlight = { backgroundColor: selected ? colors.strong : 'transparent', borderColor: today ? colors.tint : 'transparent' };
+  // Today gets a 2px ring in the accent colour, visible whether or not it is selected.
+  const highlight = { backgroundColor: selected ? colors.strong : 'transparent', borderColor: today ? colors.tint : 'transparent',
+    borderWidth: today ? 2 : StyleSheet.hairlineWidth };
   if (compact) return { container: styles.monthDay, disc: [styles.dayDisc, highlight] };
   return { container: [styles.day, highlight], disc: styles.dayDisc };
 }
