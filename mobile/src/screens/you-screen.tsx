@@ -45,7 +45,7 @@ export default function YouScreen() {
       <SectionTitle>Settings</SectionTitle>
       <Card style={styles.settingsCard}>
         <DisclosureRow title="Account & sync" icon={CircleUserRound} onPress={() => router.push('/account')} />
-        <DisclosureRow title="Redo onboarding" icon={RotateCcw} onPress={() => { router.push('/onboarding?edit=1'); }} last />
+        <DisclosureRow title="Update my training answers" icon={RotateCcw} onPress={() => { router.push('/onboarding?edit=1'); }} last />
       </Card>
       <PolicyLinks />
     </Screen>

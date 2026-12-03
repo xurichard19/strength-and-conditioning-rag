@@ -146,7 +146,7 @@ function OnboardingFlow() {
             </AppText>
           </View>
           {editing ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Close onboarding without saving" disabled={saving}
+            <Pressable accessibilityRole="button" accessibilityLabel="Close without saving" disabled={saving}
               onPress={closeEditing} style={styles.close}>
               <X color={colors.textSecondary} size={21} />
             </Pressable>
