@@ -135,7 +135,8 @@ test('overview uses saved weeks and counts, distinguishes missing summary and ex
   assert.match(f.text(), /Session summary unavailable/); assert.match(f.text(), /may be out of date/);
   assert.doesNotMatch(f.text(), /0 training sessions/);
   f.state.schedule = { ...schedule, horizon_end: '2026-10-17', next_refresh_at: '2026-10-18T12:00:00Z' }; f.render();
-  assert.match(f.text(), /PLAN FINISHED/); assert.match(f.text(), /Refresh due/);
+  assert.match(f.text(), /PLAN FINISHED/); assert.match(f.text(), /Your next weeks are on the way\. Pull down/);
+  assert.doesNotMatch(f.text(), /Refresh due|Ready for a refresh|Next weeks added/, 'nothing asks for an action that does not exist');
 });
 
 test('overview and timeline expose real job and history status, filtering and pagination', async () => {

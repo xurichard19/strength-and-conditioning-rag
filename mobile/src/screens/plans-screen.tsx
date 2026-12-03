@@ -67,7 +67,7 @@ function PlanOverview({ schedule, calendar, checkedAt, compact = false }: {
       <AppText tone="tint" weight="medium" style={styles.eyebrow}>{expired ? 'PLAN FINISHED' : 'YOUR TRAINING PLAN'}</AppText>
       <Layers3 size={19} color={colors.tintText} strokeWidth={1.5} />
     </View>
-    <AppText style={compact ? styles.heading : styles.heroTitle}>{expired ? 'Ready for a refresh.' : 'Training, with room to adapt.'}</AppText>
+    <AppText style={compact ? styles.heading : styles.heroTitle}>{expired ? 'Your next weeks are on the way.' : 'Training, with room to adapt.'}</AppText>
     <AppText>{end ? `Planned through ${calendarLabel(end, { month: 'short', day: 'numeric', year: 'numeric' })}` : 'Your first plan has not been published yet.'}</AppText>
     <AppText tone="secondary" style={styles.caption}>{schedule.horizon_days % 7 === 0 ? `${schedule.horizon_days / 7} weeks` : `${schedule.horizon_days} days`} · {cadence}</AppText>
     {!compact && from && through ? <>
@@ -86,9 +86,12 @@ function PlanOverview({ schedule, calendar, checkedAt, compact = false }: {
         </> : <AppText tone="secondary" style={styles.body}>Session summary unavailable.</AppText>}
       </View>
     </> : null}
+    {/* Arcel adds weeks on its own, so an overdue update says it's coming rather than naming a chore. */}
     {!compact ? <View style={[styles.footer, { borderTopColor: colors.controlBorder }]}>
-      <AppText tone="secondary" style={styles.caption}>{due ? 'Refresh due' : 'Next weeks added'}</AppText>
-      <AppText weight="medium" style={styles.caption}>{new Date(schedule.next_refresh_at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</AppText>
+      {due ? <AppText tone="secondary" style={styles.caption}>Your next weeks are on the way. Pull down to check for them.</AppText> : <>
+        <AppText tone="secondary" style={styles.caption}>Next weeks added</AppText>
+        <AppText weight="medium" style={styles.caption}>{new Date(schedule.next_refresh_at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</AppText>
+      </>}
     </View> : null}
   </Card>;
 }
