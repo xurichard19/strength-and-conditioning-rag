@@ -168,6 +168,18 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.separator }, style]}>{children}</View>;
 }
 
+/** Stands in for a card that is still loading, so the screen never looks empty or broken. */
+export function LoadingCard({ label }: { label: string }) {
+  const { colors } = useApp();
+  const line = { backgroundColor: colors.fill };
+  return <View accessible accessibilityRole="progressbar" accessibilityLabel={label}
+    style={[styles.card, styles.placeholder, { backgroundColor: colors.card, borderColor: colors.separator }]}>
+    <View style={[styles.placeholderLine, line, { width: '35%' }]} />
+    <View style={[styles.placeholderLine, styles.placeholderTitle, line, { width: '70%' }]} />
+    <View style={[styles.placeholderLine, line, { width: '50%' }]} />
+  </View>;
+}
+
 export function SectionTitle({ children }: { children: ReactNode }) {
   return <AppText accessibilityRole="header" weight="medium" style={styles.sectionTitle}>{children}</AppText>;
 }
@@ -322,6 +334,9 @@ const styles = StyleSheet.create({
   previewDot: { width: 4, height: 4, borderRadius: 2 },
   previewText: { fontSize: 11, lineHeight: 16 },
   card: { borderRadius: radius.card, padding: 18, borderWidth: StyleSheet.hairlineWidth },
+  placeholder: { gap: 12, padding: 20 },
+  placeholderLine: { height: 12, borderRadius: 6 },
+  placeholderTitle: { height: 24, borderRadius: 8 },
   noticeCard: { paddingVertical: 11, shadowOpacity: 0 },
   noticeText: { fontSize: 13, lineHeight: 18 },
   sectionTitle: { fontSize: 19, lineHeight: 25, letterSpacing: -0.5, marginTop: 16, marginBottom: 0 },

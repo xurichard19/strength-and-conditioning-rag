@@ -87,7 +87,7 @@ function fixture(sessions: TestModule[] = [], state: TestModule = {}, today = '2
       AppState: { addEventListener: (_, fn) => { events.add(fn); return { remove: () => events.delete(fn) }; } } },
     'expo-router': { router: { push: (path: TestValue) => routes.push(path) }, useLocalSearchParams: () => params },
     'lucide-react-native': { Check: 'check', ChevronLeft: 'left', ChevronRight: 'right', Clock3: 'clock' },
-    '@/components/ui': { AppText: 'text', Card: 'card', Screen: 'screen', SectionTitle: 'heading', SecondaryButton: 'retry', PrimaryButton: 'primary' },
+    '@/components/ui': { AppText: 'text', Card: 'card', LoadingCard: 'loading-card', Screen: 'screen', SectionTitle: 'heading', SecondaryButton: 'retry', PrimaryButton: 'primary' },
     '@/components/calendar-day-actions': { CalendarDayActions: 'day-actions' },
     '@/components/sports-workout-details': { SportsWorkoutDetails: 'sport-details' },
     '@/components/workout-details': { WorkoutDetails: 'workout-details' },
@@ -123,6 +123,18 @@ function fixture(sessions: TestModule[] = [], state: TestModule = {}, today = '2
     days: () => nodes(render()).filter(node => /^\w+, \w+ \d+, \d{4}(?:, today)?\./.test(node.props.accessibilityLabel ?? '')),
   };
 }
+
+test('Today and Calendar show a placeholder card until the first load arrives, not an empty heading', () => {
+  for (const page of ['today', 'week']) {
+    const loading = fixture([], { data: null, loading: true }, '2026-01-31', page);
+    assert.equal(nodes(loading.render()).filter(node => node.type === 'loading-card').length, 1, page);
+    assert.doesNotMatch(loading.text(), /No workout/, page);
+    const failed = fixture([], { data: null, loading: false, error: 'Couldn’t reach Arcel.' }, '2026-01-31', page);
+    assert.equal(nodes(failed.render()).some(node => node.type === 'loading-card'), false, `${page}: an error replaces the placeholder`);
+    const loaded = fixture([], {}, '2026-01-31', page);
+    assert.equal(nodes(loaded.render()).some(node => node.type === 'loading-card'), false, page);
+  }
+});
 
 test('Today features only planned workouts and opens real details for every workout type without demo navigation', () => {
   const entries = calendar.calendarSnapshot({ revision: 1, workouts: [

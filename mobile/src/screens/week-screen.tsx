@@ -3,7 +3,7 @@ import { Activity, Check, ChevronLeft, ChevronRight, Dumbbell, Ellipsis, Plus } 
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText, Card, Screen, SecondaryButton, SectionTitle } from '@/components/ui';
+import { AppText, Card, LoadingCard, Screen, SecondaryButton, SectionTitle } from '@/components/ui';
 import { CalendarDayActions } from '@/components/calendar-day-actions';
 import { SportsWorkoutDetails } from '@/components/sports-workout-details';
 import { WorkoutDetails } from '@/components/workout-details';
@@ -143,9 +143,10 @@ function SelectedSession({ session, onOpen }: { session: CalendarEntry; onOpen: 
     </Pressable>;
 }
 
-function DayAgenda({ sessions, ready, onOpen }: {
-  sessions: CalendarEntry[]; ready: boolean; onOpen: (session: CalendarEntry) => void;
+function DayAgenda({ sessions, ready, pending, onOpen }: {
+  sessions: CalendarEntry[]; ready: boolean; pending: boolean; onOpen: (session: CalendarEntry) => void;
 }) {
+  if (pending) return <LoadingCard label="Loading this day’s workouts" />;
   if (sessions.length) return <>{sessions.map((session) => <SelectedSession key={`${session.kind}:${session.id}`}
     session={session} onOpen={() => onOpen(session)} />)}</>;
   if (!ready) return null;
@@ -230,7 +231,7 @@ export default function WeekScreen() {
           <Ellipsis color={colors.textSecondary} size={22} />
         </Pressable>
       </View>
-      <DayAgenda sessions={selected} ready={Boolean(data) && !loading && !error} onOpen={openSession} />
+      <DayAgenda sessions={selected} ready={Boolean(data) && !loading && !error} pending={!data && !error} onOpen={openSession} />
       <SecondaryButton icon={Plus} onPress={() => router.push({ pathname: '/sports-workout', params: { date: selectedDate } })}>
         Add sports workout
       </SecondaryButton>

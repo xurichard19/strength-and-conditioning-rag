@@ -5,7 +5,7 @@ import { AppState, Pressable, StyleSheet, View } from 'react-native';
 
 import { SportsWorkoutDetails } from '@/components/sports-workout-details';
 import { WorkoutDetails } from '@/components/workout-details';
-import { AppText, Card, PrimaryButton, Screen, SecondaryButton, SectionTitle } from '@/components/ui';
+import { AppText, Card, LoadingCard, PrimaryButton, Screen, SecondaryButton, SectionTitle } from '@/components/ui';
 import { calendarLabel, calendarTime, shiftDays, type CalendarEntry } from '@/lib/calendar';
 import { todayIso } from '@/lib/dates';
 import { useApp } from '@/state/app-context';
@@ -94,6 +94,7 @@ export default function TodayScreen() {
       {data ? <AppText tone="secondary">Showing your last loaded workouts. They may be out of date.</AppText> : null}
       <SecondaryButton onPress={() => void refresh()}>Retry workouts</SecondaryButton>
     </Card> : null}
+    {!data && !error ? <LoadingCard label="Loading today’s workout" /> : null}
     {sessions.map(session => <DailyWorkout key={`${session.kind}:${session.id}`} session={session} onOpen={() => open(session)} />)}
     {data && !loading && !error && !sessions.length && !welcoming ? <Card style={styles.rest}>
       <Moon size={26} color={colors.textSecondary} strokeWidth={1.5} />
