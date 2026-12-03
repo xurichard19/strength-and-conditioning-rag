@@ -49,6 +49,16 @@ test('the remembered default never overrides a mode the person already picked', 
   assert.equal(screen.card().mode, 'sign-up');
 });
 
+test('after "check your email", the form moves to Sign in with the email kept', async () => {
+  const message = 'Check your email to confirm the account, then sign in.';
+  const screen = authScreen({ app: { signUp: async () => ({ ok: true, message }) } });
+  screen.card().onEmailChange('sam@test.invalid'); screen.card().onPasswordChange('longenough');
+  screen.card().onSubmit(); await screen.settle();
+  const card = screen.card();
+  assert.deepEqual([card.mode, card.email, card.password], ['sign-in', 'sam@test.invalid', '']);
+  assert.deepEqual(plain(card.feedback), { kind: 'success', text: message });
+});
+
 test('after a password reset the screen opens on Sign in, matching its message', () => {
   const screen = authScreen({ params: { reset: 'success' } });
   assert.equal(screen.card().mode, 'sign-in');

@@ -72,7 +72,12 @@ export default function AuthScreen() {
     const result = await actions[mode]();
     setBusy(false);
     if (!result.ok) setFeedback({ kind: 'error', text: result.message });
-    else if (result.message) setFeedback({ kind: 'success', text: result.message });
+    else if (result.message && mode === 'sign-up') {
+      // The next step after confirming the email is signing in, so be on that form with the email kept.
+      modeChosen.current = true;
+      setMode('sign-in'); setPassword('');
+      setFeedback({ kind: 'success', text: result.message });
+    } else if (result.message) setFeedback({ kind: 'success', text: result.message });
   };
 
   const submitGoogle = async () => {
