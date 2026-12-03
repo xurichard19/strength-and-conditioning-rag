@@ -15,7 +15,7 @@ function resetScreen(passwordRecovery = true) {
     'react-native': { KeyboardAvoidingView: 'keyboard', Platform: { OS: 'ios' }, Pressable: 'button', ScrollView: 'scroll',
       TextInput: 'input', View: 'view', StyleSheet: { create: (styles: TestModule) => styles } },
     'react-native-safe-area-context': { SafeAreaView: 'safe' },
-    '@/components/ui': { AppText: 'text', PrimaryButton: 'primary' },
+    '@/components/ui': { AppText: 'text', PrimaryButton: 'primary', SecondaryButton: 'secondary' },
     '@/design/tokens': { fonts: {}, radius: {} },
     '@/lib/a11y': { useAnnouncement: () => {} },
     '@/state/app-context': { useApp: () => ({ colors: {}, passwordRecovery, updatePassword: async () => ({ ok: true }) }) },
@@ -46,4 +46,13 @@ test('password requirements say whether they are met, by shape and to screen rea
   assert.deepEqual(state('Passwords match'), ['Passwords match, not met yet', 'circle']);
   screen.type('Confirm password', 'longenough');
   assert.deepEqual(state('Passwords match'), ['Passwords match, met', 'tick']);
+});
+
+test('without a recovery link the screen offers a way back instead of a dead end', () => {
+  const stranded = resetScreen(false);
+  const back = stranded.tree().find(node => node.type === 'secondary' && node.props.children === 'Back to Arcel');
+  assert.ok(back, 'missing Back to Arcel');
+  back.props.onPress();
+  assert.deepEqual(stranded.routes, ['/']);
+  assert.equal(resetScreen(true).tree().some(node => node.props.children === 'Back to Arcel'), false);
 });
