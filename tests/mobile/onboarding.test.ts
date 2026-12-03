@@ -283,6 +283,17 @@ test('duration wheel choice survives navigation and is shown in hours before sav
   assert.equal(f.saves[0].answers.sessionMinutes, 105);
 });
 
+test('unused note suggestions stay available after the first note', () => {
+  const f = fixture(); f.toNotes();
+  f.press('I have some discomfort');
+  for (const prompt of ["I'm training for something", 'My week is unpredictable', "I'm coming back from a break"]) {
+    assert.ok(f.button(prompt), `still offered: ${prompt}`);
+  }
+  assert.ok(f.button('Remove note: I have some discomfort'));
+  assert.equal(f.render().filter(node => node.type === 'text' && node.props.children === 'I have some discomfort').length, 1,
+    'shown once, as the note, and not offered again as a suggestion');
+});
+
 test('any review answer opens its question and returns straight to the review', async () => {
   const f = fixture(); f.toNotes(); f.press('Review answers');
   f.press('Sport: Tennis');

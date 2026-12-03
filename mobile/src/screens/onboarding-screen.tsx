@@ -256,6 +256,7 @@ function NotesStep({ draft, update, note, setNote }: Pick<QuestionProps, 'draft'
   const { colors } = useApp();
   const lastNote = draft.notes.at(-1);
   const hint = lastNote ? NOTE_HINTS[lastNote] : undefined;
+  const unusedPrompts = NOTE_PROMPTS.filter(prompt => !draft.notes.includes(prompt));
   const add = (value: string, clearInput = true) => {
     if (!value.trim()) return;
     selectionFeedback();
@@ -264,22 +265,22 @@ function NotesStep({ draft, update, note, setNote }: Pick<QuestionProps, 'draft'
   };
   return <>
     <Heading>Anything else I should know?</Heading>
-    {!draft.notes.length ? <View style={[styles.choices, styles.wide]}>{NOTE_PROMPTS.map(prompt => (
+    {draft.notes.length ? <View style={[styles.thread, styles.wide]}>{draft.notes.map((text, index) => (
+      <View key={`${index}-${text}`} style={[styles.bubble, { backgroundColor: colors.tintSoft }]}>
+        <AppText style={styles.noteText}>{text}</AppText>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Remove note: ${text}`}
+          onPress={() => update({ notes: draft.notes.filter((_, i) => i !== index) })} style={styles.removeNote}>
+          <X color={colors.textSecondary} size={15} />
+        </Pressable>
+      </View>
+    ))}</View> : null}
+    {/* Unused suggestions stay available after the first note, not only before it. */}
+    {unusedPrompts.length ? <View style={[styles.choices, styles.wide, draft.notes.length > 0 && styles.morePrompts]}>{unusedPrompts.map(prompt => (
       <Pressable key={prompt} accessibilityRole="button" onPress={() => add(prompt, false)}
         style={({ pressed }) => [styles.tile, { backgroundColor: colors.card, borderColor: colors.controlBorder }, pressed && styles.pressed]}>
         <AppText style={styles.promptText}>{prompt}</AppText>
       </Pressable>
-    ))}</View> : (
-      <View style={[styles.thread, styles.wide]}>{draft.notes.map((text, index) => (
-        <View key={`${index}-${text}`} style={[styles.bubble, { backgroundColor: colors.tintSoft }]}>
-          <AppText style={styles.noteText}>{text}</AppText>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Remove note: ${text}`}
-            onPress={() => update({ notes: draft.notes.filter((_, i) => i !== index) })} style={styles.removeNote}>
-            <X color={colors.textSecondary} size={15} />
-          </Pressable>
-        </View>
-      ))}</View>
-    )}
+    ))}</View> : null}
     {hint ? <AppText accessibilityLiveRegion="polite" tone="secondary" style={[styles.noteHint, styles.wide]}>{hint}</AppText> : null}
     <View style={[styles.composer, styles.wide, { backgroundColor: colors.card, borderColor: colors.controlBorder }]}>
       <TextInput accessibilityLabel="Tell Arcel anything else" value={note} onChangeText={setNote} multiline
@@ -366,6 +367,7 @@ const styles = StyleSheet.create({
   footerNote: { textAlign: 'center', fontSize: 12, lineHeight: 19 },
   promptText: { fontSize: 15, lineHeight: 22 },
   thread: { gap: 12 },
+  morePrompts: { marginTop: 16 },
   bubble: { maxWidth: '94%', alignSelf: 'flex-end', borderRadius: radius.card, borderBottomRightRadius: 4, paddingLeft: 16, paddingVertical: 12, paddingRight: 46, minHeight: 48 },
   noteText: { fontSize: 15, lineHeight: 23 },
   removeNote: { position: 'absolute', right: 0, top: 2, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
