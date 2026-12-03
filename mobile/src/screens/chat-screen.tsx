@@ -179,8 +179,20 @@ function ChatBubble({ message, onSelectText }: { message: ChatMessage; onSelectT
   );
 }
 
+/** Starters in the athlete's own terms; the general research questions remain for anyone without a sport. */
+function starterQuestions(sport: unknown): string[] {
+  if (typeof sport !== 'string' || !sport.trim()) return quickQuestions;
+  const name = sport.trim().toLowerCase();
+  return [
+    `How do I fit lifting around my ${name} training?`,
+    `How should I train in the week before a big ${name} event?`,
+    `How do I recover between ${name} sessions and lifting?`,
+  ];
+}
+
 function QuickQuestions({ context, compact }: { context?: string; compact?: boolean }) {
-  const { colors, sendChat } = useApp();
+  const { colors, sendChat, onboardingAnswers } = useApp();
+  const questions = starterQuestions(onboardingAnswers.sport);
   return (
     <View style={styles.quickArea}>
       {compact ? <AppText style={styles.compactWelcome}>What’s on your mind?</AppText> : <View style={styles.welcome}>
@@ -189,7 +201,7 @@ function QuickQuestions({ context, compact }: { context?: string; compact?: bool
         <AppText tone="secondary" style={styles.welcomeCopy}>Ask about your week, explore the research, or work through a training decision.</AppText>
       </View>}
       <AppText tone="secondary" weight="medium" style={styles.quickTitle}>START WITH A QUESTION</AppText>
-      <View style={styles.quickList}>{(compact ? quickQuestions.slice(0, 2) : quickQuestions).map((question) => <Pressable accessibilityRole="button" accessibilityLabel={question} key={question} onPress={() => void sendChat(question, context)} style={({ pressed }) => [styles.quick, { borderColor: colors.controlBorder }, pressed && { backgroundColor: colors.fill }]}><AppText style={styles.quickText}>{question}</AppText><ArrowUpRight color={colors.tintText} size={18} strokeWidth={1.7} /></Pressable>)}</View>
+      <View style={styles.quickList}>{(compact ? questions.slice(0, 2) : questions).map((question) => <Pressable accessibilityRole="button" accessibilityLabel={question} key={question} onPress={() => void sendChat(question, context)} style={({ pressed }) => [styles.quick, { borderColor: colors.controlBorder }, pressed && { backgroundColor: colors.fill }]}><AppText style={styles.quickText}>{question}</AppText><ArrowUpRight color={colors.tintText} size={18} strokeWidth={1.7} /></Pressable>)}</View>
     </View>
   );
 }

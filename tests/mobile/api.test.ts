@@ -1242,6 +1242,14 @@ test('a calendar day opens chat with an editable question, never sent and never 
   assert.equal(again.composer().draft, 'My own question');
 });
 
+test('chat starters use the sport chosen in onboarding', async () => {
+  const f = providerFixture({ getOnboarding: async () => ({ answers: { sport: 'Tennis' }, completed_at: 'now' }) });
+  await f.flush(); await f.value.signIn('a', 'password'); await f.flush();
+  const screen = chatScreenFixture(f);
+  screen.focus(); await f.flush();
+  assert.ok(screen.find(node => node.props?.accessibilityLabel === 'How do I fit lifting around my tennis training?'));
+});
+
 test('the message box shows what is left near its 800-character limit', async () => {
   const f = providerFixture();
   await f.flush(); await f.value.signIn('a', 'password'); await f.flush();

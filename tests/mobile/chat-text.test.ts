@@ -6,7 +6,7 @@ const messages: ChatMessage[] = [
   { id: 'human', role: 'user', text: 'My question' },
   { id: 'ai', role: 'assistant', text: '# Heading\nPlain **bold** and *italic* with `code`\n- Bullet\n1. Numbered\n> Quote\n```\nCode block\n```', basis: 'Research' },
 ];
-const app = { colors: {}, chatDraft: { current: '' }, chatMessages: messages, chatTitle: 'My question', authSession: { user: { id: 'owner' } } as { user: { id: string } } | null, activeConversationId: 'thread' as string | null };
+const app = { colors: {}, onboardingAnswers: {}, chatDraft: { current: '' }, chatMessages: messages, chatTitle: 'My question', authSession: { user: { id: 'owner' } } as { user: { id: string } } | null, activeConversationId: 'thread' as string | null };
 const slots: TestValue[] = []; let cursor = 0; let onFocus!: () => () => void; let dismissals = 0;
 const effects: (() => void)[] = [];
 const modules: TestModule = {
