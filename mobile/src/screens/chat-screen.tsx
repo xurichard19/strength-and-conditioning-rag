@@ -194,16 +194,24 @@ function QuickQuestions({ context, compact }: { context?: string; compact?: bool
   );
 }
 
+const MESSAGE_LIMIT = 800;
+const MESSAGE_WARNING = 700;
+
 function Composer({ draft, busy, onChange, onSubmit }: { draft: string; busy: boolean; onChange: (value: string) => void; onSubmit: () => void }) {
   const { colors } = useApp();
   const canSend = Boolean(draft.trim()) && !busy;
+  // The input stops at the limit silently, so show what's left from 700 characters on.
+  const atLimit = draft.length >= MESSAGE_LIMIT;
+  useAnnouncement(atLimit ? 'Message limit reached.' : null);
   return (
     <View style={[styles.composerWrap, { backgroundColor: colors.background }]}>
       <View style={[styles.composer, { backgroundColor: colors.card, borderColor: colors.controlBorder }]}>
-        <TextInput value={draft} onChangeText={onChange} onSubmitEditing={onSubmit} placeholder="Ask a training question…" placeholderTextColor={colors.textTertiary} style={[styles.input, { color: colors.text }]} multiline maxLength={800} accessibilityLabel="Message Arcel" />
+        <TextInput value={draft} onChangeText={onChange} onSubmitEditing={onSubmit} placeholder="Ask a training question…" placeholderTextColor={colors.textTertiary} style={[styles.input, { color: colors.text }]} multiline maxLength={MESSAGE_LIMIT} accessibilityLabel="Message Arcel" />
         <ChatModeSelector />
         <Pressable accessibilityRole="button" accessibilityLabel="Send message" onPress={onSubmit} disabled={!canSend} style={({ pressed }) => [styles.send, { backgroundColor: canSend ? colors.strong : colors.fillStrong }, pressed && { opacity: 0.75 }]}><ArrowUp color={canSend ? colors.strongText : colors.textTertiary} size={20} strokeWidth={2} /></Pressable>
       </View>
+      {draft.length >= MESSAGE_WARNING ? <AppText accessibilityLabel={`${MESSAGE_LIMIT - draft.length} characters left`}
+        tone="secondary" style={[styles.counter, atLimit && { color: colors.danger }]}>{draft.length} / {MESSAGE_LIMIT}</AppText> : null}
       <AppText tone="secondary" style={styles.disclaimer}>Training guidance, not medical care.</AppText>
     </View>
   );
@@ -395,5 +403,6 @@ const styles = StyleSheet.create({
   composer: { minHeight: 112, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 8, padding: 10 },
   input: { flexBasis: '100%', minWidth: 0, minHeight: 40, maxHeight: 104, fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, paddingHorizontal: 6, paddingTop: 7, paddingBottom: 7 },
   send: { width: 44, height: 44, marginLeft: 'auto', borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  counter: { fontSize: 12, lineHeight: 17, textAlign: 'right', marginTop: 6, marginRight: 8, fontVariant: ['tabular-nums'] },
   disclaimer: { fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 8 },
 });

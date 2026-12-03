@@ -1242,6 +1242,19 @@ test('a calendar day opens chat with an editable question, never sent and never 
   assert.equal(again.composer().draft, 'My own question');
 });
 
+test('the message box shows what is left near its 800-character limit', async () => {
+  const f = providerFixture();
+  await f.flush(); await f.value.signIn('a', 'password'); await f.flush();
+  const screen = chatScreenFixture(f);
+  screen.focus(); await f.flush();
+  const counter = () => screen.find(node => /characters left$/.test(node.props?.accessibilityLabel ?? ''));
+  screen.composer().onChange('x'.repeat(699));
+  assert.throws(counter, 'no counter far from the limit');
+  screen.composer().onChange('x'.repeat(750));
+  assert.equal(counter().accessibilityLabel, '50 characters left');
+  assert.equal([counter().children].flat().join(''), '750 / 800');
+});
+
 test('returning to the chat tab preserves selection, messages, and draft without refetching', async () => {
   let reads = 0;
   const f = providerFixture({
