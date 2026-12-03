@@ -150,6 +150,9 @@ export function createBackend(request: ApiRequest) {
       return json<PlanningHistory>(`/planning/changes?${query}`);
     },
     getPlanningChange: (id: string) => json<PlanningChangePreview>(`/planning/changes/${encodeURIComponent(id)}`),
+    /** Only the latest applied change can be undone; pass the revision the person reviewed. */
+    undoPlanningChange: (id: string, expectedRevision: number) => json<{ revision: number }>(
+      `/planning/changes/${encodeURIComponent(id)}/undo`, { method: 'POST', body: JSON.stringify({ expected_revision: expectedRevision }) }),
     /** Inclusive local dates, at most 31 days. Retry one read-only revision conflict. */
     getCalendarRange: (startDate: string, endDate: string) => {
       const query = new URLSearchParams({ start_date: startDate, end_date: endDate });

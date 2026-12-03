@@ -27,11 +27,12 @@ const preview: PlanningChangePreview = { change, revision: 3,
     superseded_at: null, notes: null, exercises: [{ id: 'squat', name: 'Goblet squat',
       sets: [{ planned_reps: 8, planned_rpe: 6 }, { planned_reps: 8, planned_rpe: 6 }] }] }] };
 
-function fixture(state: TestModule = {}, detail = async () => preview) {
+function fixture(state: TestModule = {}, detail = async () => preview, undo = async () => ({ revision: 4 })) {
   type Instance = { slots: TestValue[]; mounted: boolean };
   const instances = new Map<string, Instance>(); let active: Instance; let cursor = 0; let dirty = true; let tree: TestNode;
   let effects: (() => void)[] = []; const reads: string[] = []; let refreshes = 0; let older = 0; let lateWrites = 0;
-  const app = { colors: {}, authSession: { user: { id: 'owner' } } };
+  const undos: [string, number][] = []; const spoken: string[] = []; const invalidations: string[][] = [];
+  const app = { colors: {}, authSession: { user: { id: 'owner' } }, invalidateCalendar: (...args: string[]) => { invalidations.push(args); } };
   const hooks = {
     useState: initial => {
       const instance = active; const i = cursor++; const slots = instance.slots;
@@ -55,9 +56,12 @@ function fixture(state: TestModule = {}, detail = async () => preview) {
       StyleSheet: { create: value => value, hairlineWidth: 1 } },
     'lucide-react-native': { ArrowLeft: 'left', ArrowUpRight: 'right', ChevronRight: 'chevron', Clock3: 'clock', History: 'history', Layers3: 'layers' },
     '@/components/action-sheet': { ActionSheet: 'sheet' },
-    '@/components/ui': { AppText: 'text', Card: 'card', Screen: 'screen', SecondaryButton: 'action' },
+    '@/components/ui': { AppText: 'text', Card: 'card', PrimaryButton: 'action', Screen: 'screen', SecondaryButton: 'action' },
+    '@/lib/a11y': { announce: (message: string) => { spoken.push(message); } },
+    '@/lib/errors': { errorMessage: (error: Error, fallback: string) => error.message || fallback },
     '@/lib/calendar': load('lib/calendar.ts'),
-    '@/services/api': { backendFor: () => ({ getPlanningChange: async (id: string) => { reads.push(id); return detail(); } }) },
+    '@/services/api': { backendFor: () => ({ getPlanningChange: async (id: string) => { reads.push(id); return detail(); },
+      undoPlanningChange: async (id: string, revision: number) => { undos.push([id, revision]); return undo(); } }) },
     '@/state/app-context': { useApp: () => app },
     '@/state/use-planning-manager': { usePlanningManager: () => ({ jobs: [], changes: [], schedule: null, calendar: null,
       jobsLoaded: true, loaded: true, overviewLoaded: true, overviewError: null, checkedAt: Date.parse('2026-10-19T12:00:00Z'),
@@ -89,7 +93,7 @@ function fixture(state: TestModule = {}, detail = async () => preview) {
   }
   const text = (node: TestValue): string => Array.isArray(node) ? node.map(text).join('')
     : node && typeof node === 'object' ? text(node.props.children) : typeof node === 'string' || typeof node === 'number' ? String(node) : '';
-  return { render, flush, reads, state, app, planEdits, text: () => text(tree),
+  return { render, flush, reads, state, app, planEdits, undos, spoken, invalidations, text: () => text(tree),
     screen: () => nodes(tree).find(node => node.type === 'screen')!,
     get refreshes() { return refreshes; }, get older() { return older; }, get lateWrites() { return lateWrites; },
     labels: () => nodes(tree).map(node => node.props.accessibilityLabel).filter(Boolean).join(' '),
@@ -202,4 +206,42 @@ test('plan edits pair same-day workouts, keep extra additions and removals apart
   assert.deepEqual(plain(edits.map((edit: TestValue) => [edit.kind, (edit.after ?? edit.before)!.date])),
     [['added', '2026-10-19'], ['changed', '2026-10-20'], ['removed', '2026-10-21'], ['added', '2026-10-22']]);
   assert.equal(planEdits([], []).length, 0);
+});
+
+test('the latest applied update can be undone after confirming; older ones cannot', async () => {
+  const f = fixture({ changes: [change, { ...change, id: 'older', revision: 2 }] }); await f.flush();
+  f.click('View plan update 3'); await f.flush();
+  f.click('Undo this update'); await f.flush();
+  assert.match(f.text(), /Your plan goes back to how it was before it/);
+  assert.equal(f.undos.length, 0, 'nothing happens until confirmed');
+  f.click('Undo update'); await f.flush();
+  assert.deepEqual(plain(f.undos), [['change-1', 3]], 'sends the revision the person reviewed');
+  assert.deepEqual(f.spoken, ['Update undone. Your plan is back to how it was.']);
+  assert.deepEqual(plain(f.invalidations), [['owner', '2026-10-18', '2026-10-22']]);
+  assert.equal(f.refreshes, 1); assert.equal(nodes(f.render()).some(node => node.type === 'sheet'), false);
+
+  const old = fixture({ changes: [change, { ...change, id: 'older', revision: 2 }] }); await old.flush();
+  old.click('View all plan history'); await old.flush(); old.click('View plan update 2'); await old.flush();
+  assert.doesNotMatch(old.text(), /Undo this update/);
+  const undone = fixture({ changes: [{ ...change, status: 'undone' }] }); await undone.flush();
+  undone.click('View plan update 3'); await undone.flush();
+  assert.doesNotMatch(undone.text(), /Undo this update/);
+});
+
+test('a refused undo explains why and keeps the sheet open', async () => {
+  const f = fixture({ changes: [change] }, async () => preview, async () => { throw new Error('That changed somewhere else. Refresh and try again.'); });
+  await f.flush(); f.click('View plan update 3'); await f.flush();
+  f.click('Undo this update'); await f.flush(); f.click('Undo update'); await f.flush();
+  assert.match(f.text(), /That changed somewhere else/); assert.equal(f.refreshes, 0);
+  f.click('Keep it'); await f.flush();
+  assert.match(f.text(), /Undo this update/); assert.doesNotMatch(f.text(), /That changed somewhere else/);
+});
+
+test('undo posts the reviewed revision to the change it names', async () => {
+  const { createBackend } = load<typeof import('../../mobile/src/services/backend')>('services/backend.ts');
+  const calls: { path: string; config?: RequestInit }[] = [];
+  const api = createBackend(async (path, config) => { calls.push({ path, config }); return new Response(JSON.stringify({ revision: 4 })); });
+  await api.undoPlanningChange('a/b', 3);
+  assert.deepEqual(calls.map(call => [call.path, call.config?.method]), [['/planning/changes/a%2Fb/undo', 'POST']]);
+  assert.deepEqual(JSON.parse(String(calls[0].config?.body)), { expected_revision: 3 });
 });

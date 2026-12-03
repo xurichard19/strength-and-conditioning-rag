@@ -3,8 +3,10 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ActionSheet } from '@/components/action-sheet';
-import { AppText, Card, Screen, SecondaryButton } from '@/components/ui';
+import { AppText, Card, PrimaryButton, Screen, SecondaryButton } from '@/components/ui';
+import { announce } from '@/lib/a11y';
 import { calendarLabel, calendarSnapshot, shiftDays, type CalendarEntry, type CalendarSnapshot } from '@/lib/calendar';
+import { errorMessage } from '@/lib/errors';
 import { backendFor } from '@/services/api';
 import type { CalendarWorkout, PlanningChange, PlanningChangePreview, PlanningJob, PlanningSchedule } from '@/services/backend';
 import { useApp } from '@/state/app-context';
@@ -174,13 +176,30 @@ function PlanEdits({ before, after }: { before: CalendarWorkout[]; after: Calend
 }
 
 /** Keep one preview cached; ignore requests after closing, switching accounts, or unmounting. */
-function ChangeDetails({ change, userId, visible, onClose }: {
-  change: PlanningChange; userId: string; visible: boolean; onClose: () => void;
+function ChangeDetails({ change, userId, visible, canUndo, onClose, onUndone }: {
+  change: PlanningChange; userId: string; visible: boolean; canUndo: boolean; onClose: () => void; onUndone: () => void;
 }) {
-  const { colors } = useApp();
+  const { colors, invalidateCalendar } = useApp();
   const [preview, setPreview] = useState<PlanningChangePreview | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [confirming, setConfirming] = useState(false);
+  const [undoing, setUndoing] = useState(false);
+  const [undoError, setUndoError] = useState<string | null>(null);
+  const undo = async () => {
+    if (!preview || undoing) return;
+    setUndoing(true); setUndoError(null);
+    try {
+      await backendFor(userId).undoPlanningChange(change.id, preview.revision ?? 0);
+      announce('Update undone. Your plan is back to how it was.');
+      onUndone();
+    } catch (failure) {
+      setUndoError(errorMessage(failure, 'Could not undo this update.'));
+    } finally {
+      setUndoing(false);
+      invalidateCalendar(userId, change.effective_from, change.effective_through);
+    }
+  };
   useEffect(() => {
     if (!visible || preview) return;
     let current = true;
@@ -200,6 +219,13 @@ function ChangeDetails({ change, userId, visible, onClose }: {
         <SecondaryButton onPress={() => { setError(false); setAttempt(value => value + 1); }}>Retry details</SecondaryButton>
       </> : !preview ? <ActivityIndicator accessibilityLabel="Loading plan details" color={colors.tintText} /> : <>
         <PlanEdits before={preview.before} after={preview.after} />
+        {canUndo && change.status === 'applied' ? confirming ? <View accessibilityRole="alert" style={styles.stack}>
+          <AppText weight="medium">Undo this update?</AppText>
+          <AppText tone="secondary" style={styles.body}>Your plan goes back to how it was before it.</AppText>
+          {undoError ? <AppText accessibilityRole="alert" style={[styles.body, { color: colors.danger }]}>{undoError}</AppText> : null}
+          <PrimaryButton destructive loading={undoing} onPress={() => void undo()}>Undo update</PrimaryButton>
+          <SecondaryButton disabled={undoing} onPress={() => { setConfirming(false); setUndoError(null); }}>Keep it</SecondaryButton>
+        </View> : <SecondaryButton onPress={() => setConfirming(true)}>Undo this update</SecondaryButton> : null}
       </>}
     </ScrollView>
   </ActionSheet>;
@@ -277,7 +303,9 @@ function PlansContent({ userId }: { userId: string }) {
       </>}
     </Screen>
     {detail ? <ChangeDetails key={`${detail.change.id}:${detail.change.status}`} change={detail.change} userId={userId} visible={detail.visible}
-      onClose={() => setDetail(current => current && { ...current, visible: false })} /> : null}
+      canUndo={changes.find(change => change.status === 'applied')?.id === detail.change.id}
+      onClose={() => setDetail(current => current && { ...current, visible: false })}
+      onUndone={() => { setDetail(null); void refresh(); }} /> : null}
   </>;
 }
 
