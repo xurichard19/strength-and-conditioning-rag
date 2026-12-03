@@ -203,6 +203,7 @@ function fixture(editing = false, savedAnswers: Answers = {}) {
   const paths: string[] = [];
   const saves: { profile: Profile; answers: Answers }[] = [];
   let complete!: (success: boolean) => void;
+  let hardwareBack: () => boolean = () => false;
   const state = {
     accountReady: true, colors: {}, colorScheme: 'dark', notice: null as string | null,
     profile: { ...profile, onboardingComplete: editing }, onboardingAnswers: savedAnswers,
@@ -226,7 +227,7 @@ function fixture(editing = false, savedAnswers: Answers = {}) {
     'expo-router': { router: { replace: (path: string) => paths.push(path) }, useLocalSearchParams: () => editing ? { edit: '1' } : {} },
     'expo-haptics': {},
     'lucide-react-native': { Check: 'check', ChevronLeft: 'left', ChevronRight: 'right', Send: 'send', ShieldCheck: 'shield', X: 'x' },
-    'react-native': { ActivityIndicator: 'spinner', Keyboard: { dismiss: () => {} }, KeyboardAvoidingView: 'keyboard', Platform: { OS: 'web' },
+    'react-native': { ActivityIndicator: 'spinner', BackHandler: { addEventListener: (_: string, handler: () => boolean) => { hardwareBack = handler; return { remove() {} }; } }, Keyboard: { dismiss: () => {} }, KeyboardAvoidingView: 'keyboard', Platform: { OS: 'web' },
       Pressable: 'button', ScrollView: 'scroll', TextInput: 'input', View: 'view', StyleSheet: { create: styles => styles } },
     'react-native-reanimated': { default: { View: 'animated' }, __esModule: true, FadeInLeft: transition, FadeInRight: transition, ReduceMotion: { System: 'system' } },
     'react-native-safe-area-context': { SafeAreaView: 'safe' },
@@ -261,7 +262,8 @@ function fixture(editing = false, savedAnswers: Answers = {}) {
     press('Tennis'); press('Next'); press('Next'); press('Next'); press('Next'); press('Next'); press('Next');
     press('0'); press('Next');
   }
-  return { render, press, button, input, text, toNotes, paths, saves, state, complete: (success: boolean) => complete(success) };
+  const back = () => { render(); return hardwareBack(); };
+  return { render, press, button, input, text, toNotes, back, paths, saves, state, complete: (success: boolean) => complete(success) };
 }
 
 test('question flow uses the workout sports, keeps manual navigation, and retains answers on Back', () => {
@@ -302,6 +304,26 @@ test('each question shows how far through setup you are', () => {
   assert.ok(f.text('2 of 8'));
   const count = f.render().find(node => node.type === 'text' && node.props.children === '2 of 8')!;
   assert.equal(count.props.importantForAccessibility, 'no-hide-descendants', 'the bar already announces it');
+});
+
+test('Android back steps to the previous question; on the welcome it leaves as usual', () => {
+  const f = fixture();
+  assert.equal(f.back(), false, 'the system handles back on the first screen');
+  f.press('Let’s get started'); f.press('Tennis'); f.press('Next');
+  assert.ok(f.text('2 of 8'));
+  assert.equal(f.back(), true);
+  assert.ok(f.text('1 of 8'));
+  assert.equal(f.button('Tennis').props.accessibilityState.checked, true, 'answers are kept');
+});
+
+test('while updating answers, Android back from the first question asks before discarding changes', () => {
+  const f = fixture(true);
+  f.press('Update my answers'); f.press('Boxing');
+  assert.equal(f.back(), true);
+  assert.ok(f.text('Discard your changes?'));
+  f.back();
+  assert.equal(f.text('Discard your changes?'), false, 'back again dismisses the prompt');
+  assert.deepEqual(f.paths, []);
 });
 
 test('choosing Other asks for the sport by name and uses it in the next question', () => {

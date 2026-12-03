@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Check, ChevronLeft, ChevronRight, Send, ShieldCheck, X } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import Animated, { FadeInLeft, FadeInRight, ReduceMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -108,6 +108,21 @@ function OnboardingFlow() {
       setSaving(false);
     }
   };
+
+  // Android's back button steps back through the questions, like the on-screen Back, instead of leaving setup.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (saving) return true;
+      if (confirmDiscard) { setConfirmDiscard(false); return true; }
+      // While updating answers, backing out of the first question asks before discarding, like the close button.
+      if (editing && step === 1) { closeEditing(); return true; }
+      if (step > 0) { move(step - 1); return true; }
+      // The update welcome's back matches its "Keep my current answers".
+      if (editing) { leaveEditing(); return true; }
+      return false;
+    });
+    return () => subscription.remove();
+  });
 
   if (!accountReady || shouldRedirect) {
     return <View style={[styles.loading, { backgroundColor: colors.background }]}><ActivityIndicator color={colors.tint} /></View>;
