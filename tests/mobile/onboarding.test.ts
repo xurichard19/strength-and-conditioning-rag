@@ -59,6 +59,17 @@ test('the training-day picker uses the same Sunday-first week as the calendar', 
   assert.deepEqual(plain(onboarding.TRAINING_DAYS), plain(week));
 });
 
+test('an unlisted sport can be typed under Other, and old "Football" answers reopen as soccer', () => {
+  const draft = { ...onboarding.onboardingDraft(profile, {}), sport: onboarding.OTHER_SPORT };
+  assert.ok(onboarding.questionError('sport', draft), 'Other needs a name');
+  const typed = { ...draft, customSport: '  Volleyball ' };
+  assert.equal(onboarding.questionError('sport', typed), null);
+  assert.equal(onboarding.onboardingSubmission(profile, { ...typed, lifts14: 1 }).answers.sport, 'Volleyball');
+  assert.deepEqual([onboarding.onboardingDraft(profile, { sport: 'Volleyball' }).sport, onboarding.onboardingDraft(profile, { sport: 'Volleyball' }).customSport],
+    [onboarding.OTHER_SPORT, 'Volleyball']);
+  assert.equal(onboarding.onboardingDraft(profile, { sport: 'Football' }).sport, 'Football (soccer)');
+});
+
 test('saved notes are read the same way by onboarding and the You tab', () => {
   assert.deepEqual(plain(onboarding.onboardingNotes({ notes: [' Knee is fine ', '', 3, 'Travel weeks'] })), [' Knee is fine ', 'Travel weeks']);
   assert.deepEqual(plain(onboarding.onboardingNotes({ note: '  Legacy note  ' })), ['Legacy note']);
@@ -259,7 +270,7 @@ test('question flow uses the workout sports, keeps manual navigation, and retain
   f.press('Next');
   assert.ok(f.text('Choose a sport to continue.'));
   assert.deepEqual(f.render().filter(node => node.props.accessibilityRole === 'radio').map(node => node.props.accessibilityLabel),
-    plain(sportsWorkout.sportOptions.map(option => option.label)));
+    plain([...sportsWorkout.sportOptions.map(option => option.label), 'Other…']));
   f.press('Boxing');
   assert.equal(f.button('Boxing').props.accessibilityState.checked, true);
   f.press('Next'); f.input('Goals for your sport', 'First competition'); f.press('Back');
@@ -281,6 +292,15 @@ test('duration wheel choice survives navigation and is shown in hours before sav
   assert.ok(f.text('3 days · 1 hour 45 min\nMon · Wed · Fri'));
   f.press('Save my answers'); f.complete(true); await new Promise(setImmediate);
   assert.equal(f.saves[0].answers.sessionMinutes, 105);
+});
+
+test('choosing Other asks for the sport by name and uses it in the next question', () => {
+  const f = fixture();
+  f.press('Let’s get started'); f.press('Other…'); f.press('Next');
+  assert.ok(f.text('Type the sport you play to continue.'));
+  f.input('Your sport', 'Volleyball'); f.press('Next');
+  assert.ok(f.render().some(node => node.props.accessibilityRole === 'header'
+    && [node.props.children].flat().join('') === 'Any goals for volleyball this season?'));
 });
 
 test('unused note suggestions stay available after the first note', () => {

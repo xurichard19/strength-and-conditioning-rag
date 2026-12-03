@@ -11,7 +11,7 @@ import { fonts } from '@/design/tokens';
 import { useAnnouncement } from '@/lib/a11y';
 import { calendarLabel } from '@/lib/calendar';
 import { errorMessage } from '@/lib/errors';
-import { durationOptions, intensityOptions, sportsWorkoutInput, sportOptions, startTimeOptions, validScheduledDate } from '@/lib/sports-workout';
+import { durationOptions, intensityOptions, sportChoices, sportsWorkoutInput, startTimeOptions, validScheduledDate } from '@/lib/sports-workout';
 import { backendFor } from '@/services/api';
 import type { SportsWorkout } from '@/services/backend';
 import { useApp } from '@/state/app-context';
@@ -27,8 +27,10 @@ function close() {
  */
 function SportsWorkoutForm({ date, userId, existing }: { date: string; userId: string; existing?: SportsWorkout }) {
   const { colors, invalidateCalendar, onboardingAnswers } = useApp();
-  // New workouts start on the sport chosen in onboarding (same list); Boxing only as a fallback.
-  const usualSport = sportOptions.find(option => option.label === onboardingAnswers.sport)?.value ?? 'boxing';
+  // The person's own sport (typed under Other, or already saved) is always offered; new workouts start on it.
+  const choices = sportChoices(onboardingAnswers.sport, existing?.sport);
+  const own = typeof onboardingAnswers.sport === 'string' ? onboardingAnswers.sport.trim().toLowerCase() : '';
+  const usualSport = choices.find(option => option.value === own || option.label.toLowerCase() === own)?.value ?? 'boxing';
   const [sport, setSport] = useState(existing?.sport ?? usualSport);
   const [startTime, setStartTime] = useState(existing?.start_time?.slice(0, 5) ?? '09:00');
   const [duration, setDuration] = useState(existing?.planned_duration_minutes ? String(existing.planned_duration_minutes) : '60');
@@ -49,7 +51,7 @@ function SportsWorkoutForm({ date, userId, existing }: { date: string; userId: s
     submitting.current = true;
     setBusy(true); setError(null); Keyboard.dismiss();
     try {
-      const input = sportsWorkoutInput(date, sport, startTime, duration, intensity, notes);
+      const input = sportsWorkoutInput(date, sport, startTime, duration, intensity, notes, choices);
       const api = backendFor(userId);
       if (existing) setSaved(await api.updateSportsWorkout(existing.id, input));
       else {
@@ -76,7 +78,7 @@ function SportsWorkoutForm({ date, userId, existing }: { date: string; userId: s
   return <>
     {existing ? null : <AppText tone="secondary" style={styles.description}>Add a practice, game, or session you already have planned.</AppText>}
     <Card style={styles.fields}>
-      <SelectionField label="Sport" value={sport} options={sportOptions} onChange={setSport} disabled={busy} />
+      <SelectionField label="Sport" value={sport} options={choices} onChange={setSport} disabled={busy} />
       <SelectionField label="Start time" value={startTime} options={startTimeOptions} onChange={setStartTime} wheel disabled={busy} />
       <SelectionField label="Duration" value={duration} options={durationOptions} onChange={setDuration} wheel disabled={busy} />
       <SelectionField label="Intensity" value={intensity} options={intensityOptions} onChange={setIntensity} disabled={busy} last />

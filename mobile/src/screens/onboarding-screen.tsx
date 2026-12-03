@@ -11,7 +11,7 @@ import { DurationWheel } from '@/components/duration-wheel';
 import { AppText, Card, PrimaryButton, SecondaryButton } from '@/components/ui';
 import { fonts, radius, shadow } from '@/design/tokens';
 import {
-  BALANCE_LABELS, onboardingDraft, onboardingSubmission, QUESTION_IDS, questionError,
+  BALANCE_LABELS, chosenSport, onboardingDraft, onboardingSubmission, OTHER_SPORT, QUESTION_IDS, questionError,
   SPORTS, TRAINING_DAYS, VENUE_LABELS, type OnboardingDraft, type QuestionId, type Venue,
 } from '@/lib/onboarding';
 import { useAnnouncement } from '@/lib/a11y';
@@ -223,11 +223,14 @@ function Question({ id, draft, update, note, setNote }: QuestionProps) {
   switch (id) {
     case 'sport': return <>
       <Heading>What sport do you play?</Heading>
-      <Choices label="Your sport">{SPORTS.map(sport => <ChoiceTile key={sport} label={sport}
+      <Choices label="Your sport">{[...SPORTS, OTHER_SPORT].map(sport => <ChoiceTile key={sport} label={sport === OTHER_SPORT ? 'Other…' : sport}
         selected={draft.sport === sport} onPress={() => update({ sport })} />)}</Choices>
+      {draft.sport === OTHER_SPORT ? <TextInput accessibilityLabel="Your sport" autoFocus value={draft.customSport}
+        onChangeText={customSport => update({ customSport })} placeholder="e.g. Volleyball" maxLength={60}
+        placeholderTextColor={colors.textTertiary} style={[inputStyle, styles.otherSport]} /> : null}
     </>;
     case 'sportGoal': return <>
-      <Heading>Any goals for {draft.sport.trim() ? draft.sport.trim().toLowerCase() : 'your sport'} this season?</Heading>
+      <Heading>Any goals for {chosenSport(draft) ? chosenSport(draft).toLowerCase() : 'your sport'} this season?</Heading>
       <TextInput accessibilityLabel="Goals for your sport" value={draft.sportGoal} onChangeText={sportGoal => update({ sportGoal })}
         multiline placeholder="Make the starting team, get faster off the line, last the whole game…"
         placeholderTextColor={colors.textTertiary} style={[inputStyle, styles.textarea]} />
@@ -321,7 +324,7 @@ function ReviewStep({ draft, onEdit }: { draft: OnboardingDraft; onEdit: (id: Qu
     <Heading>A little more you.</Heading>
     <AppText tone="secondary" style={styles.reviewCopy}>Your sport, your goals, and the time you have. Save these answers so Arcel has your context when you chat.</AppText>
     <Card style={styles.summary}>
-      <Summary label="Sport" value={draft.sport} onPress={() => onEdit('sport')} />
+      <Summary label="Sport" value={chosenSport(draft)} onPress={() => onEdit('sport')} />
       {draft.sportGoal.trim() ? <Summary label="This season" value={draft.sportGoal.trim()} onPress={() => onEdit('sportGoal')} /> : null}
       <Summary label="Focus" value={BALANCE_LABELS[draft.balance]} onPress={() => onEdit('balance')} />
       <Summary label="Your week" value={`${days.length} days · ${formatSessionDuration(draft.sessionMinutes)}\n${days.join(' · ')}`} onPress={() => onEdit('trainingDays')} />
@@ -370,6 +373,7 @@ const styles = StyleSheet.create({
   dayCheck: { position: 'absolute', bottom: 8, alignSelf: 'center' },
   input: { width: '100%', maxWidth: 340, alignSelf: 'center', minHeight: 56, borderWidth: 1, borderRadius: radius.card, padding: 16, fontFamily: fonts.regular, fontSize: 16, lineHeight: 25 },
   textarea: { minHeight: 148, textAlignVertical: 'top' },
+  otherSport: { marginTop: 12 },
   sliderLabels: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
   balanceLabel: { textAlign: 'center', marginTop: 14, fontSize: 18 },
   hint: { fontSize: 12, lineHeight: 19, textAlign: 'center', marginTop: 20, maxWidth: 340, alignSelf: 'center' },

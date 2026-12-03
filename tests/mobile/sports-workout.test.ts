@@ -13,7 +13,9 @@ const children = (node: TestValue): TestNode[] => {
 };
 
 test('sports choices follow the requested order, times include midnight, durations stop at three hours', () => {
-  assert.deepEqual(plain(options.sportOptions.map(item => item.value)), ['boxing', 'running', 'swimming', 'tennis', 'basketball', 'football']);
+  assert.deepEqual(plain(options.sportOptions.map(item => item.value)),
+    ['boxing', 'running', 'swimming', 'tennis', 'basketball', 'football', 'american football']);
+  assert.equal(options.sportOptions.find(item => item.value === 'football')?.label, 'Football (soccer)');
   assert.deepEqual(plain(options.intensityOptions.map(item => item.value)), ['easy', 'moderate', 'hard', 'variable']);
   assert.equal(options.startTimeOptions.length, 48);
   assert.deepEqual(plain(options.startTimeOptions[0]), { label: '12:00 AM', value: '00:00' });
@@ -197,11 +199,21 @@ test('a fresh form represents a new workout even when all fields are identical',
   assert.ok(firstId && nextId); assert.deepEqual(plain(firstFields), plain(nextFields));
 });
 
+test('a sport typed under Other is offered, preselected and accepted when saving', async () => {
+  assert.deepEqual(plain(options.sportChoices('Volleyball', 'Tennis', '', null).slice(-1)), [{ label: 'Volleyball', value: 'volleyball' }]);
+  assert.equal(options.sportChoices('Tennis', 'Football').length, options.sportOptions.length, 'listed sports are not duplicated');
+  const form = formFixture(async input => input); form.setOnboarding({ sport: 'Volleyball' });
+  assert.equal(form.field('Sport').value, 'volleyball');
+  assert.ok(form.field('Sport').options.some((option: TestModule) => option.label === 'Volleyball'));
+  form.save()!.onPress(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(form.calls[0].input.sport, 'volleyball');
+});
+
 test('a new workout starts on the sport chosen during onboarding', () => {
   const tennis = formFixture(async input => input); tennis.setOnboarding({ sport: 'Tennis' });
   assert.equal(tennis.field('Sport').value, 'tennis');
   const unknown = formFixture(async input => input); unknown.setOnboarding({ sport: 'Cycling' });
-  assert.equal(unknown.field('Sport').value, 'boxing', 'falls back when the saved sport is not an option');
+  assert.equal(unknown.field('Sport').value, 'cycling', 'a sport typed under Other is offered as their own');
   assert.equal(formFixture(async input => input).field('Sport').value, 'boxing');
 });
 
