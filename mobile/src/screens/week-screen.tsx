@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Activity, ArrowUpRight, Check, ChevronLeft, ChevronRight, Dumbbell, Ellipsis, Plus } from 'lucide-react-native';
+import { Activity, Check, ChevronLeft, ChevronRight, Dumbbell, Ellipsis, Plus } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -137,7 +137,7 @@ function SelectedSession({ session, onOpen }: { session: CalendarEntry; onOpen: 
         {session.notes ? <AppText numberOfLines={2} tone="secondary" style={styles.detail}>{session.notes}</AppText> : null}
         <View style={[styles.detailsLink, { borderTopColor: colors.separator }]}>
           <AppText tone="tint" weight="medium" style={styles.meta}>{session.kind === 'sport' ? 'Session details' : 'Workout details'}</AppText>
-          <ArrowUpRight color={colors.tintText} size={17} strokeWidth={1.6} />
+          <ChevronRight color={colors.tintText} size={17} strokeWidth={1.6} />
         </View>
       </Card>
     </Pressable>;

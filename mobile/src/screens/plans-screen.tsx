@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpRight, ChevronRight, Clock3, History, Layers3 } from 'lucide-react-native';
+import { ArrowLeft, ChevronRight, Clock3, History, Layers3 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -225,7 +225,7 @@ function PlansContent({ userId }: { userId: string }) {
         <View style={styles.between}>
           <AppText weight="medium" style={styles.sectionTitle}>Plan history</AppText>
           <Pressable accessibilityRole="button" accessibilityLabel="View all plan history" onPress={() => setTimeline(true)} style={styles.textAction}>
-            <AppText tone="tint" weight="medium" style={styles.body}>View all</AppText><ArrowUpRight size={16} color={colors.tintText} />
+            <AppText tone="tint" weight="medium" style={styles.body}>View all</AppText><ChevronRight size={16} color={colors.tintText} />
           </Pressable>
         </View>
         {changes.slice(1, 3).map(change => <Pressable key={change.id} accessibilityRole="button" accessibilityLabel={`View plan update ${change.revision}`}

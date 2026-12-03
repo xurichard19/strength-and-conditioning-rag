@@ -123,6 +123,7 @@ test('loading, failures and empty state stay truthful and support retry and pull
 test('overview uses saved weeks and counts, distinguishes missing summary and expired coverage', async () => {
   const f = fixture({ schedule, calendar }); await f.flush();
   assert.equal(f.screen().props.title, 'Your plan'); assert.match(f.text(), /3 weeks · refreshes weekly/);
+  assert.doesNotMatch(f.text(), /"type":"right"/, 'in-app links use a chevron, not the external-link arrow');
   assert.match(f.text(), /Oct 18 – Oct 24/); assert.match(f.text(), /1 training session · 1 sports session/);
   assert.match(f.text(), /Boxing on your schedule/); assert.match(f.text(), /Next refresh/);
   f.click('Plan week 2'); await f.flush();
