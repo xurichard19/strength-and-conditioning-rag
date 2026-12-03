@@ -270,7 +270,7 @@ function PlansContent({ userId }: { userId: string }) {
         </View>
         {changes.slice(1, 3).map(change => <Pressable key={change.id} accessibilityRole="button" accessibilityLabel={`View plan update ${change.revision}`}
           onPress={() => open(change)} style={[styles.historyRow, { borderBottomColor: colors.separator }]}>
-          <View style={[styles.grow, styles.stack]}><AppText weight="medium" style={styles.body}>{changeKind(change)} · V{change.revision}</AppText>
+          <View style={[styles.grow, styles.stack]}><AppText weight="medium" style={styles.body}>{changeKind(change)}</AppText>
             <AppText tone="secondary" style={styles.caption}>{timestamp(change.created_at)} · {changeLabels[change.status]}</AppText>
           </View><ChevronRight size={18} color={colors.textSecondary} />
         </Pressable>)}

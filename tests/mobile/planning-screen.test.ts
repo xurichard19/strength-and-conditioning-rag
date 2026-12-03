@@ -147,13 +147,14 @@ test('overview and timeline expose real job and history status, filtering and pa
   for (const label of ['In progress', 'Queued', 'Scheduled for', 'Your sports schedule changed', 'Undone', 'Discarded', 'may be out of date']) {
     assert.ok(f.text().includes(label), label);
   }
+  assert.doesNotMatch(f.text(), /\bV\d/, 'recent updates show no internal version number');
   assert.equal(f.reads.length, 0); f.click('View all plan history'); await f.flush();
   assert.equal(f.screen().props.title, 'Plan history'); assert.match(f.text(), /FIRST PLAN/);
   f.click('Adjustments'); await f.flush(); assert.match(f.labels(), /View plan update 3/);
   assert.doesNotMatch(f.labels(), /View plan update [12]/);
   f.click('Load older updates'); assert.equal(f.older, 1);
   f.click('All updates'); await f.flush(); assert.match(f.labels(), /View plan update 2/);
-  assert.doesNotMatch(f.text(), /V[123]|Version|Plan refresh|PAST COVERAGE/, 'no internal version numbers or jargon');
+  assert.doesNotMatch(f.text(), /\bV[123]\b|Version|Plan refresh|PAST COVERAGE/, 'no internal version numbers or jargon');
   f.click('Back to plan overview'); await f.flush(); assert.equal(f.screen().props.title, 'Your plan');
 });
 
