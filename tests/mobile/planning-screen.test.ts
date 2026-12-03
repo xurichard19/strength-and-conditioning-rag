@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { deferred, jsx, load, nodes, type Stubs, type TestModule, type TestNode, type TestValue } from './helpers.ts';
+import { deferred, jsx, load, nodes, plain, type Stubs, type TestModule, type TestNode, type TestValue } from './helpers.ts';
 import type { CalendarSnapshot } from '../../mobile/src/lib/calendar';
 import type { PlanningChange, PlanningChangePreview, PlanningJob, PlanningSchedule } from '../../mobile/src/services/backend';
 
@@ -49,7 +49,7 @@ function fixture(state: TestModule = {}, detail = async () => preview) {
     },
   } satisfies Stubs;
   const keyedJsx = (type: TestValue, props: TestModule, key?: string) => ({ type, props, key });
-  const { default: Screen } = load('screens/plans-screen.tsx', {
+  const { default: Screen, planEdits } = load('screens/plans-screen.tsx', {
     react: hooks, 'react/jsx-runtime': { jsx: keyedJsx, jsxs: keyedJsx, Fragment: 'fragment' },
     'react-native': { View: 'view', Pressable: 'button', ScrollView: 'scroll', ActivityIndicator: 'spinner',
       StyleSheet: { create: value => value, hairlineWidth: 1 } },
@@ -89,7 +89,7 @@ function fixture(state: TestModule = {}, detail = async () => preview) {
   }
   const text = (node: TestValue): string => Array.isArray(node) ? node.map(text).join('')
     : node && typeof node === 'object' ? text(node.props.children) : typeof node === 'string' || typeof node === 'number' ? String(node) : '';
-  return { render, flush, reads, state, app, text: () => text(tree),
+  return { render, flush, reads, state, app, planEdits, text: () => text(tree),
     screen: () => nodes(tree).find(node => node.type === 'screen')!,
     get refreshes() { return refreshes; }, get older() { return older; }, get lateWrites() { return lateWrites; },
     labels: () => nodes(tree).map(node => node.props.accessibilityLabel).filter(Boolean).join(' '),
@@ -157,11 +157,12 @@ test('overview and timeline expose real job and history status, filtering and pa
   f.click('Back to plan overview'); await f.flush(); assert.equal(f.screen().props.title, 'Your plan');
 });
 
-test('details load lazily and reuse the preview while preserving superseded prescriptions on both sides', async () => {
+test('details load lazily and show one list of edits, keeping superseded prescriptions', async () => {
   const f = fixture({ changes: [change] }); await f.flush(); assert.equal(f.reads.length, 0);
   f.click('View plan update 3'); await f.flush(); assert.deepEqual(f.reads, ['change-1']);
-  for (const label of ['Only workouts affected', 'BEFORE', 'AFTER', 'Original lower body', 'Adjusted lower body',
-    'Goblet squat', 'Set 1 · 10 reps · RPE 7', 'Sets 1–2 · 8 reps · RPE 6']) assert.ok(f.text().includes(label), label);
+  for (const label of ['Only workouts affected', 'CHANGED · Sat, Oct 24', 'Adjusted lower body', 'Moved from Tue, Oct 20',
+    'Was Original lower body', 'Goblet squat', 'Sets 1–2 · 8 reps · RPE 6', 'Was Set 1 · 10 reps · RPE 7']) assert.ok(f.text().includes(label), label);
+  assert.doesNotMatch(f.text(), /BEFORE|AFTER/, 'one list, not two to compare');
   f.close(); await f.flush(); assert.doesNotMatch(f.text(), /Goblet squat/);
   f.click('View all plan history'); await f.flush(); f.click('View plan update 3'); await f.flush();
   assert.match(f.text(), /Goblet squat/); assert.equal(f.reads.length, 1);
@@ -188,5 +189,16 @@ test('failed details hide diagnostics and retry removal-only updates', async () 
   await f.flush(); f.click('View plan update 3'); await f.flush();
   assert.match(f.text(), /Could not load this update/); assert.doesNotMatch(f.text(), /private provider/);
   fail = false; f.click('Retry details'); await f.flush();
-  assert.match(f.text(), /Original lower body/); assert.match(f.text(), /No workouts in this part of the update/);
+  assert.match(f.text(), /REMOVED · Tue, Oct 20/); assert.match(f.text(), /Original lower body/);
+});
+
+test('plan edits pair same-day workouts, keep extra additions and removals apart, and sort by date', () => {
+  const workout = (id: string, date: string, name = id) => ({ id, name, scheduled_date: date, status: 'planned' as const,
+    superseded_at: null, notes: null, exercises: [] });
+  const { planEdits } = fixture();
+  const edits = planEdits([workout('a', '2026-10-20'), workout('b', '2026-10-21')],
+    [workout('a2', '2026-10-20', 'a'), workout('c', '2026-10-22'), workout('d', '2026-10-19')]);
+  assert.deepEqual(plain(edits.map((edit: TestValue) => [edit.kind, (edit.after ?? edit.before)!.date])),
+    [['added', '2026-10-19'], ['changed', '2026-10-20'], ['removed', '2026-10-21'], ['added', '2026-10-22']]);
+  assert.equal(planEdits([], []).length, 0);
 });

@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 
 import { ActionSheet } from '@/components/action-sheet';
 import { AppText, Card, Screen, SecondaryButton } from '@/components/ui';
-import { calendarLabel, calendarSnapshot, shiftDays, type CalendarSnapshot } from '@/lib/calendar';
+import { calendarLabel, calendarSnapshot, shiftDays, type CalendarEntry, type CalendarSnapshot } from '@/lib/calendar';
 import { backendFor } from '@/services/api';
 import type { CalendarWorkout, PlanningChange, PlanningChangePreview, PlanningJob, PlanningSchedule } from '@/services/backend';
 import { useApp } from '@/state/app-context';
@@ -116,23 +116,61 @@ function ChangeCard({ change, onPress }: { change: PlanningChange; onPress: () =
   </Pressable>;
 }
 
-/** Preserve historical prescriptions even when a workout is now superseded. */
-function WorkoutList({ title, workouts }: { title: string; workouts: CalendarWorkout[] }) {
+type PlanEdit = { kind: 'added' | 'removed' | 'changed'; before?: CalendarEntry; after?: CalendarEntry };
+const editLabels = { added: 'Added', removed: 'Removed', changed: 'Changed' };
+
+/** Pair the before and after workouts into one list of edits: same day first, then any left over in date order (a move). */
+export function planEdits(before: CalendarWorkout[], after: CalendarWorkout[]): PlanEdit[] {
+  // Preserve historical prescriptions even when a workout is now superseded.
+  const entries = (workouts: CalendarWorkout[]) => calendarSnapshot({
+    workouts: workouts.map(workout => ({ ...workout, superseded_at: null })), sports_workouts: [], revision: null }).entries;
+  const old = entries(before); const next = entries(after);
+  const edits: PlanEdit[] = [];
+  for (const entry of next) {
+    const index = old.findIndex(previous => previous.date === entry.date);
+    if (index >= 0) edits.push({ kind: 'changed', before: old.splice(index, 1)[0], after: entry });
+    else edits.push({ kind: 'added', after: entry });
+  }
+  const added = edits.filter(edit => edit.kind === 'added');
+  if (added.length && added.length === old.length) {
+    added.forEach((edit, index) => Object.assign(edit, { kind: 'changed', before: old[index] }));
+    old.length = 0;
+  }
+  edits.push(...old.map(entry => ({ kind: 'removed' as const, before: entry })));
+  return edits.sort((a, b) => (a.after ?? a.before)!.date.localeCompare((b.after ?? b.before)!.date));
+}
+
+/** One list of what this update changed, rather than two lists to compare by eye. */
+function PlanEdits({ before, after }: { before: CalendarWorkout[]; after: CalendarWorkout[] }) {
   const { colors } = useApp();
-  const entries = calendarSnapshot({ workouts: workouts.map(workout => ({ ...workout, superseded_at: null })), sports_workouts: [], revision: null }).entries;
-  return <View style={styles.stack}>
-    <AppText tone="tint" weight="medium" style={styles.eyebrow}>{title}</AppText>
-    {entries.length ? entries.map(workout => <View key={workout.id} style={[styles.detailWorkout, { borderColor: colors.separator }]}>
-      <AppText weight="medium">{workout.title}</AppText>
-      <AppText tone="secondary" style={styles.caption}>{calendarLabel(workout.date, { dateStyle: 'full' })}</AppText>
-      {workout.notes ? <AppText tone="secondary" style={styles.body}>{workout.notes}</AppText> : null}
-      {workout.exercises?.map(exercise => <View key={exercise.id} style={styles.exercise}>
-        <AppText weight="medium" style={styles.body}>{exercise.name}</AppText>
-        {exercise.prescriptions.map((target, index) => <AppText key={index} tone="secondary" style={styles.caption}>{target}</AppText>)}
-        {exercise.notes ? <AppText tone="secondary" style={styles.caption}>{exercise.notes}</AppText> : null}
-      </View>)}
-    </View>) : <AppText tone="secondary" style={styles.body}>No workouts in this part of the update.</AppText>}
-  </View>;
+  const edits = planEdits(before, after);
+  if (!edits.length) return <AppText tone="secondary" style={styles.body}>No workouts changed in this update.</AppText>;
+  return <View style={styles.stack}>{edits.map(edit => {
+    const shown = (edit.after ?? edit.before)!;
+    const previous = edit.kind === 'changed' ? edit.before! : undefined;
+    const was = (name: string) => previous?.exercises?.find(exercise => exercise.name === name)?.prescriptions;
+    const dropped = previous?.exercises?.filter(exercise => !shown.exercises?.some(current => current.name === exercise.name)) ?? [];
+    return <View key={`${edit.kind}:${shown.id}`} style={[styles.detailWorkout, { borderColor: colors.separator }]}>
+      <AppText tone={edit.kind === 'removed' ? 'secondary' : 'tint'} weight="medium" style={styles.eyebrow}>
+        {editLabels[edit.kind].toUpperCase()} · {calendarLabel(shown.date, { weekday: 'short', month: 'short', day: 'numeric' })}
+      </AppText>
+      <AppText weight="medium" style={edit.kind === 'removed' && styles.removed}>{shown.title}</AppText>
+      {previous && previous.date !== shown.date ? <AppText tone="secondary" style={styles.caption}>Moved from {calendarLabel(previous.date, { weekday: 'short', month: 'short', day: 'numeric' })}</AppText> : null}
+      {previous && previous.title !== shown.title ? <AppText tone="secondary" style={styles.caption}>Was {previous.title}</AppText> : null}
+      {edit.kind !== 'removed' && shown.notes ? <AppText tone="secondary" style={styles.body}>{shown.notes}</AppText> : null}
+      {edit.kind !== 'removed' ? shown.exercises?.map(exercise => {
+        const earlier = was(exercise.name);
+        const same = earlier && earlier.join('|') === exercise.prescriptions.join('|');
+        return <View key={exercise.id} style={styles.exercise}>
+          <AppText weight="medium" style={styles.body}>{exercise.name}{previous && !earlier ? ' (new)' : ''}</AppText>
+          {exercise.prescriptions.map((target, index) => <AppText key={index} tone="secondary" style={styles.caption}>{target}</AppText>)}
+          {earlier && !same ? <AppText tone="secondary" style={styles.caption}>Was {earlier.join('; ')}</AppText> : null}
+          {exercise.notes ? <AppText tone="secondary" style={styles.caption}>{exercise.notes}</AppText> : null}
+        </View>;
+      }) : null}
+      {dropped.map(exercise => <AppText key={exercise.id} tone="secondary" style={[styles.caption, styles.removed]}>{exercise.name}</AppText>)}
+    </View>;
+  })}</View>;
 }
 
 /** Keep one preview cached; ignore requests after closing, switching accounts, or unmounting. */
@@ -161,8 +199,7 @@ function ChangeDetails({ change, userId, visible, onClose }: {
         <AppText tone="secondary">Could not load this update.</AppText>
         <SecondaryButton onPress={() => { setError(false); setAttempt(value => value + 1); }}>Retry details</SecondaryButton>
       </> : !preview ? <ActivityIndicator accessibilityLabel="Loading plan details" color={colors.tintText} /> : <>
-        <WorkoutList title="BEFORE" workouts={preview.before} />
-        <WorkoutList title="AFTER" workouts={preview.after} />
+        <PlanEdits before={preview.before} after={preview.after} />
       </>}
     </ScrollView>
   </ActionSheet>;
@@ -279,5 +316,6 @@ const styles = StyleSheet.create({
   detailContent: { gap: 20, paddingVertical: 16, paddingBottom: 28 },
   detailWorkout: { gap: 10, borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, padding: 16 },
   exercise: { gap: 4, paddingTop: 6 },
+  removed: { textDecorationLine: 'line-through' },
   pressed: { opacity: 0.7 },
 });
