@@ -122,10 +122,10 @@ test('loading, failures and empty state stay truthful and support retry and pull
 
 test('overview uses saved weeks and counts, distinguishes missing summary and expired coverage', async () => {
   const f = fixture({ schedule, calendar }); await f.flush();
-  assert.equal(f.screen().props.title, 'Your plan'); assert.match(f.text(), /3 weeks · refreshes weekly/);
+  assert.equal(f.screen().props.title, 'Your plan'); assert.match(f.text(), /3 weeks · new weeks added weekly/);
   assert.doesNotMatch(f.text(), /"type":"right"/, 'in-app links use a chevron, not the external-link arrow');
   assert.match(f.text(), /Oct 18 – Oct 24/); assert.match(f.text(), /1 workout · 1 sports session/);
-  assert.match(f.text(), /Boxing on your schedule/); assert.match(f.text(), /Next refresh/);
+  assert.match(f.text(), /Boxing on your schedule/); assert.match(f.text(), /Next weeks added/);
   f.click('Plan week 2'); await f.flush();
   assert.match(f.text(), /Oct 25 – Oct 31/); assert.match(f.text(), /2 workouts · 0 sports sessions/);
   assert.doesNotMatch(f.text(), /Boxing on your schedule/);
@@ -135,7 +135,7 @@ test('overview uses saved weeks and counts, distinguishes missing summary and ex
   assert.match(f.text(), /Session summary unavailable/); assert.match(f.text(), /may be out of date/);
   assert.doesNotMatch(f.text(), /0 training sessions/);
   f.state.schedule = { ...schedule, horizon_end: '2026-10-17', next_refresh_at: '2026-10-18T12:00:00Z' }; f.render();
-  assert.match(f.text(), /PAST COVERAGE/); assert.match(f.text(), /Refresh due/);
+  assert.match(f.text(), /PLAN FINISHED/); assert.match(f.text(), /Refresh due/);
 });
 
 test('overview and timeline expose real job and history status, filtering and pagination', async () => {
@@ -152,6 +152,7 @@ test('overview and timeline expose real job and history status, filtering and pa
   assert.doesNotMatch(f.labels(), /View plan update [12]/);
   f.click('Load older updates'); assert.equal(f.older, 1);
   f.click('All updates'); await f.flush(); assert.match(f.labels(), /View plan update 2/);
+  assert.doesNotMatch(f.text(), /V[123]|Version|Plan refresh|PAST COVERAGE/, 'no internal version numbers or jargon');
   f.click('Back to plan overview'); await f.flush(); assert.equal(f.screen().props.title, 'Your plan');
 });
 

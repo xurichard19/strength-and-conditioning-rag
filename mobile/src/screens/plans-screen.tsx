@@ -15,13 +15,13 @@ const timestamp = (date: string) => new Date(date).toLocaleString('en-US', {
   month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
 });
 const reasons: Record<string, string> = {
-  'scheduled refresh': 'Scheduled plan refresh',
+  'scheduled refresh': 'Your regular plan update',
   'sport schedule changed': 'Your sports schedule changed',
   'onboarding answers changed': 'Your training preferences changed',
 };
 const changeLabels = { applied: 'Applied', undone: 'Undone', discarded: 'Discarded' };
 const changeKind = (change: PlanningChange) => change.kind === 'adjustment' ? 'Plan adjustment'
-  : change.horizon_end_before ? 'Plan refresh' : 'First plan';
+  : change.horizon_end_before ? 'New weeks added' : 'First plan';
 const changeTitle = (change: PlanningChange) => change.kind === 'adjustment' ? 'Your plan, adjusted.'
   : change.horizon_end_before ? 'More training, planned.' : 'Your starting point.';
 
@@ -61,10 +61,10 @@ function PlanOverview({ schedule, calendar, checkedAt, compact = false }: {
   const today = new Date(checkedAt - new Date(checkedAt).getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
   const expired = Boolean(end && end < today);
   const due = Date.parse(schedule.next_refresh_at) <= checkedAt;
-  const cadence = schedule.refresh_interval_days === 7 ? 'refreshes weekly' : `refreshes every ${schedule.refresh_interval_days} days`;
+  const cadence = schedule.refresh_interval_days === 7 ? 'new weeks added weekly' : `new weeks added every ${schedule.refresh_interval_days} days`;
   return <Card style={[styles.hero, { backgroundColor: colors.tintSoft, borderColor: colors.tintSoft }]}>
     <View style={styles.between}>
-      <AppText tone="tint" weight="medium" style={styles.eyebrow}>{expired ? 'PAST COVERAGE' : 'YOUR TRAINING PLAN'}</AppText>
+      <AppText tone="tint" weight="medium" style={styles.eyebrow}>{expired ? 'PLAN FINISHED' : 'YOUR TRAINING PLAN'}</AppText>
       <Layers3 size={19} color={colors.tintText} strokeWidth={1.5} />
     </View>
     <AppText style={compact ? styles.heading : styles.heroTitle}>{expired ? 'Ready for a refresh.' : 'Training, with room to adapt.'}</AppText>
@@ -87,7 +87,7 @@ function PlanOverview({ schedule, calendar, checkedAt, compact = false }: {
       </View>
     </> : null}
     {!compact ? <View style={[styles.footer, { borderTopColor: colors.controlBorder }]}>
-      <AppText tone="secondary" style={styles.caption}>{due ? 'Refresh due' : 'Next refresh'}</AppText>
+      <AppText tone="secondary" style={styles.caption}>{due ? 'Refresh due' : 'Next weeks added'}</AppText>
       <AppText weight="medium" style={styles.caption}>{new Date(schedule.next_refresh_at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</AppText>
     </View> : null}
   </Card>;
@@ -100,7 +100,7 @@ function ChangeCard({ change, onPress }: { change: PlanningChange; onPress: () =
     <Card style={styles.stack}>
       <View style={styles.between}>
         <AppText tone="tint" weight="medium" style={styles.eyebrow}>{changeKind(change).toUpperCase()}</AppText>
-        <AppText tone="secondary" style={styles.caption}>{changeLabels[change.status]} · V{change.revision}</AppText>
+        <AppText tone="secondary" style={styles.caption}>{changeLabels[change.status]}</AppText>
       </View>
       <AppText weight="medium" style={styles.heading}>{changeTitle(change)}</AppText>
       <AppText tone="secondary" style={styles.body}>{reasons[change.reason] ?? change.reason}</AppText>
@@ -151,7 +151,7 @@ function ChangeDetails({ change, userId, visible, onClose }: {
   if (!visible) return null;
   return <ActionSheet title={changeKind(change)} onClose={() => { setError(false); onClose(); }}>
     <ScrollView style={styles.detailScroll} contentContainerStyle={styles.detailContent}>
-      <AppText tone="secondary" style={styles.caption}>Version {change.revision} · {changeLabels[change.status]} · {timestamp(change.created_at)}</AppText>
+      <AppText tone="secondary" style={styles.caption}>{changeLabels[change.status]} · {timestamp(change.created_at)}</AppText>
       <AppText>{reasons[change.reason] ?? change.reason}</AppText>
       <AppText tone="secondary" style={styles.body}>Only workouts affected by this update are shown. This is a historical record, not the full current plan.</AppText>
       {error ? <>
