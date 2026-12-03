@@ -4,7 +4,8 @@ import { sportOptions } from './sports-workout';
 import { normalizeSessionMinutes } from './session-duration';
 
 export const ONBOARDING_VERSION = 2;
-export const TRAINING_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+// Same week as the Calendar tab (Sunday first). Planning reads these as a set, so order is display-only.
+export const TRAINING_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 export const SPORTS = sportOptions.map(option => option.label);
 export const QUESTION_IDS = ['sport', 'sportGoal', 'balance', 'trainingDays', 'minutes', 'venue', 'lifts14', 'notes'] as const;
 export type QuestionId = typeof QUESTION_IDS[number];
