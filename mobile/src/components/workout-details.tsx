@@ -1,23 +1,47 @@
 import { CalendarDays, Dumbbell } from 'lucide-react-native';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { announce, useAnnouncement } from '@/lib/a11y';
 import { calendarLabel, type CalendarEntry } from '@/lib/calendar';
+import { errorMessage } from '@/lib/errors';
+import { backendFor } from '@/services/api';
 import { useApp } from '@/state/app-context';
 import { ActionSheet } from './action-sheet';
-import { AppText } from './ui';
+import { AppText, PrimaryButton, SecondaryButton } from './ui';
 
-/** Show the full prescription already loaded with the calendar, without another request. */
-export function WorkoutDetails({ session, onClose }: { session: CalendarEntry; onClose: () => void }) {
-  const { colors } = useApp();
+/** Show the full prescription already loaded with the calendar, and let the person record that it's done. */
+export function WorkoutDetails({ session, userId, onClose }: { session: CalendarEntry; userId: string; onClose: () => void }) {
+  const { colors, invalidateCalendar } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error);
   const exercises = session.exercises ?? [];
   const status = session.status.replaceAll('_', ' ');
+  const done = session.status === 'completed';
+  // Results need the current revision, so read it fresh for every save; a stale one is a conflict.
+  const setStatus = async (next: 'completed' | 'planned') => {
+    if (busy) return;
+    setBusy(true); setError(null);
+    try {
+      const api = backendFor(userId);
+      await api.saveWorkoutStatus(session.id, await api.getWorkoutRevision(session.id), next);
+      announce(next === 'completed' ? 'Workout marked as done.' : 'Workout marked as not done.');
+      onClose();
+    } catch (failure) {
+      setError(errorMessage(failure, 'Could not update this workout.'));
+      setBusy(false);
+    } finally {
+      invalidateCalendar(userId, session.date, session.date);
+    }
+  };
   return <ActionSheet title={session.title} onClose={onClose}>
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.summary}>
         <View style={styles.summaryRow}>
           <View style={[styles.icon, { backgroundColor: colors.fill }]}><Dumbbell color={colors.strength} size={20} strokeWidth={1.6} /></View>
           <AppText tone="secondary" weight="medium" style={styles.eyebrow}>WORKOUT</AppText>
-          <View style={[styles.statusDot, { backgroundColor: session.status === 'completed' ? colors.success : colors.textSecondary }]} />
+          <View style={[styles.statusDot, { backgroundColor: done ? colors.success : colors.textSecondary }]} />
           <AppText tone="secondary" style={styles.status}>{status.charAt(0).toUpperCase() + status.slice(1)}</AppText>
         </View>
         <View style={styles.date}>
@@ -47,6 +71,11 @@ export function WorkoutDetails({ session, onClose }: { session: CalendarEntry; o
         </View>
       </View>) : <AppText tone="secondary" style={styles.detail}>No exercises provided.</AppText>}
     </ScrollView>
+    <View style={styles.actions}>
+      {error ? <AppText accessibilityRole="alert" style={{ color: colors.danger }}>{error}</AppText> : null}
+      {done ? <SecondaryButton loading={busy} onPress={() => void setStatus('planned')}>Mark as not done</SecondaryButton>
+        : <PrimaryButton loading={busy} onPress={() => void setStatus('completed')}>Mark as done</PrimaryButton>}
+    </View>
   </ActionSheet>;
 }
 
@@ -72,4 +101,5 @@ const styles = StyleSheet.create({
   exerciseTitle: { fontSize: 17, lineHeight: 24, letterSpacing: -0.2 },
   detail: { fontSize: 14, lineHeight: 22 },
   exerciseNote: { fontSize: 13, lineHeight: 21, marginTop: 2 },
+  actions: { gap: 10, paddingTop: 12, paddingBottom: 8 },
 });

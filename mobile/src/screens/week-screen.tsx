@@ -246,7 +246,7 @@ export default function WeekScreen() {
       {selectedSession && openedSession ? selectedSession.kind === 'sport'
         ? <SportsWorkoutDetails key={`${openedSession.userId}:${openedSession.id}`} session={selectedSession}
           userId={openedSession.userId} onClose={() => setOpenedSession(null)} />
-        : <WorkoutDetails session={selectedSession} onClose={() => setOpenedSession(null)} /> : null}
+        : <WorkoutDetails session={selectedSession} userId={openedSession.userId} onClose={() => setOpenedSession(null)} /> : null}
     </Screen>
   );
 }

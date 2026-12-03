@@ -158,6 +158,11 @@ export function createBackend(request: ApiRequest) {
     createSportsWorkout: (workout: SportsWorkoutInput) => json<SportsWorkout>('/sports-workouts', {
       method: 'POST', body: JSON.stringify(workout),
     }),
+    /** The current revision a results save must quote; reload it after any conflict. */
+    getWorkoutRevision: async (id: string) => (await json<{ revision: number | null }>(`/workouts/${encodeURIComponent(id)}`)).revision ?? 0,
+    /** Change only the workout's status; set results are left as they are. */
+    saveWorkoutStatus: (id: string, expectedRevision: number, status: CalendarWorkout['status']) => json<{ revision: number }>(
+      `/workouts/${encodeURIComponent(id)}/results`, { method: 'PUT', body: JSON.stringify({ expected_revision: expectedRevision, status, sets: [] }) }),
     getSportsWorkout: (id: string) => json<SportsWorkout>(`/sports-workouts/${encodeURIComponent(id)}`),
     /** Sends every editable field; the server keeps ownership and status. */
     updateSportsWorkout: (id: string, changes: Omit<SportsWorkoutInput, 'id'>) => json<SportsWorkout>(`/sports-workouts/${encodeURIComponent(id)}`, {

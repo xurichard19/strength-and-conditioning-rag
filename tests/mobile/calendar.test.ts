@@ -463,9 +463,11 @@ test('workout cards stay compact while details retain every cached exercise and 
   assert.deepEqual(screen.routes, []);
 
   const { WorkoutDetails } = load('components/workout-details.tsx', {
+    react: { useState: (initial: TestValue) => [initial, () => {}] },
     'react/jsx-runtime': { jsx, jsxs: jsx }, 'lucide-react-native': {},
     'react-native': { View: 'view', ScrollView: 'scroll', StyleSheet: { create: value => value } },
-    './action-sheet': { ActionSheet: 'sheet' }, './ui': { AppText: 'text' },
+    './action-sheet': { ActionSheet: 'sheet' }, './ui': { AppText: 'text', PrimaryButton: 'primary', SecondaryButton: 'secondary' },
+    '@/lib/a11y': { announce() {}, useAnnouncement() {} }, '@/lib/errors': {}, '@/services/api': {},
     '@/lib/calendar': calendar, '@/state/app-context': { useApp: () => ({ colors: load('design/tokens.ts').palettes.dark }) },
   });
   let closes = 0;

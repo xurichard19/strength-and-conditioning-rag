@@ -103,7 +103,7 @@ export default function TodayScreen() {
     </Card> : null}
     {selected && opened ? selected.kind === 'sport'
       ? <SportsWorkoutDetails key={`${opened.userId}:${opened.id}`} session={selected} userId={opened.userId} onClose={() => setOpened(null)} />
-      : <WorkoutDetails session={selected} onClose={() => setOpened(null)} /> : null}
+      : <WorkoutDetails session={selected} userId={opened.userId} onClose={() => setOpened(null)} /> : null}
   </Screen>;
 }
 
