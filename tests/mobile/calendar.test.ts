@@ -60,7 +60,7 @@ test('local date arithmetic stays on the intended days across DST and extreme ti
   }
 });
 
-function fixture(sessions: TestModule[] = [], state: TestModule = {}, today = '2026-01-31', page = 'week') {
+function fixture(sessions: TestModule[] = [], state: TestModule = {}, today = '2026-01-31', page = 'week', params: TestModule = {}) {
   const slots: TestValue[] = []; let cursor = 0; const routes: TestValue[] = []; const ranges: [string, string][] = [];
   const timers = new Map<number, () => void>(); let timerId = 0;
   const events = new Set<(state: string) => void>();
@@ -85,7 +85,7 @@ function fixture(sessions: TestModule[] = [], state: TestModule = {}, today = '2
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
     'react-native': { View: 'view', Pressable: 'button', ScrollView: 'scroll', ActivityIndicator: 'spinner', StyleSheet: { create: value => value },
       AppState: { addEventListener: (_, fn) => { events.add(fn); return { remove: () => events.delete(fn) }; } } },
-    'expo-router': { router: { push: (path: TestValue) => routes.push(path) } },
+    'expo-router': { router: { push: (path: TestValue) => routes.push(path) }, useLocalSearchParams: () => params },
     'lucide-react-native': { Check: 'check', ChevronLeft: 'left', ChevronRight: 'right', Clock3: 'clock' },
     '@/components/ui': { AppText: 'text', Card: 'card', Screen: 'screen', SectionTitle: 'heading', SecondaryButton: 'retry', PrimaryButton: 'primary' },
     '@/components/calendar-day-actions': { CalendarDayActions: 'day-actions' },
@@ -168,6 +168,16 @@ test('Today distinguishes rest days from loading and failed reads and keeps pull
     assert.equal(nodes(screen.render()).some(node => node.type === 'primary'), false);
     screen.unmount();
   }
+});
+
+test('finishing onboarding lands on a welcome that says the first weeks are being built', () => {
+  const screen = fixture([], {}, '2026-01-31', 'today', { welcome: '1' });
+  assert.match(screen.text(), /You’re all set\..*building your first three weeks/);
+  assert.doesNotMatch(screen.text(), /No workout today/, 'no contradictory rest-day message alongside it');
+  nodes(screen.render()).find(node => node.type === 'retry' && node.props.children === 'Got it')!.props.onPress();
+  assert.doesNotMatch(screen.text(), /You’re all set/);
+  assert.match(screen.text(), /No workout today/);
+  screen.unmount();
 });
 
 test('a day without a workout offers a next step instead of a dead end', () => {

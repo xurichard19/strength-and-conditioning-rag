@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Activity, Check, ChevronRight, Dumbbell, Moon } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
@@ -62,6 +62,9 @@ function DailyWorkout({ session, onOpen }: { session: CalendarEntry; onOpen: () 
 export default function TodayScreen() {
   const { colors, authSession } = useApp();
   const [today, setToday] = useState(todayIso);
+  const { welcome } = useLocalSearchParams<{ welcome?: string }>();
+  const [welcomeDismissed, setWelcomeDismissed] = useState(false);
+  const welcoming = welcome === '1' && !welcomeDismissed;
   const [opened, setOpened] = useState<{ id: string; kind: CalendarEntry['kind']; userId: string } | null>(null);
   const { data, loading, error, refresh } = useCalendarRange(today, today);
   const sessions = data?.entries.filter(session => session.date === today && session.status !== 'cancelled') ?? [];
@@ -79,6 +82,12 @@ export default function TodayScreen() {
 
   return <Screen title="Today" subtitle={calendarLabel(today, { weekday: 'long', month: 'long', day: 'numeric' })}
     onRefresh={refresh} refreshing={loading} preview={false}>
+    {welcoming ? <Card style={styles.rest}>
+      <Check size={26} color={colors.success} strokeWidth={1.8} />
+      <AppText accessibilityRole="header" style={styles.restTitle}>You’re all set.</AppText>
+      <AppText tone="secondary" style={[styles.body, styles.restCopy]}>Arcel is building your first three weeks of training from your answers. They’ll appear here, in Calendar and in Plans when they’re ready.</AppText>
+      <SecondaryButton onPress={() => setWelcomeDismissed(true)} style={styles.restAction}>Got it</SecondaryButton>
+    </Card> : null}
     <SectionTitle>Your session</SectionTitle>
     {error ? <Card style={styles.session}>
       <AppText style={{ color: colors.danger }}>{error}</AppText>
@@ -86,7 +95,7 @@ export default function TodayScreen() {
       <SecondaryButton onPress={() => void refresh()}>Retry workouts</SecondaryButton>
     </Card> : null}
     {sessions.map(session => <DailyWorkout key={`${session.kind}:${session.id}`} session={session} onOpen={() => open(session)} />)}
-    {data && !loading && !error && !sessions.length ? <Card style={styles.rest}>
+    {data && !loading && !error && !sessions.length && !welcoming ? <Card style={styles.rest}>
       <Moon size={26} color={colors.textSecondary} strokeWidth={1.5} />
       <AppText style={styles.restTitle}>No workout today.</AppText>
       <AppText tone="secondary" style={[styles.body, styles.restCopy]}>Take it easy, or ask Arcel how to make the most of the day.</AppText>

@@ -1537,7 +1537,7 @@ test('You refreshes account data, Today and Calendar refresh ranges, Progress re
       const page = load(`screens/${tab}-screen.tsx`, {
         react: { useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}], useMemo: fn => fn(), useEffect: () => {} },
         'react/jsx-runtime': { jsx, jsxs: jsx },
-        'expo-router': {}, 'lucide-react-native': {}, 'react-native-svg': {},
+        'expo-router': { useLocalSearchParams: () => ({}) }, 'lucide-react-native': {}, 'react-native-svg': {},
         'react-native': { StyleSheet: { create: value => value }, useWindowDimensions: () => ({ width: 390 }) },
         '@/components/ui': { Screen: 'screen' },
         '@/components/calendar-day-actions': { CalendarDayActions: 'day-actions' },

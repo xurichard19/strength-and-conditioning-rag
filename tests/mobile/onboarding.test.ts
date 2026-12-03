@@ -345,7 +345,7 @@ test('notes and unsent text survive review and save once; a failed save can be r
   assert.ok(f.text('Unable to save'));
   assert.deepEqual(f.paths, []);
   f.press('Save my answers'); f.complete(true); await new Promise(setImmediate);
-  assert.deepEqual(f.paths, ['/(tabs)/today']);
+  assert.deepEqual(plain(f.paths), [{ pathname: '/(tabs)/today', params: { welcome: '1' } }], 'a first save ends on a welcome');
 });
 
 test('redo may be cancelled without changing saved answers, and successful redo returns to Settings', async () => {

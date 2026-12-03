@@ -101,7 +101,8 @@ function OnboardingFlow() {
     const submission = onboardingSubmission(profile, draft, note);
     try {
       const saved = await finishOnboarding(submission.profile, submission.answers);
-      if (saved) router.replace(editing ? '/(tabs)/you' : '/(tabs)/today');
+      // A first save ends on Today with a welcome that says what happens next.
+      if (saved) router.replace(editing ? '/(tabs)/you' : { pathname: '/(tabs)/today', params: { welcome: '1' } });
     } finally {
       saveInFlight.current = false;
       setSaving(false);
