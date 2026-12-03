@@ -341,6 +341,20 @@ test('redo may be cancelled without changing saved answers, and successful redo 
   assert.equal(f.saves[0].answers.onboardingVersion, 2);
 });
 
+test('closing a redo with changes asks before discarding them', () => {
+  const f = fixture(true, { sport: 'Tennis', lifts14: 0 });
+  f.press('Update my answers'); f.press('Boxing');
+  f.press('Close onboarding without saving');
+  assert.deepEqual(f.paths, [], 'nothing is thrown away on the first tap');
+  assert.ok(f.text('Discard your changes?'));
+  f.press('Keep editing');
+  assert.equal(f.text('Discard your changes?'), false);
+  assert.equal(f.button('Boxing').props.accessibilityState.checked, true, 'the change is still there');
+  f.press('Close onboarding without saving'); f.press('Discard');
+  assert.deepEqual(f.paths, ['/(tabs)/you']);
+  assert.equal(f.saves.length, 0);
+});
+
 test('completed users are not forced into v2 and slow account hydration initializes the saved answers', () => {
   const f = fixture();
   f.state.profile.onboardingComplete = true;

@@ -45,12 +45,14 @@ function OnboardingFlow() {
   const editing = edit === '1' && profile.onboardingComplete;
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState(1);
-  const [draft, setDraft] = useState(() => onboardingDraft(profile, onboardingAnswers));
+  const [initialDraft] = useState(() => onboardingDraft(profile, onboardingAnswers));
+  const [draft, setDraft] = useState(initialDraft);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [validation, setValidation] = useState<string | null>(null);
   // Set when an answer is opened from the review, so Next returns there instead of stepping on.
   const [returnToReview, setReturnToReview] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const saveInFlight = useRef(false);
   const scroll = useRef<ScrollViewInstance>(null);
   const question = QUESTION_IDS[step - 1];
@@ -65,6 +67,7 @@ function OnboardingFlow() {
     if (shouldRedirect) router.replace('/(tabs)/today');
   }, [shouldRedirect]);
   useAnnouncement(validation);
+  useAnnouncement(confirmDiscard ? 'Discard your changes?' : null);
   useAnnouncement(reviewing ? notice : null);
 
   const move = (to: number) => {
@@ -86,6 +89,10 @@ function OnboardingFlow() {
     if (returnToReview) { setReturnToReview(false); move(QUESTION_IDS.length + 1); return; }
     move(step + 1);
   };
+  // Closing a redo with changes asks first; with none it simply leaves.
+  const dirty = Boolean(note.trim()) || JSON.stringify(draft) !== JSON.stringify(initialDraft);
+  const leaveEditing = () => router.replace('/(tabs)/you');
+  const closeEditing = () => { if (dirty) setConfirmDiscard(true); else leaveEditing(); };
   const editAnswer = (id: QuestionId) => { setReturnToReview(true); move(QUESTION_IDS.indexOf(id) + 1); };
   const finish = async () => {
     if (saveInFlight.current) return;
@@ -118,11 +125,19 @@ function OnboardingFlow() {
           </View>
           {editing ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Close onboarding without saving" disabled={saving}
-              onPress={() => router.replace('/(tabs)/you')} style={styles.close}>
+              onPress={closeEditing} style={styles.close}>
               <X color={colors.textSecondary} size={21} />
             </Pressable>
           ) : <View style={styles.topSpacer} />}
         </View>
+        {confirmDiscard ? <View accessibilityRole="alert" style={[styles.discard, { backgroundColor: colors.card, borderColor: colors.controlBorder }]}>
+          <AppText weight="medium">Discard your changes?</AppText>
+          <AppText tone="secondary" style={styles.discardCopy}>Your saved answers stay as they were.</AppText>
+          <View style={styles.discardActions}>
+            <SecondaryButton onPress={() => setConfirmDiscard(false)} style={styles.discardButton}>Keep editing</SecondaryButton>
+            <PrimaryButton destructive onPress={leaveEditing} style={styles.discardButton}>Discard</PrimaryButton>
+          </View>
+        </View> : null}
         <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
           <Animated.View key={step} entering={(direction > 0 ? FadeInRight : FadeInLeft).duration(220).reduceMotion(ReduceMotion.System)} style={styles.stage}>
             {reviewing ? <ReviewStep draft={draft} onEdit={editAnswer} /> : (
@@ -334,6 +349,10 @@ const styles = StyleSheet.create({
   topbar: { width: '100%', maxWidth: 600, alignSelf: 'center', minHeight: 60, paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   topSpacer: { width: 44 },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  discard: { width: '100%', maxWidth: 420, alignSelf: 'center', marginTop: 4, padding: 16, gap: 6, borderRadius: radius.card, borderWidth: 1 },
+  discardCopy: { fontSize: 13, lineHeight: 19 },
+  discardActions: { flexDirection: 'row', gap: 10, marginTop: 8 },
+  discardButton: { flex: 1 },
   progress: { width: 120, height: 4, borderRadius: 2, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 2 },
   content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 28 },
