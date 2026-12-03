@@ -23,13 +23,13 @@ function DailyWorkout({ session, onOpen }: { session: CalendarEntry; onOpen: () 
     : [calendarTime(session.startTime), session.minutes ? `${session.minutes} min` : null].filter(Boolean).join(' · ');
   const badge = <View style={[styles.badge, { backgroundColor: colors.fill }]}><Icon size={20} color={color} strokeWidth={1.6} /></View>;
 
-  if (!planned) return <Pressable accessibilityRole="button" accessibilityLabel={`View ${session.title} workout`}
+  if (!planned) return <Pressable accessibilityRole="button" accessibilityLabel={`View ${session.title} ${session.kind === 'sport' ? 'sports session' : 'workout'}`}
     accessibilityHint="Opens saved session details" onPress={onOpen} style={({ pressed }) => pressed && styles.pressed}>
     <Card style={styles.compact}>
       {badge}
       <View style={styles.copy}>
         <AppText weight="medium" style={styles.compactTitle}>{session.title}</AppText>
-        <AppText tone="secondary" style={styles.caption}>{session.kind === 'sport' ? 'Sports · ' : ''}
+        <AppText tone="secondary" style={styles.caption}>{session.kind === 'sport' ? 'Sports session · ' : ''}
           {status.charAt(0).toUpperCase() + status.slice(1)}{detail ? ` · ${detail}` : ''}</AppText>
       </View>
       <ChevronRight color={colors.textTertiary} size={18} />

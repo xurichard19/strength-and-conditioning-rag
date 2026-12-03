@@ -21,12 +21,12 @@ export function CalendarDayActions({ date, onClose }: { date: string; onClose: (
         <AppText weight="medium" style={styles.copy}>Chat about this day</AppText>
         <ChevronRight color={colors.textTertiary} size={18} />
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Add sports workout" onPress={() => {
+      <Pressable accessibilityRole="button" accessibilityLabel="Add sports session" onPress={() => {
         onClose();
         router.push({ pathname: '/sports-workout', params: { date } });
       }} style={styles.row}>
         <Plus color={colors.tintText} size={20} strokeWidth={1.6} />
-        <AppText weight="medium" style={styles.copy}>Add sports workout</AppText>
+        <AppText weight="medium" style={styles.copy}>Add sports session</AppText>
         <ChevronRight color={colors.textTertiary} size={18} />
       </Pressable>
     </View>

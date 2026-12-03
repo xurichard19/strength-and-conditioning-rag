@@ -81,7 +81,7 @@ function PlanOverview({ schedule, calendar, checkedAt, compact = false }: {
       <View accessibilityLiveRegion="polite" style={styles.stack}>
         <AppText weight="medium" style={styles.body}>{day(from)} – {day(through)}</AppText>
         {calendar ? <>
-          <AppText style={styles.body}>{workouts.length} training {workouts.length === 1 ? 'session' : 'sessions'} · {sports.length} sports {sports.length === 1 ? 'session' : 'sessions'}</AppText>
+          <AppText style={styles.body}>{workouts.length} {workouts.length === 1 ? 'workout' : 'workouts'} · {sports.length} sports {sports.length === 1 ? 'session' : 'sessions'}</AppText>
           {sportNames ? <AppText tone="secondary" style={styles.body}>{sportNames} on your schedule.</AppText> : null}
         </> : <AppText tone="secondary" style={styles.body}>Session summary unavailable.</AppText>}
       </View>

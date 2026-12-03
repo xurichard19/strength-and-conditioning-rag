@@ -41,7 +41,7 @@ function SportsWorkoutForm({ date, userId, existing }: { date: string; userId: s
   const [saved, setSaved] = useState<SportsWorkout | null>(null);
   const submitting = useRef(false);
   const submissionId = useRef<string | null>(null);
-  const savedLabel = existing ? 'Sports workout updated' : 'Sports workout saved';
+  const savedLabel = existing ? 'Sports session updated' : 'Sports session saved';
   // The error already has an Android live region; the saved card replaces the form silently.
   useAnnouncement(error, true);
   useAnnouncement(saved ? `${savedLabel}.` : null);
@@ -60,7 +60,7 @@ function SportsWorkoutForm({ date, userId, existing }: { date: string; userId: s
       }
     } catch (failure) {
       submitting.current = false;
-      setError(errorMessage(failure, 'Could not save the sports workout.'));
+      setError(errorMessage(failure, 'Could not save the sports session.'));
     } finally {
       // A lost response may still mean a committed write; always refresh the calendar.
       invalidateCalendar(userId, date, date);
@@ -92,7 +92,7 @@ function SportsWorkoutForm({ date, userId, existing }: { date: string; userId: s
       <AppText style={{ color: colors.danger }}>{error}</AppText>
       {existing ? null : <AppText tone="secondary" style={styles.caption}>Try again with the same details. If you changed them, check your calendar first.</AppText>}
     </View> : null}
-    <PrimaryButton loading={busy} onPress={() => void save()} style={styles.save}>{existing ? 'Save changes' : 'Save sports workout'}</PrimaryButton>
+    <PrimaryButton loading={busy} onPress={() => void save()} style={styles.save}>{existing ? 'Save changes' : 'Save sports session'}</PrimaryButton>
   </>;
 }
 
@@ -130,9 +130,9 @@ export default function SportsWorkoutScreen() {
           <ArrowLeft color={colors.text} size={22} /><AppText weight="medium">Calendar</AppText>
         </Pressable>
         <AppText tone="secondary" weight="medium" style={styles.eyebrow}>Your training</AppText>
-        <AppText style={styles.title}>{editId ? 'Edit sports workout' : 'Add sports workout'}</AppText>
+        <AppText style={styles.title}>{editId ? 'Edit sports session' : 'Add sports session'}</AppText>
         {validDate ? <AppText tone="secondary" style={styles.date}>{calendarLabel(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</AppText> : null}
-        {!validDate || !userId ? <Card><AppText>{!validDate ? 'Select a day from the calendar to add a workout.' : 'Sign in to save a sports workout.'}</AppText></Card>
+        {!validDate || !userId ? <Card><AppText>{!validDate ? 'Select a day from the calendar to add a sports session.' : 'Sign in to save a sports session.'}</AppText></Card>
           : editId ? <SportsWorkoutEditor key={`${userId}:${editId}`} id={editId} userId={userId} />
           : <SportsWorkoutForm key={`${userId}:${date}`} date={date} userId={userId} />}
       </ScrollView>

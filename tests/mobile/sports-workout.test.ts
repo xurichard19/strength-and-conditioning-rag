@@ -111,7 +111,7 @@ function formFixture(write: (input: SportsWorkoutInput) => Promise<unknown>, dat
     button: (label: string) => children(render()).find(node => ['save', 'retry'].includes(node.type) && node.props.children === label)?.props,
     field: (label: string) => children(render()).find(node => node.type === 'field' && node.props.label === label)!.props,
     notes: () => children(render()).find(node => node.type === 'input')!.props,
-    save: () => children(render()).find(node => node.type === 'save' && node.props.children === 'Save sports workout')?.props,
+    save: () => children(render()).find(node => node.type === 'save' && node.props.children === 'Save sports session')?.props,
   };
 }
 
@@ -134,7 +134,7 @@ test('form saves for the signed-in owner, blocks repeated taps, and confirms onl
   submit(); // Even an old callback cannot write again after success.
   assert.equal(form.calls.length, 1);
   assert.equal(form.save(), undefined);
-  assert.match(JSON.stringify(form.render()), /Sports workout saved/);
+  assert.match(JSON.stringify(form.render()), /Sports session saved/);
   assert.deepEqual(form.invalidations, [['owner', '2026-09-20', '2026-09-20']]);
   assert.doesNotMatch(JSON.stringify(form.render()), /preview calendar/);
 });
@@ -149,7 +149,7 @@ test('failed saves keep field values, show an error, and do not claim success', 
   assert.equal(form.field('Sport').value, 'football');
   assert.equal(form.notes().value, 'Keep this draft');
   assert.match(JSON.stringify(form.render()), /offline/);
-  assert.doesNotMatch(JSON.stringify(form.render()), /Sports workout saved/);
+  assert.doesNotMatch(JSON.stringify(form.render()), /Sports session saved/);
   assert.deepEqual(form.invalidations, [['owner', '2026-09-20', '2026-09-20']]);
   assert.equal(formFixture(async () => {}, '2026-02-30').save(), undefined);
   assert.equal(formFixture(async () => {}, '2026-09-20', null).save(), undefined);
@@ -170,7 +170,7 @@ test('retrying a lost save response reuses the exact ID and normalized payload',
   form.save()!.onPress(); await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(plain(form.calls[1].input), plain(form.calls[0].input));
   assert.equal(stored.size, 1); assert.equal(form.save(), undefined);
-  assert.match(JSON.stringify(form.render()), /Sports workout saved/);
+  assert.match(JSON.stringify(form.render()), /Sports session saved/);
 });
 
 test('editing after an uncertain save retains its ID so a conflict cannot create a duplicate', async () => {
@@ -240,14 +240,14 @@ test('editing starts from the saved workout and saves changes to that same worko
   assert.deepEqual([form.field('Sport').value, form.field('Start time').value, form.field('Duration').value, form.field('Intensity').value],
     ['tennis', '18:30', '90', 'hard']);
   assert.equal(form.notes().value, 'Bring rackets');
-  assert.match(JSON.stringify(form.render()), /Edit sports workout/);
+  assert.match(JSON.stringify(form.render()), /Edit sports session/);
   assert.equal(form.save(), undefined, 'not the create button');
   form.field('Duration').onChange('60');
   form.button('Save changes')!.onPress(); await new Promise(resolve => setImmediate(resolve));
   assert.equal(form.calls.length, 1);
   assert.deepEqual(plain(form.calls[0].input), plain({ id: 'sport-1',
     ...options.sportsWorkoutInput('2026-09-20', 'tennis', '18:30', '60', 'hard', 'Bring rackets') }));
-  assert.match(JSON.stringify(form.render()), /Sports workout updated/);
+  assert.match(JSON.stringify(form.render()), /Sports session updated/);
   assert.deepEqual(form.invalidations, [['owner', '2026-09-20', '2026-09-20']]);
   assert.deepEqual(form.loads, ['sport-1']);
 });
@@ -348,7 +348,7 @@ test('delete requires confirmation, blocks duplicate taps/dismissal, and invalid
   let finish!: (row: Pick<SportsWorkout, 'scheduled_date'>) => void;
   const f = detailFixture(() => new Promise(resolve => { finish = resolve; }));
   f.options(); f.button('Delete workout')!.onPress();
-  assert.equal(f.render().props.title, 'Delete sports workout?'); assert.equal(f.calls.length, 0);
+  assert.equal(f.render().props.title, 'Delete sports session?'); assert.equal(f.calls.length, 0);
   f.button('Cancel')!.onPress(); assert.ok(f.render().props.headerAction);
   f.options(); f.button('Delete workout')!.onPress();
   const confirm = f.button('Delete workout')!.onPress;

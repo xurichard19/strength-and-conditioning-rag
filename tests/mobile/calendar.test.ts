@@ -171,7 +171,7 @@ test('Today features only planned workouts and opens real details for every work
   assert.equal(screen.details()?.props.session.exercises[0].prescriptions[0], 'Set 1 · 8 reps');
   screen.details()!.props.onClose(); assert.equal(screen.details(), undefined);
   for (const name of ['Done', 'Skipped', 'Active', 'Boxing']) {
-    screen.click(`View ${name} workout`);
+    screen.click(`View ${name} ${name === 'Boxing' ? 'sports session' : 'workout'}`);
     assert.equal(screen.details()?.type, name === 'Boxing' ? 'sport-details' : 'workout-details');
     assert.equal(screen.details()?.props.session.title, name);
   }
@@ -271,7 +271,7 @@ test('both workout kinds open cached details from week/month cards and the overv
   for (const view of ['Week view', 'Month view']) {
     screen.click(view);
     for (const session of sessions) {
-      screen.click(`View ${session.title} workout`);
+      screen.click(`View ${session.title} ${session.kind === 'sport' ? 'sports session' : 'workout'}`);
       assert.equal(screen.details()!.props.session, session);
       assert.equal(screen.details()!.type, session.kind === 'sport' ? 'sport-details' : 'workout-details');
       if (session.kind === 'sport') assert.equal(screen.details()!.props.userId, 'owner');
@@ -353,8 +353,8 @@ test('day markers tell workouts from sports sessions by shape, not colour alone'
 test('adding a sports workout is a visible button for the selected day, not only a long press', () => {
   const screen = fixture();
   screen.find('Friday, January 30, 2026. No workouts planned')!.props.onPress();
-  const add = nodes(screen.render()).find(node => node.type === 'retry' && node.props.children === 'Add sports workout');
-  assert.ok(add, 'missing Add sports workout');
+  const add = nodes(screen.render()).find(node => node.type === 'retry' && node.props.children === 'Add sports session');
+  assert.ok(add, 'missing Add sports session');
   add.props.onPress();
   assert.deepEqual(plain(screen.routes), [{ pathname: '/sports-workout', params: { date: '2026-01-30' } }]);
 });

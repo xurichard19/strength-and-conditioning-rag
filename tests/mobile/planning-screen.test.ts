@@ -124,13 +124,13 @@ test('overview uses saved weeks and counts, distinguishes missing summary and ex
   const f = fixture({ schedule, calendar }); await f.flush();
   assert.equal(f.screen().props.title, 'Your plan'); assert.match(f.text(), /3 weeks · refreshes weekly/);
   assert.doesNotMatch(f.text(), /"type":"right"/, 'in-app links use a chevron, not the external-link arrow');
-  assert.match(f.text(), /Oct 18 – Oct 24/); assert.match(f.text(), /1 training session · 1 sports session/);
+  assert.match(f.text(), /Oct 18 – Oct 24/); assert.match(f.text(), /1 workout · 1 sports session/);
   assert.match(f.text(), /Boxing on your schedule/); assert.match(f.text(), /Next refresh/);
   f.click('Plan week 2'); await f.flush();
-  assert.match(f.text(), /Oct 25 – Oct 31/); assert.match(f.text(), /2 training sessions · 0 sports sessions/);
+  assert.match(f.text(), /Oct 25 – Oct 31/); assert.match(f.text(), /2 workouts · 0 sports sessions/);
   assert.doesNotMatch(f.text(), /Boxing on your schedule/);
   f.click('Plan week 3'); await f.flush(); assert.match(f.text(), /Nov 1 – Nov 7/);
-  assert.match(f.text(), /0 training sessions · 0 sports sessions/);
+  assert.match(f.text(), /0 workouts · 0 sports sessions/);
   f.state.calendar = null; f.state.overviewError = 'Could not refresh your plan overview.'; f.render();
   assert.match(f.text(), /Session summary unavailable/); assert.match(f.text(), /may be out of date/);
   assert.doesNotMatch(f.text(), /0 training sessions/);

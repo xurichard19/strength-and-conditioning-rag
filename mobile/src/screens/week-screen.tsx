@@ -120,7 +120,7 @@ function EntryBadge({ entry, size = 40 }: { entry: CalendarEntry; size?: number 
 function SelectedSession({ session, onOpen }: { session: CalendarEntry; onOpen: () => void }) {
   const { colors } = useApp();
   const detail = entryDetails(session);
-  return <Pressable accessibilityRole="button" accessibilityLabel={`View ${session.title} workout`}
+  return <Pressable accessibilityRole="button" accessibilityLabel={`View ${session.title} ${session.kind === 'sport' ? 'sports session' : 'workout'}`}
     accessibilityHint={session.kind === 'sport' ? 'Opens session details' : 'Opens exercises, set targets, and notes'}
     onPress={onOpen} style={({ pressed }) => pressed && styles.pressed}>
       <Card style={styles.selectedCard}>
@@ -235,7 +235,7 @@ export default function WeekScreen() {
       </View>
       <DayAgenda sessions={selected} ready={Boolean(data) && !loading && !error} pending={!data && !error} onOpen={openSession} />
       <SecondaryButton icon={Plus} onPress={() => router.push({ pathname: '/sports-workout', params: { date: selectedDate } })}>
-        Add sports workout
+        Add sports session
       </SecondaryButton>
 
       {view === 'week' && weekSessions.length > 0 ? <>

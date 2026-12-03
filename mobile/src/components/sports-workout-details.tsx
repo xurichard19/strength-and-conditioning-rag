@@ -84,7 +84,7 @@ export function SportsWorkoutDetails({ session, userId, onClose }: {
     }
   }
 
-  return <ActionSheet title={action === 'delete' ? 'Delete sports workout?' : session.title}
+  return <ActionSheet title={action === 'delete' ? 'Delete sports session?' : session.title}
     onClose={() => { if (!pending.current) onClose(); }}
     headerAction={action === 'details' ? <Pressable accessibilityRole="button" accessibilityLabel="Workout options"
       onPress={() => setAction('menu')} style={styles.options}>
