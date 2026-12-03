@@ -119,10 +119,16 @@ function OnboardingFlow() {
       <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.topbar}>
           <View style={styles.topSpacer} />
-          <View accessibilityRole="progressbar" accessibilityLabel={reviewing ? 'Review your answers' : `Question ${step} of ${QUESTION_IDS.length}`}
-            accessibilityValue={{ min: 0, max: QUESTION_IDS.length, now: Math.min(step, QUESTION_IDS.length) }}
-            style={[styles.progress, { backgroundColor: colors.fillStrong }]}>
-            <View style={[styles.progressFill, { backgroundColor: colors.tint, width: `${Math.min(step, QUESTION_IDS.length) / QUESTION_IDS.length * 100}%` }]} />
+          <View style={styles.progressGroup}>
+            <View accessibilityRole="progressbar" accessibilityLabel={reviewing ? 'Review your answers' : `Question ${step} of ${QUESTION_IDS.length}`}
+              accessibilityValue={{ min: 0, max: QUESTION_IDS.length, now: Math.min(step, QUESTION_IDS.length) }}
+              style={[styles.progress, { backgroundColor: colors.fillStrong }]}>
+              <View style={[styles.progressFill, { backgroundColor: colors.tint, width: `${Math.min(step, QUESTION_IDS.length) / QUESTION_IDS.length * 100}%` }]} />
+            </View>
+            {/* Sighted users get the count too; screen readers already hear it from the bar. */}
+            <AppText tone="secondary" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.progressText}>
+              {reviewing ? 'Review' : `${step} of ${QUESTION_IDS.length}`}
+            </AppText>
           </View>
           {editing ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Close onboarding without saving" disabled={saving}
@@ -357,7 +363,9 @@ const styles = StyleSheet.create({
   discardCopy: { fontSize: 13, lineHeight: 19 },
   discardActions: { flexDirection: 'row', gap: 10, marginTop: 8 },
   discardButton: { flex: 1 },
+  progressGroup: { alignItems: 'center', gap: 6 },
   progress: { width: 120, height: 4, borderRadius: 2, overflow: 'hidden' },
+  progressText: { fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'] },
   progressFill: { height: '100%', borderRadius: 2 },
   content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 28 },
   stage: { width: '100%', maxWidth: 420, alignSelf: 'center' },

@@ -294,6 +294,16 @@ test('duration wheel choice survives navigation and is shown in hours before sav
   assert.equal(f.saves[0].answers.sessionMinutes, 105);
 });
 
+test('each question shows how far through setup you are', () => {
+  const f = fixture();
+  f.press('Let’s get started');
+  assert.ok(f.text('1 of 8'));
+  f.press('Tennis'); f.press('Next');
+  assert.ok(f.text('2 of 8'));
+  const count = f.render().find(node => node.type === 'text' && node.props.children === '2 of 8')!;
+  assert.equal(count.props.importantForAccessibility, 'no-hide-descendants', 'the bar already announces it');
+});
+
 test('choosing Other asks for the sport by name and uses it in the next question', () => {
   const f = fixture();
   f.press('Let’s get started'); f.press('Other…'); f.press('Next');
