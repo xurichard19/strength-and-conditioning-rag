@@ -14,7 +14,8 @@ export default function YouScreen() {
   const themes: { label: string; value: ThemeMode }[] = [{ label: 'System', value: 'system' }, { label: 'Light', value: 'light' }, { label: 'Dark', value: 'dark' }];
   return (
     <Screen title={profile.displayName.trim() || 'You'} subtitle="Your training, on your terms." onRefresh={refreshLiveData} preview={false}>
-      <SectionTitle>Your plan</SectionTitle>
+      {/* "Your plan" is the Plans tab; this card shows the answers that shape it. */}
+      <SectionTitle>Your preferences</SectionTitle>
       <Card>
         <AppText style={styles.planTitle}>{profile.goal}</AppText>
         <View style={styles.planFacts}>
