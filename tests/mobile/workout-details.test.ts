@@ -25,8 +25,10 @@ function sheet(status: string, save: (status: string) => Promise<unknown>) {
     react: { useState: initial => {
       const index = cursor++; if (!(index in slots)) slots[index] = initial;
       return [slots[index], (value: TestValue) => { slots[index] = value; }];
-    } },
-    'react/jsx-runtime': { jsx, jsxs: jsx },
+    }, useRef: (current: TestValue) => { const index = cursor++; if (!(index in slots)) slots[index] = { current }; return slots[index]; } },
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
+    '@/lib/dates': { todayIso: () => '2026-09-20' },
+    '@/lib/skip-workout': load('lib/skip-workout.ts', { './calendar': calendar }),
     'lucide-react-native': {},
     'react-native': { ScrollView: 'scroll', View: 'view', StyleSheet: { create: (styles: TestModule) => styles, hairlineWidth: 1 } },
     '@/lib/a11y': { announce: (message: string) => { spoken.push(message); }, useAnnouncement: () => {} },

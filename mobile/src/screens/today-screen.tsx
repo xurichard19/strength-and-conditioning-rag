@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Activity, Check, ChevronRight, Clock3, Dumbbell, Moon } from 'lucide-react-native';
+import { Activity, Check, ChevronRight, Clock3, Dumbbell, Moon, SkipForward } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 
@@ -17,8 +17,9 @@ function DailyWorkout({ session, onOpen }: { session: CalendarEntry; onOpen: () 
   const { colors } = useApp();
   const planned = session.kind === 'workout' && session.status === 'planned';
   const exercises = session.exercises ?? [];
-  const Icon = session.status === 'completed' ? Check : session.kind === 'sport' ? Activity : Dumbbell;
-  const color = session.status === 'completed' ? colors.success : session.kind === 'sport' ? colors.endurance : colors.strength;
+  const Icon = session.status === 'completed' ? Check : session.status === 'skipped' ? SkipForward : session.kind === 'sport' ? Activity : Dumbbell;
+  const color = session.status === 'completed' ? colors.success : session.status === 'skipped' ? colors.textSecondary
+    : session.kind === 'sport' ? colors.endurance : colors.strength;
   const status = session.status.replaceAll('_', ' ');
   const detail = session.kind === 'workout' ? `${exercises.length} ${exercises.length === 1 ? 'exercise' : 'exercises'}`
     : [calendarTime(session.startTime), session.minutes ? `${session.minutes} min` : null].filter(Boolean).join(' · ');
@@ -29,7 +30,7 @@ function DailyWorkout({ session, onOpen }: { session: CalendarEntry; onOpen: () 
     <Card style={styles.compact}>
       {badge}
       <View style={styles.copy}>
-        <AppText weight="medium" style={styles.compactTitle}>{session.title}</AppText>
+        <AppText weight="medium" style={[styles.compactTitle, session.status === 'skipped' && styles.skipped]}>{session.title}</AppText>
         <AppText tone="secondary" style={styles.caption}>{session.kind === 'sport' ? 'Sports session · ' : ''}
           {status.charAt(0).toUpperCase() + status.slice(1)}{detail ? ` · ${detail}` : ''}</AppText>
       </View>
@@ -74,12 +75,16 @@ export default function TodayScreen() {
   const open = (session: CalendarEntry) => {
     if (authSession) setOpened({ id: session.id, kind: session.kind, userId: authSession.user.id });
   };
-  // An empty day while Arcel is still building or updating the plan says so, rather than "No workout today".
-  const empty = Boolean(data) && !loading && !error && !sessions.length;
+  // While Arcel is building or adjusting the plan, Today says so: instead of "No workout today" on an empty day,
+  // or above the workouts after a skip asked it to rebalance the week.
+  const loaded = Boolean(data) && !loading && !error;
+  const empty = loaded && !sessions.length;
+  // Re-check jobs when what's shown changes, such as a workout becoming skipped, not on every render.
+  const shown = loaded ? sessions.map(session => `${session.kind}:${session.id}:${session.status}`).join('|') : null;
   const ownerId = authSession?.user.id;
   const [planBuilding, setPlanBuilding] = useState<'first' | 'update' | null>(null);
   useEffect(() => {
-    if (!empty || !ownerId) return;
+    if (shown === null || !ownerId) return;
     let current = true;
     const api = backendFor(ownerId);
     void Promise.all([api.getPlanningJobs(), api.getPlanningSchedule()]).then(([jobs, schedule]) => {
@@ -88,7 +93,7 @@ export default function TodayScreen() {
       setPlanBuilding(active ? schedule?.horizon_end ? 'update' : 'first' : null);
     }).catch(() => { if (current) setPlanBuilding(null); });
     return () => { current = false; };
-  }, [empty, ownerId, today]);
+  }, [shown, ownerId, today]);
   // One midnight timer and a resume check keep Today on the current local date.
   useEffect(() => {
     const timer = setTimeout(() => setToday(todayIso()), Math.max(0, new Date(`${shiftDays(today, 1)}T00:00:00`).getTime() - Date.now()) + 100);
@@ -112,6 +117,13 @@ export default function TodayScreen() {
       <SecondaryButton onPress={() => void refresh()}>Retry workouts</SecondaryButton>
     </Card> : null}
     {!data && !error ? <LoadingCard label="Loading today’s workout" /> : null}
+    {!empty && planBuilding && !welcoming ? <Card style={styles.adjusting}>
+      <Clock3 size={20} color={colors.textSecondary} strokeWidth={1.6} />
+      <View style={styles.copy}>
+        <AppText weight="medium" style={styles.compactTitle}>Arcel is adjusting your plan.</AppText>
+        <AppText tone="secondary" style={styles.caption}>Changes will show here when they’re ready. Pull down to check.</AppText>
+      </View>
+    </Card> : null}
     {sessions.map(session => <DailyWorkout key={`${session.kind}:${session.id}`} session={session} onOpen={() => open(session)} />)}
     {empty && planBuilding && !welcoming ? <Card style={styles.rest}>
       <Clock3 size={26} color={colors.textSecondary} strokeWidth={1.5} />
@@ -141,6 +153,7 @@ const styles = StyleSheet.create({
   caption: { fontSize: 12, lineHeight: 18 },
   exercises: { gap: 12, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth },
   number: { width: 22, fontSize: 11, fontVariant: ['tabular-nums'] },
+  adjusting: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18 },
   compact: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18 },
   compactTitle: { fontSize: 16, lineHeight: 22 },
   rest: { alignItems: 'center', gap: 12, paddingVertical: 30 },
@@ -148,4 +161,5 @@ const styles = StyleSheet.create({
   restCopy: { textAlign: 'center' },
   restAction: { alignSelf: 'stretch', marginTop: 4 },
   pressed: { opacity: 0.7 },
+  skipped: { textDecorationLine: 'line-through' },
 });

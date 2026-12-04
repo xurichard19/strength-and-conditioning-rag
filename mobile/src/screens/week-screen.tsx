@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Activity, Check, ChevronLeft, ChevronRight, Dumbbell, Ellipsis, Plus } from 'lucide-react-native';
+import { Activity, Check, ChevronLeft, ChevronRight, Dumbbell, Ellipsis, Plus, SkipForward } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -111,9 +111,9 @@ function CalendarFeedback({ error, hasData, onRetry }: {
 
 function EntryBadge({ entry, size = 40 }: { entry: CalendarEntry; size?: number }) {
   const { colors } = useApp();
-  const Icon = entry.status === 'completed' ? Check : entry.kind === 'sport' ? Activity : Dumbbell;
+  const Icon = entry.status === 'completed' ? Check : entry.status === 'skipped' ? SkipForward : entry.kind === 'sport' ? Activity : Dumbbell;
   return <View style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}>
-    <Icon size={size / 2} strokeWidth={1.6} color={entry.status === 'completed' ? colors.success : entryColor(entry, colors)} />
+    <Icon size={size / 2} strokeWidth={1.6} color={entry.status === 'completed' ? colors.success : entry.status === 'skipped' ? colors.textSecondary : entryColor(entry, colors)} />
   </View>;
 }
 
@@ -131,7 +131,7 @@ function SelectedSession({ session, onOpen }: { session: CalendarEntry; onOpen: 
         </View>
         <View style={styles.selectedHeader}>
           <View style={styles.copy}>
-            <AppText numberOfLines={2} style={styles.sessionTitle}>{session.title}</AppText>
+            <AppText numberOfLines={2} style={[styles.sessionTitle, session.status === 'skipped' && styles.skipped]}>{session.title}</AppText>
           </View>
           <EntryBadge entry={session} />
         </View>
@@ -162,7 +162,7 @@ function SessionRow({ session, last, onSelect }: { session: CalendarEntry; last:
       <AppText tone="secondary" weight="medium" style={styles.listDay}>{isToday(session.date) ? 'Today' : formatDay(session.date)}</AppText>
       <EntryBadge entry={session} size={32} />
       <View style={styles.copy}>
-        <AppText weight="medium" numberOfLines={1}>{session.title}</AppText>
+        <AppText weight="medium" numberOfLines={1} style={session.status === 'skipped' && styles.skipped}>{session.title}</AppText>
         <AppText tone="secondary" style={styles.meta}>{statusLabels[session.status]}</AppText>
       </View>
       {session.minutes ? <AppText tone="secondary" style={styles.meta}>{session.minutes}m</AppText> : null}
@@ -255,6 +255,8 @@ export default function WeekScreen() {
 }
 
 const styles = StyleSheet.create({
+  // Skipped stays visible, struck through, so the week still shows what was planned.
+  skipped: { textDecorationLine: 'line-through' },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 5 },
   agendaHeading: { flexDirection: 'row', alignItems: 'center' },
   viewSwitch: { flexDirection: 'row', borderRadius: 24, padding: 3, borderWidth: StyleSheet.hairlineWidth },

@@ -156,6 +156,22 @@ test('an empty Today says the plan is being built while Arcel is still working o
   }
 });
 
+test('after a skip asks Arcel to rebalance, Today says the plan is being adjusted above the struck-through workout', async () => {
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const skipped = { id: 'lift', kind: 'workout', title: 'Lower body', date: '2026-01-31', status: 'skipped', exercises: [], notes: null };
+  const screen = fixture([skipped], {}, '2026-01-31', 'today');
+  screen.setPlanning({ jobs: [{ status: 'pending' }], schedule: { horizon_end: '2026-02-20' } });
+  screen.render(); await settle();
+  const text = screen.text();
+  assert.match(text, /Arcel is adjusting your plan\./);
+  assert.doesNotMatch(text, /No workout today|Your plan is being built/);
+  const title = nodes(screen.render()).find(node => node.props.children === 'Lower body')!;
+  assert.deepEqual(plain([title.props.style].flat(Infinity).filter(Boolean).at(-1)), { textDecorationLine: 'line-through' });
+  screen.setPlanning({ jobs: [{ status: 'succeeded' }], schedule: { horizon_end: '2026-02-20' } });
+  screen.setEntries([{ ...skipped, status: 'planned' }]); screen.render(); await settle();
+  assert.doesNotMatch(screen.text(), /adjusting your plan/, 'a finished job clears the notice');
+});
+
 test('Today and Calendar show a placeholder card until the first load arrives, not an empty heading', () => {
   for (const page of ['today', 'week']) {
     const loading = fixture([], { data: null, loading: true }, '2026-01-31', page);
@@ -509,8 +525,9 @@ test('workout cards stay compact while details retain every cached exercise and 
   assert.deepEqual(screen.routes, []);
 
   const { WorkoutDetails } = load('components/workout-details.tsx', {
-    react: { useState: (initial: TestValue) => [initial, () => {}] },
-    'react/jsx-runtime': { jsx, jsxs: jsx }, 'lucide-react-native': {},
+    react: { useState: (initial: TestValue) => [initial, () => {}], useRef: (current: TestValue) => ({ current }) },
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' }, 'lucide-react-native': {},
+    '@/lib/dates': { todayIso: () => '2026-01-31' }, '@/lib/skip-workout': load('lib/skip-workout.ts', { './calendar': calendar }),
     'react-native': { View: 'view', ScrollView: 'scroll', StyleSheet: { create: value => value } },
     './action-sheet': { ActionSheet: 'sheet' }, './ui': { AppText: 'text', PrimaryButton: 'primary', SecondaryButton: 'secondary' },
     '@/lib/a11y': { announce() {}, useAnnouncement() {} }, '@/lib/errors': {}, '@/services/api': {},

@@ -154,6 +154,9 @@ export function createBackend(request: ApiRequest) {
     undoPlanningChange: (id: string, expectedRevision: number) => json<{ revision: number }>(
       `/planning/changes/${encodeURIComponent(id)}/undo`, { method: 'POST', body: JSON.stringify({ expected_revision: expectedRevision }) }),
     /** Re-applies the earliest undone change; any newer change in between makes the server refuse. */
+    /** Ask Arcel to re-plan an inclusive window inside current coverage; reuse the key only to retry the same request. */
+    requestPlanningAdjustment: (request: { deduplication_key: string; reason: string; effective_from: string; effective_through: string }) =>
+      json<PlanningJob>('/planning/adjustments', { method: 'POST', body: JSON.stringify(request) }),
     redoPlanningChange: (id: string, expectedRevision: number) => json<{ revision: number }>(
       `/planning/changes/${encodeURIComponent(id)}/redo`, { method: 'POST', body: JSON.stringify({ expected_revision: expectedRevision }) }),
     /** Inclusive local dates, at most 31 days. Retry one read-only revision conflict. */

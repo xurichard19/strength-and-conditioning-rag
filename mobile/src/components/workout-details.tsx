@@ -1,40 +1,106 @@
-import { CalendarDays, Dumbbell } from 'lucide-react-native';
-import { useState } from 'react';
+import { CalendarDays, Dumbbell, SkipForward } from 'lucide-react-native';
+import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { announce, useAnnouncement } from '@/lib/a11y';
 import { calendarLabel, type CalendarEntry } from '@/lib/calendar';
+import { todayIso } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
+import { REBALANCE_DAYS, rebalanceWindow, skipReason, skipRequestKey } from '@/lib/skip-workout';
 import { backendFor } from '@/services/api';
 import { useApp } from '@/state/app-context';
 import { ActionSheet } from './action-sheet';
 import { AppText, PrimaryButton, SecondaryButton } from './ui';
 
-/** Show the full prescription already loaded with the calendar, and let the person record that it's done. */
+type Step = 'details' | 'skip' | 'retry';
+type Adjustment = { deduplication_key: string; reason: string; effective_from: string; effective_through: string };
+
+/** Show the full prescription already loaded with the calendar; record it as done or skipped, and optionally ask Arcel to rebalance. */
 export function WorkoutDetails({ session, userId, onClose }: { session: CalendarEntry; userId: string; onClose: () => void }) {
   const { colors, invalidateCalendar } = useApp();
+  const [step, setStep] = useState<Step>('details');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useAnnouncement(error);
+  // A skip that saved but whose rebalance request failed is retried with the same request key.
+  const pendingAdjustment = useRef<Adjustment | null>(null);
   const exercises = session.exercises ?? [];
   const status = session.status.replaceAll('_', ' ');
   const done = session.status === 'completed';
+  const skipped = session.status === 'skipped';
+
+  async function requestAdjustment(adjustment: Adjustment) {
+    pendingAdjustment.current = adjustment;
+    await backendFor(userId).requestPlanningAdjustment(adjustment);
+    pendingAdjustment.current = null;
+  }
+
   // Results need the current revision, so read it fresh for every save; a stale one is a conflict.
-  const setStatus = async (next: 'completed' | 'planned') => {
+  const setStatus = async (next: 'completed' | 'planned' | 'skipped', rebalance = false) => {
     if (busy) return;
     setBusy(true); setError(null);
+    let saved = false;
     try {
       const api = backendFor(userId);
-      await api.saveWorkoutStatus(session.id, await api.getWorkoutRevision(session.id), next);
-      announce(next === 'completed' ? 'Workout marked as done.' : 'Workout marked as not done.');
+      const result = await api.saveWorkoutStatus(session.id, await api.getWorkoutRevision(session.id), next);
+      saved = true;
+      if (rebalance) {
+        const window = rebalanceWindow(todayIso(), (await api.getPlanningSchedule())?.horizon_end);
+        if (window) {
+          await requestAdjustment({ deduplication_key: skipRequestKey(session.id, result.revision), reason: skipReason(session.title, session.date),
+            effective_from: window.from, effective_through: window.through });
+          announce('Workout skipped. Arcel is rebalancing your week.');
+        } else announce('Workout skipped. There are no later planned days to rebalance yet.');
+      } else announce(next === 'completed' ? 'Workout marked as done.' : next === 'skipped' ? 'Workout skipped.'
+        : skipped ? 'Skip undone. The workout is back on your plan.' : 'Workout marked as not done.');
       onClose();
     } catch (failure) {
-      setError(errorMessage(failure, 'Could not update this workout.'));
+      if (saved) {
+        // The skip itself stands; only the rebalance request needs another try.
+        setStep('retry');
+        setError(errorMessage(failure, 'Arcel couldn’t start rebalancing your week.'));
+      } else setError(errorMessage(failure, 'Could not update this workout.'));
       setBusy(false);
     } finally {
       invalidateCalendar(userId, session.date, session.date);
     }
   };
+
+  const retry = async () => {
+    const adjustment = pendingAdjustment.current;
+    if (busy || !adjustment) return;
+    setBusy(true); setError(null);
+    try {
+      await requestAdjustment(adjustment);
+      announce('Arcel is rebalancing your week.');
+      onClose();
+    } catch (failure) {
+      setError(errorMessage(failure, 'Arcel couldn’t start rebalancing your week.'));
+      setBusy(false);
+    }
+  };
+
+  if (step === 'skip') return <ActionSheet title="Skip this workout?" onClose={() => { if (!busy) onClose(); }}>
+    <View style={styles.actions}>
+      <AppText tone="secondary" style={styles.detail}>
+        Arcel can rearrange the next {REBALANCE_DAYS} days around the missed {session.title.toLowerCase()} workout, keeping your recovery in mind. Workouts you’ve already done stay as they are.
+      </AppText>
+      {error ? <AppText accessibilityRole="alert" style={{ color: colors.danger }}>{error}</AppText> : null}
+      <PrimaryButton loading={busy} disabled={busy} onPress={() => void setStatus('skipped', true)}>Skip and rebalance my week</PrimaryButton>
+      <SecondaryButton disabled={busy} onPress={() => void setStatus('skipped')}>Just skip it</SecondaryButton>
+      <SecondaryButton disabled={busy} onPress={() => { setError(null); setStep('details'); }}>Cancel</SecondaryButton>
+    </View>
+  </ActionSheet>;
+
+  if (step === 'retry') return <ActionSheet title="Workout skipped" onClose={() => { if (!busy) onClose(); }}>
+    <View style={styles.actions}>
+      <AppText tone="secondary" style={styles.detail}>Your workout is marked as skipped. Arcel hasn’t rearranged the rest of your week yet.</AppText>
+      {error ? <AppText accessibilityRole="alert" style={{ color: colors.danger }}>{error}</AppText> : null}
+      <PrimaryButton loading={busy} disabled={busy} onPress={() => void retry()}>Try rebalancing again</PrimaryButton>
+      <SecondaryButton disabled={busy} onPress={onClose}>Leave my week as it is</SecondaryButton>
+    </View>
+  </ActionSheet>;
+
   return <ActionSheet title={session.title} onClose={onClose}>
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.summary}>
@@ -74,7 +140,12 @@ export function WorkoutDetails({ session, userId, onClose }: { session: Calendar
     <View style={styles.actions}>
       {error ? <AppText accessibilityRole="alert" style={{ color: colors.danger }}>{error}</AppText> : null}
       {done ? <SecondaryButton loading={busy} onPress={() => void setStatus('planned')}>Mark as not done</SecondaryButton>
-        : <PrimaryButton loading={busy} onPress={() => void setStatus('completed')}>Mark as done</PrimaryButton>}
+        : skipped ? <SecondaryButton loading={busy} accessibilityHint="Puts it back on your plan as planned" onPress={() => void setStatus('planned')}>Undo skip</SecondaryButton>
+        : <>
+          <PrimaryButton loading={busy} onPress={() => void setStatus('completed')}>Mark as done</PrimaryButton>
+          <SecondaryButton icon={SkipForward} disabled={busy} accessibilityHint="Asks whether Arcel should rebalance your week"
+            onPress={() => { setError(null); setStep('skip'); }}>Skip this workout</SecondaryButton>
+        </>}
     </View>
   </ActionSheet>;
 }
