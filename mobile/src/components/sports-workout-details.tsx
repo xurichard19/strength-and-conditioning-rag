@@ -84,7 +84,7 @@ export function SportsWorkoutDetails({ session, userId, onClose }: {
     }
   }
 
-  const statusMessages = { planned: 'Sports session marked as not done.', completed: 'Sports session marked as done.', cancelled: 'Sports session cancelled.' };
+  const statusMessages = { planned: 'Sports session marked as not done.', completed: 'Sports session marked as done.', cancelled: 'Sports session marked as skipped.' };
   async function setStatus(next: keyof typeof statusMessages) {
     if (pending.current) return;
     pending.current = true; setBusy(true); setError(null);
@@ -123,8 +123,8 @@ export function SportsWorkoutDetails({ session, userId, onClose }: {
           router.push({ pathname: '/sports-workout', params: { date: session.date, id: session.id } });
         }}>Edit sports session</SecondaryButton>
         {session.status === 'planned' ? <SecondaryButton icon={Ban} disabled={busy} style={styles.button}
-          accessibilityHint="Keeps it in your history but takes it off the calendar"
-          onPress={() => void setStatus('cancelled')}>Mark as cancelled</SecondaryButton> : null}
+          accessibilityHint="Takes it off your calendar; Arcel keeps the record"
+          onPress={() => void setStatus('cancelled')}>Mark as skipped</SecondaryButton> : null}
         <SecondaryButton destructive icon={Trash2} style={styles.button} onPress={() => setAction('delete')}>Delete sports session</SecondaryButton>
       </> :
       <PrimaryButton destructive loading={busy} disabled={busy} style={styles.button} accessibilityLabel="Delete sports session" onPress={() => void remove()}>

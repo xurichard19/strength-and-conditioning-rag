@@ -394,7 +394,7 @@ test('late deletion cannot dismiss a replacement screen and revalidates both dat
   assert.deepEqual(f.invalidations, [['owner', '2026-09-21', '2026-09-21'], ['owner', '2026-09-20', '2026-09-20']]);
 });
 
-test('a sports session can be marked done, undone again, or cancelled from its sheet', async () => {
+test('a sports session can be marked done, undone again, or skipped from its sheet', async () => {
   const settle = () => new Promise(resolve => setImmediate(resolve));
   const planned = detailFixture(async () => {});
   planned.button('Mark as done')!.onPress(); await settle();
@@ -406,11 +406,11 @@ test('a sports session can be marked done, undone again, or cancelled from its s
   assert.equal(done.button('Mark as done'), undefined);
   done.button('Mark as not done')!.onPress(); await settle();
   assert.deepEqual(done.statuses, ['owner:sport:planned']);
-  done.options(); assert.equal(done.button('Mark as cancelled'), undefined, 'only planned sessions can be cancelled');
+  done.options(); assert.equal(done.button('Mark as skipped'), undefined, 'only planned sessions can be skipped');
 
   const cancelled = detailFixture(async () => {});
-  cancelled.options(); cancelled.button('Mark as cancelled')!.onPress(); await settle();
-  assert.deepEqual(cancelled.statuses, ['owner:sport:cancelled']); assert.deepEqual(cancelled.spoken, ['Sports session cancelled.']);
+  cancelled.options(); cancelled.button('Mark as skipped')!.onPress(); await settle();
+  assert.deepEqual(cancelled.statuses, ['owner:sport:cancelled']); assert.deepEqual(cancelled.spoken, ['Sports session marked as skipped.']);
 });
 
 test('a failed status change explains and stays open for another try', async () => {
