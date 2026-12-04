@@ -199,7 +199,7 @@ function QuickQuestions({ compact, onPick }: { compact?: boolean; onPick: (quest
       {compact ? <AppText style={styles.compactWelcome}>What’s on your mind?</AppText> : <View style={styles.welcome}>
         <AppText tone="tint" weight="medium" style={styles.eyebrow}>RESEARCH MEETS YOUR ROUTINE</AppText>
         <AppText style={styles.welcomeTitle}>A clearer view of your training.</AppText>
-        <AppText tone="secondary" style={styles.welcomeCopy}>Ask about your week, explore the research, or work through a training decision.</AppText>
+        <AppText tone="secondary" style={styles.welcomeCopy}>Ask about your week, explore the research, or work through a training decision. To change your plan, use Skip on a workout or the check-in on Today.</AppText>
       </View>}
       <AppText tone="secondary" weight="medium" style={styles.quickTitle}>START WITH A QUESTION</AppText>
       <View style={styles.quickList}>{(compact ? questions.slice(0, 2) : questions).map((question) => <Pressable accessibilityRole="button" accessibilityLabel={question} accessibilityHint="Puts this question in the message box. Tap again to send it." key={question} onPress={() => onPick(question)} style={({ pressed }) => [styles.quick, { borderColor: colors.controlBorder }, pressed && { backgroundColor: colors.fill }]}><AppText style={styles.quickText}>{question}</AppText><PencilLine color={colors.tintText} size={18} strokeWidth={1.7} /></Pressable>)}</View>
