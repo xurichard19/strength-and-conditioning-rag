@@ -177,7 +177,7 @@ function PlanEdits({ before, after }: { before: CalendarWorkout[]; after: Calend
 
 /** Keep one preview cached; ignore requests after closing, switching accounts, or unmounting. */
 function ChangeDetails({ change, userId, visible, canUndo, onClose, onUndone }: {
-  change: PlanningChange; userId: string; visible: boolean; canUndo: boolean; onClose: () => void; onUndone: () => void;
+  change: PlanningChange; userId: string; visible: boolean; canUndo: boolean; onClose: () => void; onUndone: (revision: number) => void;
 }) {
   const { colors, invalidateCalendar } = useApp();
   const [preview, setPreview] = useState<PlanningChangePreview | null>(null);
@@ -190,9 +190,9 @@ function ChangeDetails({ change, userId, visible, canUndo, onClose, onUndone }: 
     if (!preview || undoing) return;
     setUndoing(true); setUndoError(null);
     try {
-      await backendFor(userId).undoPlanningChange(change.id, preview.revision ?? 0);
+      const { revision } = await backendFor(userId).undoPlanningChange(change.id, preview.revision ?? 0);
       announce('Update undone. Your plan is back to how it was.');
-      onUndone();
+      onUndone(revision);
     } catch (failure) {
       setUndoError(errorMessage(failure, 'Could not undo this update.'));
     } finally {
@@ -231,8 +231,42 @@ function ChangeDetails({ change, userId, visible, canUndo, onClose, onUndone }: 
   </ActionSheet>;
 }
 
+/**
+ * After an undo, offer Redo. It stays until dismissed rather than vanishing after a few seconds,
+ * so nobody has to read and act within a time limit (WCAG 2.2.1).
+ */
+function RedoCard({ change, revision, userId, onDone }: { change: PlanningChange; revision: number; userId: string; onDone: (redone: boolean) => void }) {
+  const { colors, invalidateCalendar } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const redo = async () => {
+    if (busy) return;
+    setBusy(true); setError(null);
+    try {
+      await backendFor(userId).redoPlanningChange(change.id, revision);
+      announce('Update redone.');
+      onDone(true);
+    } catch (failure) {
+      setBusy(false);
+      setError(errorMessage(failure, 'Could not redo this update.'));
+    } finally {
+      invalidateCalendar(userId, change.effective_from, change.effective_through);
+    }
+  };
+  return <Card style={styles.stack}>
+    <AppText weight="medium">Update undone.</AppText>
+    <AppText tone="secondary" style={styles.body}>Your plan is back to how it was before it.</AppText>
+    {error ? <AppText accessibilityRole="alert" style={[styles.body, { color: colors.danger }]}>{error}</AppText> : null}
+    <View style={styles.row}>
+      <SecondaryButton loading={busy} style={styles.grow} onPress={() => void redo()}>Redo</SecondaryButton>
+      <SecondaryButton disabled={busy} style={styles.grow} onPress={() => onDone(false)}>Dismiss</SecondaryButton>
+    </View>
+  </Card>;
+}
+
 function PlansContent({ userId }: { userId: string }) {
   const { colors } = useApp();
+  const [undone, setUndone] = useState<{ change: PlanningChange; revision: number } | null>(null);
   const { jobs, changes, schedule, calendar, overviewLoaded, overviewError, checkedAt,
     loading, loadingMore, hasMore, jobsLoaded, loaded, error, refresh, loadMore } = usePlanningManager();
   const [timeline, setTimeline] = useState(false);
@@ -247,6 +281,8 @@ function PlansContent({ userId }: { userId: string }) {
       {timeline ? <Pressable accessibilityRole="button" accessibilityLabel="Back to plan overview" onPress={() => setTimeline(false)} style={styles.back}>
         <ArrowLeft size={17} color={colors.tintText} /><AppText tone="tint" weight="medium" style={styles.body}>Your plan</AppText>
       </Pressable> : null}
+      {undone ? <RedoCard key={undone.change.id} change={undone.change} revision={undone.revision} userId={userId}
+        onDone={redone => { setUndone(null); if (redone) void refresh(); }} /> : null}
       {error || overviewError ? <Card style={styles.stack}>
         <AppText tone="secondary">{error || overviewError}</AppText>
         {loaded || overviewLoaded ? <AppText tone="secondary" style={styles.caption}>Showing the last loaded data. It may be out of date.</AppText> : null}
@@ -305,7 +341,7 @@ function PlansContent({ userId }: { userId: string }) {
     {detail ? <ChangeDetails key={`${detail.change.id}:${detail.change.status}`} change={detail.change} userId={userId} visible={detail.visible}
       canUndo={changes.find(change => change.status === 'applied')?.id === detail.change.id}
       onClose={() => setDetail(current => current && { ...current, visible: false })}
-      onUndone={() => { setDetail(null); void refresh(); }} /> : null}
+      onUndone={revision => { setUndone({ change: detail.change, revision }); setDetail(null); void refresh(); }} /> : null}
   </>;
 }
 

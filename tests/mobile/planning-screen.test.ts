@@ -31,7 +31,7 @@ function fixture(state: TestModule = {}, detail = async () => preview, undo = as
   type Instance = { slots: TestValue[]; mounted: boolean };
   const instances = new Map<string, Instance>(); let active: Instance; let cursor = 0; let dirty = true; let tree: TestNode;
   let effects: (() => void)[] = []; const reads: string[] = []; let refreshes = 0; let older = 0; let lateWrites = 0;
-  const undos: [string, number][] = []; const spoken: string[] = []; const invalidations: string[][] = [];
+  const undos: [string, number][] = []; const redos: [string, number][] = []; const spoken: string[] = []; const invalidations: string[][] = [];
   const app = { colors: {}, authSession: { user: { id: 'owner' } }, invalidateCalendar: (...args: string[]) => { invalidations.push(args); } };
   const hooks = {
     useState: initial => {
@@ -61,7 +61,8 @@ function fixture(state: TestModule = {}, detail = async () => preview, undo = as
     '@/lib/errors': { errorMessage: (error: Error, fallback: string) => error.message || fallback },
     '@/lib/calendar': load('lib/calendar.ts'),
     '@/services/api': { backendFor: () => ({ getPlanningChange: async (id: string) => { reads.push(id); return detail(); },
-      undoPlanningChange: async (id: string, revision: number) => { undos.push([id, revision]); return undo(); } }) },
+      undoPlanningChange: async (id: string, revision: number) => { undos.push([id, revision]); return undo(); },
+      redoPlanningChange: async (id: string, revision: number) => { redos.push([id, revision]); return { revision: revision + 1 }; } }) },
     '@/state/app-context': { useApp: () => app },
     '@/state/use-planning-manager': { usePlanningManager: () => ({ jobs: [], changes: [], schedule: null, calendar: null,
       jobsLoaded: true, loaded: true, overviewLoaded: true, overviewError: null, checkedAt: Date.parse('2026-10-19T12:00:00Z'),
@@ -93,7 +94,7 @@ function fixture(state: TestModule = {}, detail = async () => preview, undo = as
   }
   const text = (node: TestValue): string => Array.isArray(node) ? node.map(text).join('')
     : node && typeof node === 'object' ? text(node.props.children) : typeof node === 'string' || typeof node === 'number' ? String(node) : '';
-  return { render, flush, reads, state, app, planEdits, undos, spoken, invalidations, text: () => text(tree),
+  return { render, flush, reads, state, app, planEdits, undos, redos, spoken, invalidations, text: () => text(tree),
     screen: () => nodes(tree).find(node => node.type === 'screen')!,
     get refreshes() { return refreshes; }, get older() { return older; }, get lateWrites() { return lateWrites; },
     labels: () => nodes(tree).map(node => node.props.accessibilityLabel).filter(Boolean).join(' '),
@@ -244,4 +245,27 @@ test('undo posts the reviewed revision to the change it names', async () => {
   await api.undoPlanningChange('a/b', 3);
   assert.deepEqual(calls.map(call => [call.path, call.config?.method]), [['/planning/changes/a%2Fb/undo', 'POST']]);
   assert.deepEqual(JSON.parse(String(calls[0].config?.body)), { expected_revision: 3 });
+});
+
+test('after undoing, Redo stays offered until used or dismissed, and re-applies the same update', async () => {
+  const f = fixture({ changes: [change] }); await f.flush();
+  f.click('View plan update 3'); await f.flush(); f.click('Undo this update'); await f.flush(); f.click('Undo update'); await f.flush();
+  assert.match(f.text(), /Update undone\./);
+  f.click('Redo'); await f.flush();
+  assert.deepEqual(plain(f.redos), [['change-1', 4]], 'redo sends the revision the undo produced');
+  assert.ok(f.spoken.includes('Update redone.'));
+  assert.doesNotMatch(f.text(), /Update undone/); assert.equal(f.refreshes, 2);
+
+  const dismissed = fixture({ changes: [change] }); await dismissed.flush();
+  dismissed.click('View plan update 3'); await dismissed.flush(); dismissed.click('Undo this update'); await dismissed.flush();
+  dismissed.click('Undo update'); await dismissed.flush(); dismissed.click('Dismiss'); await dismissed.flush();
+  assert.doesNotMatch(dismissed.text(), /Update undone/); assert.equal(dismissed.redos.length, 0);
+});
+
+test('redo posts the revision to the change it names', async () => {
+  const { createBackend } = load<typeof import('../../mobile/src/services/backend')>('services/backend.ts');
+  const calls: { path: string; config?: RequestInit }[] = [];
+  const api = createBackend(async (path, config) => { calls.push({ path, config }); return new Response(JSON.stringify({ revision: 5 })); });
+  await api.redoPlanningChange('c', 4);
+  assert.deepEqual(calls.map(call => [call.path, call.config?.method, call.config?.body]), [['/planning/changes/c/redo', 'POST', '{"expected_revision":4}']]);
 });
