@@ -3,6 +3,7 @@ import { Activity, Check, ChevronRight, Clock3, Dumbbell, Moon, Plus, SkipForwar
 import { useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 
+import { CheckInCard } from '@/components/check-in-card';
 import { SportsWorkoutDetails } from '@/components/sports-workout-details';
 import { WorkoutDetails } from '@/components/workout-details';
 import { AppText, Card, LoadingCard, PrimaryButton, Screen, SecondaryButton, SectionTitle } from '@/components/ui';
@@ -88,6 +89,8 @@ export default function TodayScreen() {
   const shown = loaded ? sessions.map(session => `${session.kind}:${session.id}:${session.status}`).join('|') : null;
   const ownerId = authSession?.user.id;
   const [planBuilding, setPlanBuilding] = useState<'first' | 'update' | null>(null);
+  // Bumped after a check-in so the "adjusting" card appears without waiting for a refresh.
+  const [jobCheck, setJobCheck] = useState(0);
   useEffect(() => {
     if (shown === null || !ownerId) return;
     let current = true;
@@ -98,7 +101,7 @@ export default function TodayScreen() {
       setPlanBuilding(active ? schedule?.horizon_end ? 'update' : 'first' : null);
     }).catch(() => { if (current) setPlanBuilding(null); });
     return () => { current = false; };
-  }, [shown, ownerId, today]);
+  }, [shown, ownerId, today, jobCheck]);
   // One midnight timer and a resume check keep Today on the current local date.
   useEffect(() => {
     const timer = setTimeout(() => setToday(todayIso()), Math.max(0, new Date(`${shiftDays(today, 1)}T00:00:00`).getTime() - Date.now()) + 100);
@@ -141,6 +144,7 @@ export default function TodayScreen() {
       <AppText tone="secondary" style={[styles.body, styles.restCopy]}>Take it easy, or ask Arcel how to make the most of the day.</AppText>
       <SecondaryButton onPress={() => router.push('/chat')} style={styles.restAction}>Ask Arcel</SecondaryButton>
     </Card> : null}
+    {loaded && ownerId && !welcoming ? <CheckInCard key={`${ownerId}:${today}`} userId={ownerId} today={today} onRequested={() => setJobCheck(value => value + 1)} /> : null}
     {data && !welcoming ? <SecondaryButton icon={Plus} accessibilityHint="Records a game, practice or session you've already done today"
       onPress={() => router.push({ pathname: '/sports-workout', params: { date: today, log: '1' } })}>Log a session you did</SecondaryButton> : null}
     {selected && opened ? selected.kind === 'sport'

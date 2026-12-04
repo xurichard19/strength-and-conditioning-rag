@@ -91,6 +91,7 @@ function fixture(sessions: TestModule[] = [], state: TestModule = {}, today = '2
     '@/components/ui': { AppText: 'text', Card: 'card', LoadingCard: 'loading-card', Screen: 'screen', SectionTitle: 'heading', SecondaryButton: 'retry', PrimaryButton: 'primary' },
     '@/components/calendar-day-actions': { CalendarDayActions: 'day-actions' },
     '@/components/sports-workout-details': { SportsWorkoutDetails: 'sport-details' },
+    '@/components/check-in-card': { CheckInCard: 'check-in' },
     '@/components/workout-details': { WorkoutDetails: 'workout-details' },
     '@/lib/calendar': calendar,
     '@/services/api': { backendFor: () => ({ getPlanningJobs: async () => planning.jobs, getPlanningSchedule: async () => planning.schedule }) },

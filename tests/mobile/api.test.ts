@@ -1556,6 +1556,7 @@ test('You refreshes account data; Today and Calendar refresh ranges', () => {
         '@/components/ui': { Screen: 'screen' },
         '@/components/calendar-day-actions': { CalendarDayActions: 'day-actions' },
         '@/components/sports-workout-details': { SportsWorkoutDetails: 'sport-details' },
+        '@/components/check-in-card': { CheckInCard: 'check-in' },
         '@/components/workout-details': { WorkoutDetails: 'workout-details' },
         '@/components/policy-links': { PolicyLinks: 'policy-links' },
         '@/data/mock': { milestones: [{ text: 'Preview' }], consistency: [] },
