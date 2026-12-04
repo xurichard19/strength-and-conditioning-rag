@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { load, jsx, nodes, type Stubs, type TestModule, type TestValue } from './helpers.ts';
 
 function fixture(reduceMotion = false) {
+  const pushes: string[] = [];
   const slots: TestValue[] = []; const effects: (() => () => void)[] = [];
   let cursor = 0; let focus!: () => (() => void) | undefined; let reduced!: (enabled: boolean) => void;
   let starts = 0; let stops = 0; let dismissals = 0; let removals = 0; let resets = 0;
@@ -19,7 +20,7 @@ function fixture(reduceMotion = false) {
       useEffect: effect => { effects.push(effect); }, useCallback: callback => callback,
     },
     'react/jsx-runtime': { jsx, jsxs: jsx },
-    'expo-router': { useFocusEffect: callback => { focus = callback; } },
+    'expo-router': { router: { push: (path: string) => { pushes.push(path); } }, useFocusEffect: callback => { focus = callback; } },
     'lucide-react-native': { Zap: 'zap', BookOpen: 'book', Check: 'check', ChevronDown: 'chevron', X: 'x' },
     'react-native-safe-area-context': { SafeAreaProvider: 'safe-provider', SafeAreaView: 'safe-view' },
     'react-native': {
@@ -48,7 +49,7 @@ function fixture(reduceMotion = false) {
     render: (component: TestValue, props: TestModule = {}) => { cursor = 0; return nodes(component(props)); },
     mount: () => effects[0](), focus: () => focus(),
     reduce: (value: boolean) => reduced(value),
-    counts: () => ({ starts, stops, dismissals, removals, resets }), timing: () => timing, announced,
+    pushes, counts: () => ({ starts, stops, dismissals, removals, resets }), timing: () => timing, announced,
   };
 }
 
@@ -122,4 +123,13 @@ test('reduced motion keeps the dots static from the first render', async () => {
   const f = fixture(true); const { ChatProgress } = f.load('components/chat-progress.tsx');
   f.render(ChatProgress); const unmount = f.mount(); await Promise.resolve(); f.render(ChatProgress);
   assert.equal(f.focus(), undefined); assert.equal(f.counts().starts, 0); unmount();
+});
+
+test('the chat mode menu links to How Arcel works and closes on the way', () => {
+  const f = fixture(); const { ChatModeSelector } = f.load('components/chat-mode-selector.tsx');
+  const render = () => f.render(ChatModeSelector);
+  render().find(node => node.props.accessibilityLabel === 'Chat mode: Quick chat')!.props.onPress();
+  render().find(node => node.props.accessibilityLabel === 'How Arcel works')!.props.onPress();
+  assert.deepEqual(f.pushes, ['/help']);
+  assert.equal(render().some(node => node.type === 'modal'), false);
 });

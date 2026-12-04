@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { ArrowLeft, ChevronRight, Clock3, History, Layers3 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -336,6 +337,11 @@ function PlansContent({ userId }: { userId: string }) {
             <AppText tone="secondary" style={styles.caption}>{timestamp(change.created_at)} · {changeLabels[change.status]}</AppText>
           </View><ChevronRight size={18} color={colors.textSecondary} />
         </Pressable>)}
+        <Pressable accessibilityRole="link" accessibilityLabel="How Arcel builds and updates your plan"
+          onPress={() => router.push('/help')} style={styles.textAction}>
+          <AppText tone="tint" weight="medium" style={styles.body}>How Arcel builds and updates your plan</AppText>
+          <ChevronRight size={16} color={colors.tintText} />
+        </Pressable>
       </>}
     </Screen>
     {detail ? <ChangeDetails key={`${detail.change.id}:${detail.change.status}`} change={detail.change} userId={userId} visible={detail.visible}

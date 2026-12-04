@@ -31,7 +31,7 @@ function fixture(state: TestModule = {}, detail = async () => preview, undo = as
   type Instance = { slots: TestValue[]; mounted: boolean };
   const instances = new Map<string, Instance>(); let active: Instance; let cursor = 0; let dirty = true; let tree: TestNode;
   let effects: (() => void)[] = []; const reads: string[] = []; let refreshes = 0; let older = 0; let lateWrites = 0;
-  const undos: [string, number][] = []; const redos: [string, number][] = []; const spoken: string[] = []; const invalidations: string[][] = [];
+  const pushes: string[] = []; const undos: [string, number][] = []; const redos: [string, number][] = []; const spoken: string[] = []; const invalidations: string[][] = [];
   const app = { colors: {}, authSession: { user: { id: 'owner' } }, invalidateCalendar: (...args: string[]) => { invalidations.push(args); } };
   const hooks = {
     useState: initial => {
@@ -52,6 +52,7 @@ function fixture(state: TestModule = {}, detail = async () => preview, undo = as
   const keyedJsx = (type: TestValue, props: TestModule, key?: string) => ({ type, props, key });
   const { default: Screen, planEdits } = load('screens/plans-screen.tsx', {
     react: hooks, 'react/jsx-runtime': { jsx: keyedJsx, jsxs: keyedJsx, Fragment: 'fragment' },
+    'expo-router': { router: { push: (path: string) => { pushes.push(path); } } },
     'react-native': { View: 'view', Pressable: 'button', ScrollView: 'scroll', ActivityIndicator: 'spinner',
       StyleSheet: { create: value => value, hairlineWidth: 1 } },
     'lucide-react-native': { ArrowLeft: 'left', ArrowUpRight: 'right', ChevronRight: 'chevron', Clock3: 'clock', History: 'history', Layers3: 'layers' },
@@ -94,7 +95,7 @@ function fixture(state: TestModule = {}, detail = async () => preview, undo = as
   }
   const text = (node: TestValue): string => Array.isArray(node) ? node.map(text).join('')
     : node && typeof node === 'object' ? text(node.props.children) : typeof node === 'string' || typeof node === 'number' ? String(node) : '';
-  return { render, flush, reads, state, app, planEdits, undos, redos, spoken, invalidations, text: () => text(tree),
+  return { render, flush, reads, state, app, planEdits, pushes, undos, redos, spoken, invalidations, text: () => text(tree),
     screen: () => nodes(tree).find(node => node.type === 'screen')!,
     get refreshes() { return refreshes; }, get older() { return older; }, get lateWrites() { return lateWrites; },
     labels: () => nodes(tree).map(node => node.props.accessibilityLabel).filter(Boolean).join(' '),
@@ -268,4 +269,10 @@ test('redo posts the revision to the change it names', async () => {
   const api = createBackend(async (path, config) => { calls.push({ path, config }); return new Response(JSON.stringify({ revision: 5 })); });
   await api.redoPlanningChange('c', 4);
   assert.deepEqual(calls.map(call => [call.path, call.config?.method, call.config?.body]), [['/planning/changes/c/redo', 'POST', '{"expected_revision":4}']]);
+});
+
+test('the plan overview links to How Arcel works', async () => {
+  const f = fixture({ schedule, calendar }); await f.flush();
+  f.click('How Arcel builds and updates your plan');
+  assert.deepEqual(f.pushes, ['/help']);
 });

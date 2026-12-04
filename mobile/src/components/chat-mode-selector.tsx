@@ -1,5 +1,5 @@
-import { useFocusEffect } from 'expo-router';
-import { BookOpen, Check, ChevronDown, X, Zap } from 'lucide-react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { BookOpen, Check, ChevronDown, ChevronRight, X, Zap } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -52,6 +52,11 @@ export function ChatModeSelector() {
                 </View>
                 <View style={styles.check}>{chatMode === value ? <Check color={colors.tintText} size={18} /> : null}</View>
               </Pressable>)}
+              <Pressable accessibilityRole="link" accessibilityLabel="How Arcel works"
+                onPress={() => { setOpen(false); router.push('/help'); }} style={styles.help}>
+                <AppText tone="tint" weight="medium" style={styles.description}>How Arcel works</AppText>
+                <ChevronRight color={colors.tintText} size={15} />
+              </Pressable>
             </ScrollView>
           </View>
         </SafeAreaView>
@@ -73,5 +78,6 @@ const styles = StyleSheet.create({
   copy: { flex: 1, gap: 5 },
   name: { fontSize: 15, lineHeight: 20 },
   description: { fontSize: 12, lineHeight: 17 },
+  help: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   check: { width: 18 },
 });
