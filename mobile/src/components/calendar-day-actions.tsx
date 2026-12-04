@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
-import { ChevronRight, Plus, Sparkles } from 'lucide-react-native';
+import { CheckCircle2, ChevronRight, Plus, Sparkles } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { calendarLabel } from '@/lib/calendar';
+import { todayIso } from '@/lib/dates';
 import { useApp } from '@/state/app-context';
 import { ActionSheet } from './action-sheet';
 import { AppText } from './ui';
@@ -21,14 +22,22 @@ export function CalendarDayActions({ date, onClose }: { date: string; onClose: (
         <AppText weight="medium" style={styles.copy}>Chat about this day</AppText>
         <ChevronRight color={colors.textTertiary} size={18} />
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Add sports session" onPress={() => {
+      {date >= todayIso() ? <Pressable accessibilityRole="button" accessibilityLabel="Add sports session" onPress={() => {
         onClose();
         router.push({ pathname: '/sports-workout', params: { date } });
-      }} style={styles.row}>
+      }} style={[styles.row, date === todayIso() && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator }]}>
         <Plus color={colors.tintText} size={20} strokeWidth={1.6} />
         <AppText weight="medium" style={styles.copy}>Add sports session</AppText>
         <ChevronRight color={colors.textTertiary} size={18} />
-      </Pressable>
+      </Pressable> : null}
+      {date <= todayIso() ? <Pressable accessibilityRole="button" accessibilityLabel="Log a session you did" onPress={() => {
+        onClose();
+        router.push({ pathname: '/sports-workout', params: { date, log: '1' } });
+      }} style={styles.row}>
+        <CheckCircle2 color={colors.tintText} size={20} strokeWidth={1.6} />
+        <AppText weight="medium" style={styles.copy}>Log a session you did</AppText>
+        <ChevronRight color={colors.textTertiary} size={18} />
+      </Pressable> : null}
     </View>
   </ActionSheet>;
 }

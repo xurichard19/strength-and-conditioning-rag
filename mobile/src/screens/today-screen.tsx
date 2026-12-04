@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Activity, Check, ChevronRight, Clock3, Dumbbell, Moon, SkipForward } from 'lucide-react-native';
+import { Activity, Check, ChevronRight, Clock3, Dumbbell, Moon, Plus, SkipForward } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 
@@ -141,6 +141,8 @@ export default function TodayScreen() {
       <AppText tone="secondary" style={[styles.body, styles.restCopy]}>Take it easy, or ask Arcel how to make the most of the day.</AppText>
       <SecondaryButton onPress={() => router.push('/chat')} style={styles.restAction}>Ask Arcel</SecondaryButton>
     </Card> : null}
+    {data && !welcoming ? <SecondaryButton icon={Plus} accessibilityHint="Records a game, practice or session you've already done today"
+      onPress={() => router.push({ pathname: '/sports-workout', params: { date: today, log: '1' } })}>Log a session you did</SecondaryButton> : null}
     {selected && opened ? selected.kind === 'sport'
       ? <SportsWorkoutDetails key={`${opened.userId}:${opened.id}`} session={selected} userId={opened.userId} onClose={() => setOpened(null)} />
       : <WorkoutDetails session={selected} userId={opened.userId} onClose={() => setOpened(null)} /> : null}

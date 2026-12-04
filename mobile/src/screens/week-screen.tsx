@@ -266,9 +266,10 @@ export default function WeekScreen() {
         </Pressable>
       </View>
       <DayAgenda sessions={selected} ready={Boolean(data) && !loading && !error} pending={!data && !error} onOpen={openSession} />
-      <SecondaryButton icon={Plus} onPress={() => router.push({ pathname: '/sports-workout', params: { date: selectedDate } })}>
-        Add sports session
-      </SecondaryButton>
+      {/* A past day can only be logged; today and later days are planned (today's log lives in the day's options and on Today). */}
+      {selectedDate < todayIso()
+        ? <SecondaryButton icon={Plus} onPress={() => router.push({ pathname: '/sports-workout', params: { date: selectedDate, log: '1' } })}>Log a session you did</SecondaryButton>
+        : <SecondaryButton icon={Plus} onPress={() => router.push({ pathname: '/sports-workout', params: { date: selectedDate } })}>Add sports session</SecondaryButton>}
 
       {view === 'week' && weekSessions.length > 0 ? <>
         <SectionTitle>At a glance</SectionTitle>

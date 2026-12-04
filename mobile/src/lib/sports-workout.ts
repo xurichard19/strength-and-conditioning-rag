@@ -90,3 +90,43 @@ export function sportsWorkoutInput(date: string, sport: string, startTime: strin
   return { sport, scheduled_date: date, start_time: `${startTime}:00`, planned_duration_minutes: Number(duration),
     intensity: intensity as SportsWorkoutInput['intensity'], notes: notes.trim() || null };
 }
+
+/** Sunday-first weekday of a local date (0 = Sunday). */
+export const weekdayOf = (date: string) => new Date(`${date}T12:00:00`).getDay();
+
+/**
+ * Every date of a weekly series that repeats on several weekdays, e.g. Tue + Thu for 8 weeks:
+ * each chosen weekday's first occurrence on or after `date`, then weekly. Sorted and unique.
+ */
+export function seriesDates(date: string, weeks: number, weekdays: readonly number[]): string[] {
+  const start = weekdayOf(date);
+  const days = [...new Set([start, ...weekdays])];
+  return days.flatMap(weekday => weeklyDates(shiftLocal(date, (weekday - start + 7) % 7), weeks)).sort();
+}
+
+function shiftLocal(date: string, days: number) {
+  const day = new Date(`${date}T12:00:00`);
+  day.setDate(day.getDate() + days);
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+}
+
+/** For "Log a session you did": the latest quarter hour at which a session of this length would have ended by now. */
+export function loggedStartTime(now: Date, minutes: number): string {
+  const start = new Date(now.getTime() - minutes * 60_000);
+  if (start.toDateString() !== now.toDateString()) return '00:00';
+  const quarter = Math.floor(start.getMinutes() / 15) * 15;
+  return `${String(start.getHours()).padStart(2, '0')}:${String(quarter).padStart(2, '0')}`;
+}
+
+/**
+ * Days around new or changed sports sessions that Arcel may rearrange: two days either side,
+ * starting no earlier than tomorrow and ending no later than the plan's horizon.
+ */
+export function sportAdjustWindow(today: string, dates: readonly string[], horizonEnd: string | null | undefined) {
+  if (!horizonEnd || !dates.length) return null;
+  const sorted = [...dates].sort();
+  const tomorrow = shiftLocal(today, 1);
+  const from = [shiftLocal(sorted[0], -2), tomorrow].sort().at(-1)!;
+  const through = [shiftLocal(sorted.at(-1)!, 2), horizonEnd].sort()[0];
+  return from <= through ? { from, through } : null;
+}

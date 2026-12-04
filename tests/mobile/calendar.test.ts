@@ -408,10 +408,16 @@ test('day markers tell workouts from sports sessions by shape, not colour alone'
 test('adding a sports workout is a visible button for the selected day, not only a long press', () => {
   const screen = fixture();
   screen.find('Friday, January 30, 2026. No workouts planned')!.props.onPress();
+  // Yesterday has happened, so it can be logged rather than planned.
+  const log = nodes(screen.render()).find(node => node.type === 'retry' && node.props.children === 'Log a session you did');
+  assert.ok(log, 'missing Log a session you did');
+  log.props.onPress();
+  screen.find('Saturday, January 31, 2026, today. No workouts planned')!.props.onPress();
   const add = nodes(screen.render()).find(node => node.type === 'retry' && node.props.children === 'Add sports session');
   assert.ok(add, 'missing Add sports session');
   add.props.onPress();
-  assert.deepEqual(plain(screen.routes), [{ pathname: '/sports-workout', params: { date: '2026-01-30' } }]);
+  assert.deepEqual(plain(screen.routes), [{ pathname: '/sports-workout', params: { date: '2026-01-30', log: '1' } },
+    { pathname: '/sports-workout', params: { date: '2026-01-31' } }]);
 });
 
 test('multiple same-day sessions appear in the agenda and adjacent-month selection follows the date', () => {

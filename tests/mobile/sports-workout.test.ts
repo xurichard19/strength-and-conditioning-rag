@@ -67,14 +67,15 @@ test('sports writes use the existing POST endpoint and never make calendar/plann
 });
 
 function formFixture(write: (input: SportsWorkoutInput) => Promise<unknown>, date = '2026-09-20', userId: string | null = 'owner',
-  edit?: { id: string; load: () => Promise<unknown> }) {
+  edit?: { id: string; load: () => Promise<unknown> }, extra: { log?: boolean; today?: string; horizon?: string | null } = {}) {
+  const statuses: [string, string][] = []; const adjustments: TestValue[] = []; const spoken: string[] = [];
   const slots: TestValue[] = []; let cursor = 0; const calls: { owner: string; input: SportsWorkoutInput }[] = []; const invalidations: string[][] = [];
   const loads: string[] = []; let onboardingAnswers: TestModule = {}; let backs = 0; let hardwareBack: () => boolean = () => false;
   const screen = load('screens/sports-workout-screen.tsx', {
     react: {
       useState: initial => {
-        const index = cursor++; if (!(index in slots)) slots[index] = initial;
-        return [slots[index], (value: TestValue) => { slots[index] = value; }];
+        const index = cursor++; if (!(index in slots)) slots[index] = typeof initial === 'function' ? initial() : initial;
+        return [slots[index], (value: TestValue) => { slots[index] = typeof value === 'function' ? value(slots[index]) : value; }];
       },
       useRef: initial => { const index = cursor++; return slots[index] ??= { current: initial }; },
       useEffect: (effect, deps: unknown[]) => {
@@ -87,16 +88,20 @@ function formFixture(write: (input: SportsWorkoutInput) => Promise<unknown>, dat
       BackHandler: { addEventListener: (_: string, handler: () => boolean) => { hardwareBack = handler; return { remove() {} }; } }, Platform: { OS: 'ios' }, StyleSheet: { create: value => value }, ActivityIndicator: 'spinner' },
     'react-native-safe-area-context': { SafeAreaView: 'safe' },
     'expo-crypto': { randomUUID },
-    'expo-router': { router: { canGoBack: () => true, back() { backs++; } }, useLocalSearchParams: () => (edit ? { date, id: edit.id } : { date }) },
+    'expo-router': { router: { canGoBack: () => true, back() { backs++; } }, useLocalSearchParams: () => (edit ? { date, id: edit.id } : extra.log ? { date, log: '1' } : { date }) },
     'lucide-react-native': {}, '@/design/tokens': { fonts: {} },
-    '@/components/ui': { AppText: 'text', Card: 'card', PrimaryButton: 'save', SecondaryButton: 'retry' },
+    '@/components/ui': { AppText: 'text', Card: 'card', PrimaryButton: 'save', SecondaryButton: 'retry', ChoiceChip: 'chip' },
+    '@/lib/dates': { todayIso: () => extra.today ?? '2026-09-15' },
     '@/components/selection-field': { SelectionField: 'field' },
-    '@/lib/a11y': { useAnnouncement: () => {} },
+    '@/lib/a11y': { useAnnouncement: () => {}, announce: (message: string) => spoken.push(message) },
     '@/lib/calendar': calendar, '@/lib/sports-workout': options,
     '@/lib/errors': { errorMessage: (error, fallback) => error.message || fallback },
     '@/services/api': { backendFor: owner => ({
       createSportsWorkout: async (input: SportsWorkoutInput) => { calls.push({ owner, input }); return write(input); },
       getSportsWorkout: async (id: string) => { loads.push(id); return edit!.load(); },
+      setSportsWorkoutStatus: async (id: string, status: string) => { statuses.push([id, status]); return {}; },
+      getPlanningSchedule: async () => (extra.horizon === null ? null : { horizon_end: extra.horizon ?? '2026-10-31' }),
+      requestPlanningAdjustment: async (request: TestModule) => { adjustments.push(plain(request)); return { id: 'job' }; },
       updateSportsWorkout: async (id: string, changes: Omit<SportsWorkoutInput, 'id'>) => {
         const input = { id, ...changes }; calls.push({ owner, input }); return write(input);
       },
@@ -111,7 +116,9 @@ function formFixture(write: (input: SportsWorkoutInput) => Promise<unknown>, dat
     return { ...node, props: { ...node.props, children: expand(node.props.children) } };
   };
   const render = () => { cursor = 0; return expand(screen.default()); };
-  return { calls, render, invalidations, loads, get backs() { return backs; }, hardwareBack: () => { render(); return hardwareBack(); },
+  return { calls, render, invalidations, loads, statuses, adjustments, spoken,
+    chip: (label: string) => children(render()).find(node => node.type === 'chip' && node.props.label === label)!.props,
+    text: () => JSON.stringify(render()), get backs() { return backs; }, hardwareBack: () => { render(); return hardwareBack(); },
     back: () => children(render()).find(node => node.props?.accessibilityLabel === 'Back to calendar')!.props.onPress(),
     setOnboarding: (answers: TestModule) => { onboardingAnswers = answers; },
     button: (label: string) => children(render()).find(node => ['save', 'retry'].includes(node.type) && node.props.children === label)?.props,
@@ -278,17 +285,24 @@ test('day menu suggests a question about that day and carries the chosen date in
     'expo-router': { router: { push: (target: TestValue) => routes.push(target) } },
     'lucide-react-native': {}, 'react-native': { Pressable: 'button', View: 'view', StyleSheet: { create: value => value } },
     './action-sheet': { ActionSheet: 'sheet' }, './ui': { AppText: 'text' }, '@/lib/calendar': calendar,
-    '@/state/app-context': { useApp: () => ({ colors: {} }) },
+    '@/lib/dates': { todayIso: () => '2026-12-31' }, '@/state/app-context': { useApp: () => ({ colors: {} }) },
   });
   const menu = CalendarDayActions({ date: '2027-01-02', onClose: () => closes++ });
   assert.equal(menu.props.glass, true);
   const buttons = children(menu).filter(node => node.type === 'button');
+  assert.equal(buttons.length, 2, 'a future day can be planned, not logged');
   buttons[0].props.onPress(); buttons[1].props.onPress();
   assert.deepEqual(plain(routes), [
     { pathname: '/chat', params: { draft: 'What should I focus on in my training on Saturday, January 2?' } },
     { pathname: '/sports-workout', params: { date: '2027-01-02' } },
   ]);
   assert.equal(closes, 2);
+  routes.length = 0;
+  const labels = (date: string) => children(CalendarDayActions({ date, onClose() {} })).filter(node => node.type === 'button').map(node => node.props.accessibilityLabel);
+  assert.deepEqual(labels('2026-12-30'), ['Chat about this day', 'Log a session you did'], 'a past day can only be logged');
+  assert.deepEqual(labels('2026-12-31'), ['Chat about this day', 'Add sports session', 'Log a session you did'], 'today can be either');
+  children(CalendarDayActions({ date: '2026-12-30', onClose() {} })).filter(node => node.type === 'button')[1].props.onPress();
+  assert.deepEqual(plain(routes), [{ pathname: '/sports-workout', params: { date: '2026-12-30', log: '1' } }]);
 });
 
 test('sports deletion uses the owner-authenticated DELETE endpoint and never retries writes', async () => {
@@ -502,4 +516,55 @@ test('leaving a filled-in sports form asks first; an untouched one just closes',
   assert.equal(form.hardwareBack(), true, 'back again keeps editing'); assert.doesNotMatch(JSON.stringify(form.render()), /Discard this/);
   form.back(); form.button('Discard')!.onPress();
   assert.equal(form.backs, 1);
+});
+
+test('a weekly series can repeat on several weekdays, e.g. Tuesday and Thursday pool slots', async () => {
+  assert.deepEqual(plain(options.seriesDates('2026-09-15', 2, [4])), ['2026-09-15', '2026-09-17', '2026-09-22', '2026-09-24']);
+  assert.deepEqual(plain(options.seriesDates('2026-09-17', 1, [2])), ['2026-09-17', '2026-09-22'], 'an earlier weekday starts next week');
+  const form = formFixture(async input => ({ ...input, user_id: 'owner', status: 'planned' }), '2026-09-15');
+  assert.equal(children(form.render()).some(node => node.type === 'chip'), false, 'weekdays appear only for a repeating series');
+  form.field('Repeat').onChange('4');
+  assert.equal(form.chip('Tue').selected, true, "the day's own weekday is always included");
+  form.chip('Tue').onPress(); assert.equal(form.chip('Tue').selected, true);
+  form.chip('Thu').onPress();
+  form.save()!.onPress(); await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(form.calls.map(call => call.input.scheduled_date), ['2026-09-15', '2026-09-17', '2026-09-22', '2026-09-24',
+    '2026-09-29', '2026-10-01', '2026-10-06', '2026-10-08']);
+  assert.match(form.text(), /8 sports sessions saved/);
+  assert.match(form.text(), /every Tuesday and Thursday from Sep 15 to Oct 8/);
+});
+
+test('after saving, Arcel offers to adjust training two days either side, within the plan', async () => {
+  const form = formFixture(async input => ({ ...input, user_id: 'owner', status: 'planned' }), '2026-09-20');
+  form.save()!.onPress(); await new Promise(resolve => setImmediate(resolve));
+  assert.match(form.text(), /Adjust your training around it\?/);
+  assert.equal(form.adjustments.length, 0, 'nothing is re-planned without asking');
+  form.button('Adjust my training')!.onPress(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(form.adjustments.length, 1);
+  assert.deepEqual([form.adjustments[0].effective_from, form.adjustments[0].effective_through], ['2026-09-18', '2026-09-22']);
+  assert.match(form.adjustments[0].reason, /added boxing \(moderate intensity, 60 min\) on 2026-09-20/);
+  assert.match(form.text(), /Arcel is rearranging nearby workouts/);
+  assert.equal(form.button('Adjust my training'), undefined, 'one request per save');
+  assert.deepEqual(plain(options.sportAdjustWindow('2026-09-15', ['2026-09-15'], '2026-10-31')), { from: '2026-09-16', through: '2026-09-17' }, 'never before tomorrow');
+  assert.equal(options.sportAdjustWindow('2026-09-15', ['2026-11-20'], '2026-10-31'), null, 'outside the plan');
+  const outside = formFixture(async input => ({ ...input, user_id: 'owner', status: 'planned' }), '2026-09-20', 'owner', undefined, { horizon: null });
+  outside.save()!.onPress(); await new Promise(resolve => setImmediate(resolve));
+  outside.button('Adjust my training')!.onPress(); await new Promise(resolve => setImmediate(resolve));
+  assert.match(outside.text(), /Nothing to adjust/);
+  assert.equal(outside.adjustments.length, 0);
+});
+
+test('logging a session you did saves it as done, with no repeat, and defaults its start to just before now', async () => {
+  const form = formFixture(async input => ({ ...input, id: input.id, user_id: 'owner', status: 'planned' }), '2026-09-14', 'owner', undefined, { log: true, today: '2026-09-15' });
+  assert.match(form.text(), /Log a session/);
+  assert.equal(children(form.render()).some(node => node.type === 'field' && node.props.label === 'Repeat'), false);
+  const save = children(form.render()).find(node => node.type === 'save' && node.props.children === 'Save as done')!;
+  save.props.onPress(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(form.calls.length, 1);
+  assert.deepEqual(form.statuses, [[form.calls[0].input.id, 'completed']]);
+  assert.match(form.text(), /Session logged as done/);
+  assert.equal(options.loggedStartTime(new Date(2026, 8, 15, 19, 10), 60), '18:00');
+  assert.equal(options.loggedStartTime(new Date(2026, 8, 15, 0, 20), 60), '00:00', 'never yesterday');
+  const future = formFixture(async input => input, '2026-09-20', 'owner', undefined, { log: true, today: '2026-09-15' });
+  assert.doesNotMatch(future.text(), /Log a session/, 'a future day cannot be logged');
 });
