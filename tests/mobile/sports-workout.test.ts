@@ -351,11 +351,11 @@ test('details show all cached sports fields and full notes without requests, inc
 test('delete requires confirmation, blocks duplicate taps/dismissal, and invalidates only after the write settles', async () => {
   let finish!: (row: Pick<SportsWorkout, 'scheduled_date'>) => void;
   const f = detailFixture(() => new Promise(resolve => { finish = resolve; }));
-  f.options(); f.button('Delete workout')!.onPress();
+  f.options(); f.button('Delete sports session')!.onPress();
   assert.equal(f.render().props.title, 'Delete sports session?'); assert.equal(f.calls.length, 0);
   f.button('Cancel')!.onPress(); assert.ok(f.render().props.headerAction);
-  f.options(); f.button('Delete workout')!.onPress();
-  const confirm = f.button('Delete workout')!.onPress;
+  f.options(); f.button('Delete sports session')!.onPress();
+  const confirm = f.button('Delete')!.onPress;
   confirm(); confirm(); f.render().props.onClose();
   assert.equal(f.button('Deleting…')!.disabled, true);
   assert.equal(f.closes, 0); assert.deepEqual(f.invalidations, []);
@@ -366,9 +366,9 @@ test('delete requires confirmation, blocks duplicate taps/dismissal, and invalid
   confirm(); assert.equal(f.calls.length, 1);
 });
 
-test('the options menu can edit a sports workout as well as delete it', () => {
+test('the options menu can edit a sports session as well as delete it', () => {
   const f = detailFixture(async () => {});
-  f.options(); f.button('Edit workout')!.onPress();
+  f.options(); f.button('Edit sports session')!.onPress();
   assert.equal(f.closes, 1, 'the sheet closes before the form opens');
   assert.deepEqual(plain(f.routes), [{ pathname: '/sports-workout', params: { date: '2026-09-20', id: 'sport' } }]);
   assert.equal(f.calls.length, 0);
@@ -376,17 +376,17 @@ test('the options menu can edit a sports workout as well as delete it', () => {
 
 test('failed deletion keeps a retryable confirmation and invalidates an uncertain result', async () => {
   const f = detailFixture(async () => { throw new Error('offline'); });
-  f.options(); f.button('Delete workout')!.onPress(); f.button('Delete workout')!.onPress();
+  f.options(); f.button('Delete sports session')!.onPress(); f.button('Delete')!.onPress();
   await new Promise(resolve => setImmediate(resolve));
   assert.match(JSON.stringify(f.render()), /offline/);
-  assert.equal(f.closes, 0); assert.equal(f.button('Delete workout')!.disabled, false);
+  assert.equal(f.closes, 0); assert.equal(f.button('Delete')!.disabled, false);
   assert.deepEqual(f.invalidations, [['owner', '2026-09-20', '2026-09-20']]);
 });
 
 test('late deletion cannot dismiss a replacement screen and revalidates both dates if a workout moved', async () => {
   let finish!: (row: Pick<SportsWorkout, 'scheduled_date'>) => void;
   const f = detailFixture(() => new Promise(resolve => { finish = resolve; }));
-  f.options(); f.button('Delete workout')!.onPress(); f.button('Delete workout')!.onPress();
+  f.options(); f.button('Delete sports session')!.onPress(); f.button('Delete')!.onPress();
   f.unmount(); finish({ scheduled_date: '2026-09-21' }); await new Promise(resolve => setImmediate(resolve));
   assert.equal(f.closes, 0);
   assert.deepEqual(f.invalidations, [['owner', '2026-09-21', '2026-09-21'], ['owner', '2026-09-20', '2026-09-20']]);

@@ -77,7 +77,7 @@ export function SportsWorkoutDetails({ session, userId, onClose }: {
       if (mounted.current) onClose();
     } catch (failure) {
       pending.current = false;
-      if (mounted.current) { setBusy(false); setError(errorMessage(failure, 'Could not delete this workout.')); }
+      if (mounted.current) { setBusy(false); setError(errorMessage(failure, 'Could not delete this sports session.')); }
     } finally {
       // A lost response can still mean a committed delete; never keep the old range fresh.
       invalidateCalendar(userId, session.date, session.date);
@@ -86,7 +86,7 @@ export function SportsWorkoutDetails({ session, userId, onClose }: {
 
   return <ActionSheet title={action === 'delete' ? 'Delete sports session?' : session.title}
     onClose={() => { if (!pending.current) onClose(); }}
-    headerAction={action === 'details' ? <Pressable accessibilityRole="button" accessibilityLabel="Workout options"
+    headerAction={action === 'details' ? <Pressable accessibilityRole="button" accessibilityLabel="Sports session options"
       onPress={() => setAction('menu')} style={styles.options}>
       <Ellipsis color={colors.textSecondary} size={22} />
     </Pressable> : undefined}>
@@ -97,11 +97,11 @@ export function SportsWorkoutDetails({ session, userId, onClose }: {
         <SecondaryButton icon={Pencil} style={styles.button} onPress={() => {
           onClose();
           router.push({ pathname: '/sports-workout', params: { date: session.date, id: session.id } });
-        }}>Edit workout</SecondaryButton>
-        <SecondaryButton destructive icon={Trash2} style={styles.button} onPress={() => setAction('delete')}>Delete workout</SecondaryButton>
+        }}>Edit sports session</SecondaryButton>
+        <SecondaryButton destructive icon={Trash2} style={styles.button} onPress={() => setAction('delete')}>Delete sports session</SecondaryButton>
       </> :
-      <PrimaryButton destructive loading={busy} disabled={busy} style={styles.button} accessibilityLabel="Delete workout" onPress={() => void remove()}>
-        {busy ? 'Deleting…' : 'Delete workout'}
+      <PrimaryButton destructive loading={busy} disabled={busy} style={styles.button} accessibilityLabel="Delete sports session" onPress={() => void remove()}>
+        {busy ? 'Deleting…' : 'Delete'}
       </PrimaryButton>}
       <SecondaryButton disabled={busy} style={styles.button} onPress={() => { setError(null); setAction('details'); }}>Cancel</SecondaryButton>
     </View>}
