@@ -38,6 +38,21 @@ export const durationOptions = [
   ...Array.from({ length: 20 }, (_, index) => 180 + (index + 1) * 15),
 ].map(minutes => ({ value: String(minutes), label: durationLabel(minutes) }));
 
+export const repeatOptions = [
+  { value: '1', label: 'Doesn’t repeat' },
+  { value: '4', label: 'Weekly for 4 weeks' },
+  { value: '8', label: 'Weekly for 8 weeks' },
+  { value: '12', label: 'Weekly for 12 weeks' },
+];
+/** The same weekday for `weeks` weeks from `date`, using local noon so daylight saving never shifts a day. */
+export function weeklyDates(date: string, weeks: number): string[] {
+  return Array.from({ length: weeks }, (_, index) => {
+    const day = new Date(`${date}T12:00:00`);
+    day.setDate(day.getDate() + index * 7);
+    return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+  });
+}
+
 /** Reject missing/invalid route dates instead of silently saving a workout on another day. */
 export function validScheduledDate(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;

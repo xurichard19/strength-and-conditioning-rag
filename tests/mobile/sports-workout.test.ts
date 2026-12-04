@@ -12,7 +12,7 @@ const children = (node: TestValue): TestNode[] => {
   return [node, ...children(node.props.children)];
 };
 
-test('sports choices follow the requested order, times include midnight, durations stop at three hours', () => {
+test('sports choices follow the requested order, times include midnight, durations reach eight hours', () => {
   assert.deepEqual(plain(options.sportOptions.map(item => item.value)),
     ['boxing', 'running', 'swimming', 'tennis', 'basketball', 'football', 'american football']);
   assert.equal(options.sportOptions.find(item => item.value === 'football')?.label, 'Football (soccer)');
@@ -426,4 +426,47 @@ test('status changes go to the status endpoint, not the edit endpoint', async ()
   const api = createBackend(async (path, config) => { calls.push({ path, config }); return new Response('{}'); });
   await api.setSportsWorkoutStatus('a/b', 'completed');
   assert.deepEqual(calls.map(call => [call.path, call.config?.method, call.config?.body]), [['/sports-workouts/a%2Fb/status', 'PUT', '{"status":"completed"}']]);
+});
+
+test('weekly dates keep the weekday across months and daylight saving', () => {
+  assert.deepEqual(plain(options.weeklyDates('2026-10-20', 4)), ['2026-10-20', '2026-10-27', '2026-11-03', '2026-11-10']);
+  assert.deepEqual(plain(options.weeklyDates('2026-09-20', 1)), ['2026-09-20']);
+});
+
+test('repeating weekly saves one session per week, each with its own ID, and says so', async () => {
+  const form = formFixture(async input => ({ ...input, user_id: 'owner', status: 'planned' }));
+  form.field('Repeat').onChange('4');
+  form.save()!.onPress(); await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(form.calls.map(call => call.input.scheduled_date), ['2026-09-20', '2026-09-27', '2026-10-04', '2026-10-11']);
+  assert.equal(new Set(form.calls.map(call => call.input.id)).size, 4);
+  const card = JSON.stringify(form.render());
+  assert.match(card, /4 sports sessions saved/); assert.match(card, /every Sunday from Sep 20 to Oct 11/);
+  assert.deepEqual(form.invalidations, [['owner', '2026-09-20', '2026-10-11']]);
+});
+
+test('a series that fails part-way says how many saved and a retry sends only the rest', async () => {
+  let attempt = 0;
+  const form = formFixture(async input => {
+    if (++attempt === 3) throw new Error('offline');
+    return { ...input, user_id: 'owner', status: 'planned' };
+  });
+  form.field('Repeat').onChange('4');
+  form.save()!.onPress(); await new Promise(resolve => setImmediate(resolve));
+  assert.match(JSON.stringify(form.render()), /Saved 2 of 4\. offline/);
+  assert.equal(form.field('Repeat').disabled, true, 'the series length is fixed once part of it is saved');
+  form.save()!.onPress(); await new Promise(resolve => setImmediate(resolve));
+  const dates = form.calls.map(call => call.input.scheduled_date);
+  assert.deepEqual(dates, ['2026-09-20', '2026-09-27', '2026-10-04', '2026-10-04', '2026-10-11']);
+  assert.equal(form.calls[2].input.id, form.calls[3].input.id, 'the failed week retries with the same ID');
+  assert.match(JSON.stringify(form.render()), /4 sports sessions saved/);
+});
+
+test('Add another starts a fresh session after saving, keeping the sport and time', async () => {
+  const form = formFixture(async input => ({ ...input, user_id: 'owner', status: 'planned' }));
+  form.field('Sport').onChange('tennis'); form.notes().onChangeText('Ladder match');
+  form.save()!.onPress(); await new Promise(resolve => setImmediate(resolve));
+  form.button('Add another')!.onPress();
+  assert.equal(form.field('Sport').value, 'tennis'); assert.equal(form.notes().value, ''); assert.equal(form.field('Repeat').value, '1');
+  form.save()!.onPress(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(form.calls.length, 2); assert.notEqual(form.calls[0].input.id, form.calls[1].input.id);
 });

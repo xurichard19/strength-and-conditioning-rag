@@ -11,7 +11,7 @@ import { fonts } from '@/design/tokens';
 import { useAnnouncement } from '@/lib/a11y';
 import { calendarLabel } from '@/lib/calendar';
 import { errorMessage } from '@/lib/errors';
-import { durationOptions, intensityOptions, sportChoices, sportsWorkoutInput, startTimeOptions, validScheduledDate } from '@/lib/sports-workout';
+import { durationOptions, intensityOptions, repeatOptions, sportChoices, sportsWorkoutInput, startTimeOptions, validScheduledDate, weeklyDates } from '@/lib/sports-workout';
 import { backendFor } from '@/services/api';
 import type { SportsWorkout } from '@/services/backend';
 import { useApp } from '@/state/app-context';
@@ -22,8 +22,9 @@ function close() {
 }
 
 /**
- * Keep one ID per new form so retrying an uncertain save cannot create a duplicate workout.
- * With `existing`, the same form edits that workout instead; a repeated PATCH is harmless.
+ * Keep one ID per new session so retrying an uncertain save cannot create a duplicate. A weekly series
+ * gets one ID per week and a retry sends only the weeks not yet saved.
+ * With `existing`, the same form edits that session instead; a repeated PATCH is harmless.
  */
 function SportsWorkoutForm({ date, userId, existing }: { date: string; userId: string; existing?: SportsWorkout }) {
   const { colors, invalidateCalendar, onboardingAnswers } = useApp();
@@ -38,10 +39,14 @@ function SportsWorkoutForm({ date, userId, existing }: { date: string; userId: s
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<SportsWorkout | null>(null);
+  const [repeat, setRepeat] = useState('1');
+  const [seriesStarted, setSeriesStarted] = useState(false);
+  const [saved, setSaved] = useState<{ first: SportsWorkout; count: number } | null>(null);
   const submitting = useRef(false);
-  const submissionId = useRef<string | null>(null);
-  const savedLabel = existing ? 'Sports session updated' : 'Sports session saved';
+  const submissionIds = useRef<string[] | null>(null);
+  const firstSaved = useRef<SportsWorkout | null>(null);
+  const committed = useRef(0);
+  const savedLabel = existing ? 'Sports session updated' : saved && saved.count > 1 ? `${saved.count} sports sessions saved` : 'Sports session saved';
   // The error already has an Android live region; the saved card replaces the form silently.
   useAnnouncement(error, true);
   useAnnouncement(saved ? `${savedLabel}.` : null);
@@ -50,29 +55,47 @@ function SportsWorkoutForm({ date, userId, existing }: { date: string; userId: s
     if (submitting.current || saved) return;
     submitting.current = true;
     setBusy(true); setError(null); Keyboard.dismiss();
+    const weeks = existing || !repeatOptions.some(option => option.value === repeat) ? 1 : Number(repeat);
+    let dates = [date];
     try {
       const input = sportsWorkoutInput(date, sport, startTime, duration, intensity, notes, choices);
       const api = backendFor(userId);
-      if (existing) setSaved(await api.updateSportsWorkout(existing.id, input));
+      if (existing) setSaved({ first: await api.updateSportsWorkout(existing.id, input), count: 1 });
       else {
-        submissionId.current ??= randomUUID();
-        setSaved(await api.createSportsWorkout({ id: submissionId.current, ...input }));
+        dates = weeklyDates(date, weeks);
+        submissionIds.current ??= dates.map(() => randomUUID());
+        for (let index = committed.current; index < dates.length; index++) {
+          const row = await api.createSportsWorkout({ id: submissionIds.current[index], ...input, scheduled_date: dates[index] });
+          firstSaved.current ??= row; committed.current = index + 1;
+        }
+        setSaved({ first: firstSaved.current!, count: dates.length });
       }
     } catch (failure) {
       submitting.current = false;
-      setError(errorMessage(failure, 'Could not save the sports session.'));
+      const message = errorMessage(failure, 'Could not save the sports session.');
+      setError(committed.current ? `Saved ${committed.current} of ${dates.length}. ${message}` : message);
+      setSeriesStarted(committed.current > 0);
     } finally {
       // A lost response may still mean a committed write; always refresh the calendar.
-      invalidateCalendar(userId, date, date);
+      invalidateCalendar(userId, date, dates.at(-1) ?? date);
       setBusy(false);
     }
   };
+  // Start a fresh session on the same form, keeping sport, time and length as a head start.
+  const addAnother = () => {
+    submitting.current = false; submissionIds.current = null; firstSaved.current = null; committed.current = 0;
+    setSaved(null); setError(null); setNotes(''); setRepeat('1'); setSeriesStarted(false);
+  };
+  const day = (value: string, weekday = false) => calendarLabel(value, weekday ? { weekday: 'long' } : { month: 'short', day: 'numeric' });
 
   if (saved) return <Card style={styles.success}>
     <CheckCircle2 color={colors.success} size={32} />
     <AppText style={styles.successTitle}>{savedLabel}</AppText>
-    <AppText tone="secondary">{existing ? 'Updated on' : 'Saved to'} your calendar for {calendarLabel(saved.scheduled_date, { month: 'short', day: 'numeric' })}.</AppText>
+    <AppText tone="secondary">{saved.count > 1
+      ? `Saved to your calendar every ${day(saved.first.scheduled_date, true)} from ${day(saved.first.scheduled_date)} to ${day(weeklyDates(saved.first.scheduled_date, saved.count).at(-1)!)}.`
+      : `${existing ? 'Updated on' : 'Saved to'} your calendar for ${day(saved.first.scheduled_date)}.`}</AppText>
     <PrimaryButton onPress={close}>Back to calendar</PrimaryButton>
+    {existing ? null : <SecondaryButton onPress={addAnother}>Add another</SecondaryButton>}
   </Card>;
 
   return <>
@@ -81,7 +104,9 @@ function SportsWorkoutForm({ date, userId, existing }: { date: string; userId: s
       <SelectionField label="Sport" value={sport} options={choices} onChange={setSport} disabled={busy} />
       <SelectionField label="Start time" value={startTime} options={startTimeOptions} onChange={setStartTime} wheel disabled={busy} />
       <SelectionField label="Duration" value={duration} options={durationOptions} onChange={setDuration} wheel disabled={busy} />
-      <SelectionField label="Intensity" value={intensity} options={intensityOptions} onChange={setIntensity} disabled={busy} last />
+      <SelectionField label="Intensity" value={intensity} options={intensityOptions} onChange={setIntensity} disabled={busy} last={Boolean(existing)} />
+      {/* Once part of a series is saved, the length is fixed so a retry adds exactly the missing weeks. */}
+      {existing ? null : <SelectionField label="Repeat" value={repeat} options={repeatOptions} onChange={setRepeat} disabled={busy || seriesStarted} last />}
     </Card>
     <AppText tone="secondary" style={styles.caption}>Start time uses your local timezone.</AppText>
     <AppText weight="medium" style={styles.notesTitle}>Notes <AppText tone="secondary">(optional)</AppText></AppText>
