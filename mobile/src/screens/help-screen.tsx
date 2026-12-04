@@ -9,7 +9,7 @@ import { useApp } from '@/state/app-context';
 /** Keep every line true to what the app and backend actually do; update this page when they change. */
 export const helpTopics: { Icon: LucideIcon; title: string; body: string }[] = [
   { Icon: SlidersHorizontal, title: 'Your answers shape the plan',
-    body: 'Arcel plans around what you told it during setup: your sport, goals, training days, session length and equipment. Change them anytime from You → Update my training answers, and Arcel adjusts the weeks ahead.' },
+    body: 'Arcel plans around what you told it during setup: your sport, goals, training days, workout length and equipment. Change them anytime from You → Update my training answers, and Arcel adjusts the weeks ahead.' },
   { Icon: Layers3, title: 'Three weeks at a time',
     body: 'Arcel plans about three weeks ahead and adds the next week on its own each week. Every update is listed in Plans with what changed, and you can undo the most recent one.' },
   { Icon: CalendarPlus, title: 'Add your sports sessions',

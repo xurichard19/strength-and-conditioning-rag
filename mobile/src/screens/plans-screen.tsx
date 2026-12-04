@@ -85,7 +85,7 @@ function PlanOverview({ schedule, calendar, checkedAt, compact = false }: {
         {calendar ? <>
           <AppText style={styles.body}>{workouts.length} {workouts.length === 1 ? 'workout' : 'workouts'} · {sports.length} sports {sports.length === 1 ? 'session' : 'sessions'}</AppText>
           {sportNames ? <AppText tone="secondary" style={styles.body}>{sportNames} on your schedule.</AppText> : null}
-        </> : <AppText tone="secondary" style={styles.body}>Session summary unavailable.</AppText>}
+        </> : <AppText tone="secondary" style={styles.body}>Week summary unavailable.</AppText>}
       </View>
     </> : null}
     {/* Arcel adds weeks on its own, so an overdue update says it's coming rather than naming a chore. */}

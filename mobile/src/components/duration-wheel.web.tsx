@@ -46,7 +46,7 @@ export function DurationWheel({ minutes, onChange }: DurationWheelProps) {
       `}</style>
       <div aria-hidden style={{ position: 'absolute', pointerEvents: 'none', top: PADDING, left: 0, right: 0,
         height: ROW_HEIGHT, boxSizing: 'border-box', borderRadius: radius.card, background: colors.tintSoft, border: `1px solid ${colors.tint}` }} />
-      <div ref={scroll} className="arcel-duration-wheel" role="spinbutton" tabIndex={0} aria-label="Session length"
+      <div ref={scroll} className="arcel-duration-wheel" role="spinbutton" tabIndex={0} aria-label="Workout length"
         aria-valuemin={SESSION_MINUTES_MIN} aria-valuemax={SESSION_MINUTES_MAX} aria-valuenow={selected} aria-valuetext={formatSessionDuration(selected)}
         onScroll={event => change(sessionDurationAtIndex(event.currentTarget.scrollTop / ROW_HEIGHT))}
         onKeyDown={event => {

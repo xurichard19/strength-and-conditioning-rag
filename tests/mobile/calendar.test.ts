@@ -201,7 +201,7 @@ test('Today features only planned workouts and opens real details for every work
 test('Today distinguishes rest days from loading and failed reads and keeps pull-to-refresh', () => {
   for (const [state, expected, rest] of [
     [{}, /Take it easy/, true],
-    [{ data: undefined, loading: true }, /Your session/, false],
+    [{ data: undefined, loading: true }, /Today’s training/, false],
     [{ data: undefined, error: 'offline' }, /offline/, false],
     [{ error: 'offline' }, /last loaded workouts/, false],
   ] as const) {

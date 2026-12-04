@@ -274,7 +274,7 @@ function Question({ id, draft, update, note, setNote }: QuestionProps) {
       <AppText tone="secondary" style={styles.hint}>Select all the days that usually work.</AppText>
     </>;
     case 'minutes': return <>
-      <Heading>How long per session?</Heading>
+      <Heading>How long per workout?</Heading>
       <DurationWheel minutes={draft.sessionMinutes} onChange={sessionMinutes => { selectionFeedback(); update({ sessionMinutes }); }} />
       <AppText tone="secondary" style={styles.hint}>Scroll to choose · 15 min to 2 hours+</AppText>
     </>;

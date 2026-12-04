@@ -136,7 +136,7 @@ test('overview uses saved weeks and counts, distinguishes missing summary and ex
   f.click('Plan week 3'); await f.flush(); assert.match(f.text(), /Nov 1 – Nov 7/);
   assert.match(f.text(), /0 workouts · 0 sports sessions/);
   f.state.calendar = null; f.state.overviewError = 'Could not refresh your plan overview.'; f.render();
-  assert.match(f.text(), /Session summary unavailable/); assert.match(f.text(), /may be out of date/);
+  assert.match(f.text(), /Week summary unavailable/); assert.match(f.text(), /may be out of date/);
   assert.doesNotMatch(f.text(), /0 training sessions/);
   f.state.schedule = { ...schedule, horizon_end: '2026-10-17', next_refresh_at: '2026-10-18T12:00:00Z' }; f.render();
   assert.match(f.text(), /PLAN FINISHED/); assert.match(f.text(), /Your next weeks are on the way\. Pull down/);

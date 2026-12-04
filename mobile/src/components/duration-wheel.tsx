@@ -43,10 +43,10 @@ export function DurationWheel({ minutes, onChange }: DurationWheelProps) {
   };
 
   return (
-    <View accessible accessibilityRole="adjustable" accessibilityLabel="Session length"
+    <View accessible accessibilityRole="adjustable" accessibilityLabel="Workout length"
       accessibilityHint="Swipe up or down to adjust the duration. Five-minute steps up to one hour, then 15-minute steps."
       accessibilityValue={{ min: SESSION_MINUTES_MIN, max: SESSION_MINUTES_MAX, now: selected, text: formatSessionDuration(selected) }}
-      accessibilityActions={[{ name: 'increment', label: 'Longer session' }, { name: 'decrement', label: 'Shorter session' }]}
+      accessibilityActions={[{ name: 'increment', label: 'Longer workout' }, { name: 'decrement', label: 'Shorter workout' }]}
       onAccessibilityAction={({ nativeEvent }) => {
         if (nativeEvent.actionName === 'increment') select(sessionDurationAtIndex(SESSION_DURATIONS.indexOf(latest.current) + 1));
         if (nativeEvent.actionName === 'decrement') select(sessionDurationAtIndex(SESSION_DURATIONS.indexOf(latest.current) - 1));

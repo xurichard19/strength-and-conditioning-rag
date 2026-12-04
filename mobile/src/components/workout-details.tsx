@@ -50,7 +50,7 @@ export function WorkoutDetails({ session, userId, onClose }: { session: Calendar
         </View>
       </View>
       {session.notes ? <View style={[styles.notes, { backgroundColor: colors.fill }]}>
-        <AppText tone="secondary" weight="medium" style={styles.eyebrow}>SESSION NOTES</AppText>
+        <AppText tone="secondary" weight="medium" style={styles.eyebrow}>WORKOUT NOTES</AppText>
         <AppText selectable style={styles.noteText}>{session.notes}</AppText>
       </View> : null}
       <View style={styles.sectionHeading}>

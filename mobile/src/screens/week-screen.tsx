@@ -121,7 +121,7 @@ function SelectedSession({ session, onOpen }: { session: CalendarEntry; onOpen: 
   const { colors } = useApp();
   const detail = entryDetails(session);
   return <Pressable accessibilityRole="button" accessibilityLabel={`View ${session.title} ${session.kind === 'sport' ? 'sports session' : 'workout'}`}
-    accessibilityHint={session.kind === 'sport' ? 'Opens session details' : 'Opens exercises, set targets, and notes'}
+    accessibilityHint={session.kind === 'sport' ? 'Opens its details' : 'Opens exercises, set targets, and notes'}
     onPress={onOpen} style={({ pressed }) => pressed && styles.pressed}>
       <Card style={styles.selectedCard}>
         <View style={styles.sessionEyebrowRow}>
@@ -138,7 +138,7 @@ function SelectedSession({ session, onOpen }: { session: CalendarEntry; onOpen: 
         {detail ? <AppText tone="secondary" style={styles.detail}>{detail}</AppText> : null}
         {session.notes ? <AppText numberOfLines={2} tone="secondary" style={styles.detail}>{session.notes}</AppText> : null}
         <View style={[styles.detailsLink, { borderTopColor: colors.separator }]}>
-          <AppText tone="tint" weight="medium" style={styles.meta}>{session.kind === 'sport' ? 'Session details' : 'Workout details'}</AppText>
+          <AppText tone="tint" weight="medium" style={styles.meta}>{session.kind === 'sport' ? 'Sports session details' : 'Workout details'}</AppText>
           <ChevronRight color={colors.tintText} size={17} strokeWidth={1.6} />
         </View>
       </Card>

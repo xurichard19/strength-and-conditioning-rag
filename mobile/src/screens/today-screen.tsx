@@ -25,7 +25,7 @@ function DailyWorkout({ session, onOpen }: { session: CalendarEntry; onOpen: () 
   const badge = <View style={[styles.badge, { backgroundColor: colors.fill }]}><Icon size={20} color={color} strokeWidth={1.6} /></View>;
 
   if (!planned) return <Pressable accessibilityRole="button" accessibilityLabel={`View ${session.title} ${session.kind === 'sport' ? 'sports session' : 'workout'}`}
-    accessibilityHint="Opens saved session details" onPress={onOpen} style={({ pressed }) => pressed && styles.pressed}>
+    accessibilityHint="Opens its details" onPress={onOpen} style={({ pressed }) => pressed && styles.pressed}>
     <Card style={styles.compact}>
       {badge}
       <View style={styles.copy}>
@@ -105,7 +105,7 @@ export default function TodayScreen() {
       <AppText tone="secondary" style={[styles.body, styles.restCopy]}>Arcel is building your first three weeks of training from your answers. They’ll appear here, in Calendar and in Plans when they’re ready.</AppText>
       <SecondaryButton onPress={() => setWelcomeDismissed(true)} style={styles.restAction}>Got it</SecondaryButton>
     </Card> : null}
-    <SectionTitle>Your session</SectionTitle>
+    <SectionTitle>Today’s training</SectionTitle>
     {error ? <Card style={styles.session}>
       <AppText style={{ color: colors.danger }}>{error}</AppText>
       {data ? <AppText tone="secondary">Showing your last loaded workouts. They may be out of date.</AppText> : null}
