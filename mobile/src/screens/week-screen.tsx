@@ -202,7 +202,7 @@ export default function WeekScreen() {
   const step = (direction: number) => setSelectedDate(view === 'month' ? shiftMonth(selectedDate, direction) : shiftDays(selectedDate, direction * 7));
 
   return (
-    <Screen title="Calendar" subtitle="Your training, in view." onRefresh={refresh} refreshing={loading} preview={false}>
+    <Screen title="Calendar" subtitle="Your training, in view." onRefresh={refresh} refreshing={loading && Boolean(data)} preview={false}>
       <View style={styles.toolbar}>
         <View accessibilityRole="tablist" accessibilityLabel="Calendar view" style={[styles.viewSwitch, { borderColor: colors.separator }]}>
           {(['week', 'month'] as const).map((option) => <Pressable key={option} accessibilityRole="tab"

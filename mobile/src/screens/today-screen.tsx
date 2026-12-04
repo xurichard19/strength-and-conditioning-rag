@@ -81,7 +81,8 @@ export default function TodayScreen() {
   }, [today]);
 
   return <Screen title="Today" subtitle={calendarLabel(today, { weekday: 'long', month: 'long', day: 'numeric' })}
-    onRefresh={refresh} refreshing={loading} preview={false}>
+    // The first load shows a placeholder card instead; the dimming shade is only for refreshing what's already shown.
+    onRefresh={refresh} refreshing={loading && Boolean(data)} preview={false}>
     {welcoming ? <Card style={styles.rest}>
       <Check size={26} color={colors.success} strokeWidth={1.8} />
       <AppText accessibilityRole="header" style={styles.restTitle}>You’re all set.</AppText>

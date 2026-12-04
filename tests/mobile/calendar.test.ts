@@ -143,6 +143,8 @@ test('Today and Calendar show a placeholder card until the first load arrives, n
   for (const page of ['today', 'week']) {
     const loading = fixture([], { data: null, loading: true }, '2026-01-31', page);
     assert.equal(nodes(loading.render()).filter(node => node.type === 'loading-card').length, 1, page);
+    assert.equal(loading.render().props.refreshing, false, `${page}: no dimming shade over the placeholder`);
+    assert.equal(fixture([], { loading: true }, '2026-01-31', page).render().props.refreshing, true, `${page}: refreshing shown data still dims`);
     assert.doesNotMatch(loading.text(), /No workout/, page);
     const failed = fixture([], { data: null, loading: false, error: 'Couldn’t reach Arcel.' }, '2026-01-31', page);
     assert.equal(nodes(failed.render()).some(node => node.type === 'loading-card'), false, `${page}: an error replaces the placeholder`);
@@ -190,7 +192,7 @@ test('Today distinguishes rest days from loading and failed reads and keeps pull
     assert.match(screen.text(), expected);
     assert.equal(screen.text().includes('No workout today.'), rest);
     assert.equal(screen.render().props.onRefresh, screen.refresh);
-    assert.equal(screen.render().props.refreshing, 'loading' in state && state.loading);
+    assert.equal(screen.render().props.refreshing, 'loading' in state && state.loading && !('data' in state), 'only loaded data dims');
     assert.doesNotMatch(screen.text(), /Loading today's workouts/);
     assert.equal(nodes(screen.render()).some(node => node.type === 'primary'), false);
     screen.unmount();
@@ -392,7 +394,7 @@ test('screen requests only its week/month and distinguishes loading, errors, and
   const loading = fixture([], { data: undefined, loading: true });
   assert.doesNotMatch(loading.text(), /Loading calendar/);
   assert.doesNotMatch(loading.text(), /No workouts planned/);
-  assert.equal(loading.render().props.refreshing, true);
+  assert.equal(loading.render().props.refreshing, false, 'the first load shows a placeholder, not the shade');
   const refreshing = fixture([{ id: 's', kind: 'sport', date: '2026-01-31', title: 'Boxing', status: 'planned' }], { loading: true });
   assert.equal(refreshing.render().props.refreshing, true);
   assert.match(refreshing.text(), /Boxing/);
