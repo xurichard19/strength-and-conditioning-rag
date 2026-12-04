@@ -159,9 +159,9 @@ test('chosen corner follows viewport and dock changes and survives hiding the la
   assert.deepEqual(position(f.render(Launcher)), { x: 18, y: 59 }, 'tiny viewports do not create a negative travel range');
 });
 
-test('launcher hides during authentication, chat, onboarding, recovery, and keyboard entry', () => {
+test('launcher hides during authentication, chat, onboarding, forms, recovery, and keyboard entry', () => {
   const f = fixture(); const Launcher = f.load('chat-launcher');
-  for (const page of ['auth', 'onboarding', 'reset-password', 'chat', 'account']) {
+  for (const page of ['auth', 'onboarding', 'reset-password', 'chat', 'account', 'sports-workout']) {
     f.page(page); assert.equal(f.render(Launcher).length, 0);
   }
   f.page('(tabs)'); f.app.accountReady = false; assert.equal(f.render(Launcher).length, 0);

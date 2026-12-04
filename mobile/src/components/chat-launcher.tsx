@@ -67,8 +67,9 @@ export default function ChatLauncher() {
     const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardShown(false));
     return () => { show.remove(); hide.remove(); cancelAnimation(x); cancelAnimation(y); };
   }, [x, y]);
+  // Form pages hide it too: it sat over the Save button and the last fields.
   if (!hydrated || !authSession || !accountReady || !profile.onboardingComplete || passwordRecovery || keyboardShown
-      || !page || ['auth', 'onboarding', 'reset-password', 'chat', 'account'].includes(page)) return null;
+      || !page || ['auth', 'onboarding', 'reset-password', 'chat', 'account', 'sports-workout'].includes(page)) return null;
   return <GestureDetector gesture={drag}>
     <Animated.View style={[styles.position, position]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Open chat"
