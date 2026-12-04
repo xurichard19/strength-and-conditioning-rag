@@ -69,7 +69,7 @@ test('sports writes use the existing POST endpoint and never make calendar/plann
 function formFixture(write: (input: SportsWorkoutInput) => Promise<unknown>, date = '2026-09-20', userId: string | null = 'owner',
   edit?: { id: string; load: () => Promise<unknown> }) {
   const slots: TestValue[] = []; let cursor = 0; const calls: { owner: string; input: SportsWorkoutInput }[] = []; const invalidations: string[][] = [];
-  const loads: string[] = []; let onboardingAnswers: TestModule = {};
+  const loads: string[] = []; let onboardingAnswers: TestModule = {}; let backs = 0; let hardwareBack: () => boolean = () => false;
   const screen = load('screens/sports-workout-screen.tsx', {
     react: {
       useState: initial => {
@@ -83,10 +83,11 @@ function formFixture(write: (input: SportsWorkoutInput) => Promise<unknown>, dat
       },
     },
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
-    'react-native': { View: 'view', TextInput: 'input', ScrollView: 'scroll', Pressable: 'button', KeyboardAvoidingView: 'keyboard', Keyboard: { dismiss() {} }, Platform: { OS: 'ios' }, StyleSheet: { create: value => value }, ActivityIndicator: 'spinner' },
+    'react-native': { View: 'view', TextInput: 'input', ScrollView: 'scroll', Pressable: 'button', KeyboardAvoidingView: 'keyboard', Keyboard: { dismiss() {} },
+      BackHandler: { addEventListener: (_: string, handler: () => boolean) => { hardwareBack = handler; return { remove() {} }; } }, Platform: { OS: 'ios' }, StyleSheet: { create: value => value }, ActivityIndicator: 'spinner' },
     'react-native-safe-area-context': { SafeAreaView: 'safe' },
     'expo-crypto': { randomUUID },
-    'expo-router': { router: { canGoBack: () => true, back() {} }, useLocalSearchParams: () => (edit ? { date, id: edit.id } : { date }) },
+    'expo-router': { router: { canGoBack: () => true, back() { backs++; } }, useLocalSearchParams: () => (edit ? { date, id: edit.id } : { date }) },
     'lucide-react-native': {}, '@/design/tokens': { fonts: {} },
     '@/components/ui': { AppText: 'text', Card: 'card', PrimaryButton: 'save', SecondaryButton: 'retry' },
     '@/components/selection-field': { SelectionField: 'field' },
@@ -110,7 +111,8 @@ function formFixture(write: (input: SportsWorkoutInput) => Promise<unknown>, dat
     return { ...node, props: { ...node.props, children: expand(node.props.children) } };
   };
   const render = () => { cursor = 0; return expand(screen.default()); };
-  return { calls, render, invalidations, loads,
+  return { calls, render, invalidations, loads, get backs() { return backs; }, hardwareBack: () => { render(); return hardwareBack(); },
+    back: () => children(render()).find(node => node.props?.accessibilityLabel === 'Back to calendar')!.props.onPress(),
     setOnboarding: (answers: TestModule) => { onboardingAnswers = answers; },
     button: (label: string) => children(render()).find(node => ['save', 'retry'].includes(node.type) && node.props.children === label)?.props,
     field: (label: string) => children(render()).find(node => node.type === 'field' && node.props.label === label)!.props,
@@ -481,4 +483,23 @@ test('editing a session saved at an off-step time or length shows and keeps it',
   assert.equal(plainOptions.times, options.startTimeOptions, 'no extra option when the saved value is already a step');
   assert.equal(plainOptions.durations, options.durationOptions);
   assert.equal(options.timeAndDurationOptions('nonsense', -5).times.length, 96);
+});
+
+test('leaving a filled-in sports form asks first; an untouched one just closes', () => {
+  const untouched = formFixture(async input => input);
+  untouched.render(); untouched.back();
+  assert.equal(untouched.backs, 1);
+  assert.equal(untouched.hardwareBack(), false, 'Android back leaves an untouched form as usual');
+
+  const form = formFixture(async input => input);
+  form.notes().onChangeText('Away game'); form.render();
+  form.back();
+  assert.equal(form.backs, 0); assert.match(JSON.stringify(form.render()), /Discard this sports session\?/);
+  form.button('Keep editing')!.onPress();
+  assert.doesNotMatch(JSON.stringify(form.render()), /Discard this sports session/);
+  assert.equal(form.notes().value, 'Away game');
+  assert.equal(form.hardwareBack(), true); assert.match(JSON.stringify(form.render()), /Discard this sports session/);
+  assert.equal(form.hardwareBack(), true, 'back again keeps editing'); assert.doesNotMatch(JSON.stringify(form.render()), /Discard this/);
+  form.back(); form.button('Discard')!.onPress();
+  assert.equal(form.backs, 1);
 });

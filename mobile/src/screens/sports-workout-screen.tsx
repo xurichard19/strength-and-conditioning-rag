@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SelectionField } from '@/components/selection-field';
@@ -26,7 +26,9 @@ function close() {
  * gets one ID per week and a retry sends only the weeks not yet saved.
  * With `existing`, the same form edits that session instead; a repeated PATCH is harmless.
  */
-function SportsWorkoutForm({ date, userId, existing }: { date: string; userId: string; existing?: SportsWorkout }) {
+function SportsWorkoutForm({ date, userId, existing, onDirtyChange }: {
+  date: string; userId: string; existing?: SportsWorkout; onDirtyChange: (dirty: boolean) => void;
+}) {
   const { colors, invalidateCalendar, onboardingAnswers } = useApp();
   // The person's own sport (typed under Other, or already saved) is always offered; new workouts start on it.
   const choices = sportChoices(onboardingAnswers.sport, existing?.sport);
@@ -42,11 +44,16 @@ function SportsWorkoutForm({ date, userId, existing }: { date: string; userId: s
   const [error, setError] = useState<string | null>(null);
   const [repeat, setRepeat] = useState('1');
   const [seriesStarted, setSeriesStarted] = useState(false);
+  // Going back asks first once anything differs from how the form opened, until it's saved.
+  const fields = JSON.stringify([sport, startTime, duration, intensity, notes.trim(), repeat]);
+  const [openedWith, setOpenedWith] = useState(fields);
   const [saved, setSaved] = useState<{ first: SportsWorkout; count: number } | null>(null);
   const submitting = useRef(false);
   const submissionIds = useRef<string[] | null>(null);
   const firstSaved = useRef<SportsWorkout | null>(null);
   const committed = useRef(0);
+  const dirty = !saved && fields !== openedWith;
+  useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
   const savedLabel = existing ? 'Sports session updated' : saved && saved.count > 1 ? `${saved.count} sports sessions saved` : 'Sports session saved';
   // The error already has an Android live region; the saved card replaces the form silently.
   useAnnouncement(error, true);
@@ -86,6 +93,7 @@ function SportsWorkoutForm({ date, userId, existing }: { date: string; userId: s
   const addAnother = () => {
     submitting.current = false; submissionIds.current = null; firstSaved.current = null; committed.current = 0;
     setSaved(null); setError(null); setNotes(''); setRepeat('1'); setSeriesStarted(false);
+    setOpenedWith(JSON.stringify([sport, startTime, duration, intensity, '', '1']));
   };
   const day = (value: string, weekday = false) => calendarLabel(value, weekday ? { weekday: 'long' } : { month: 'short', day: 'numeric' });
 
@@ -123,7 +131,7 @@ function SportsWorkoutForm({ date, userId, existing }: { date: string; userId: s
 }
 
 /** Edit from the saved row, not the calendar's cached copy, so another device's change isn't overwritten blindly. */
-function SportsWorkoutEditor({ id, userId }: { id: string; userId: string }) {
+function SportsWorkoutEditor({ id, userId, onDirtyChange }: { id: string; userId: string; onDirtyChange: (dirty: boolean) => void }) {
   const { colors } = useApp();
   const [existing, setExisting] = useState<SportsWorkout | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -140,7 +148,7 @@ function SportsWorkoutEditor({ id, userId }: { id: string; userId: string }) {
     <SecondaryButton onPress={() => { setError(null); setAttempt(value => value + 1); }}>Try again</SecondaryButton>
   </Card>;
   if (!existing) return <ActivityIndicator accessibilityLabel="Loading workout" color={colors.tint} style={styles.loading} />;
-  return <SportsWorkoutForm date={existing.scheduled_date} userId={userId} existing={existing} />;
+  return <SportsWorkoutForm date={existing.scheduled_date} userId={userId} existing={existing} onDirtyChange={onDirtyChange} />;
 }
 
 export default function SportsWorkoutScreen() {
@@ -149,24 +157,43 @@ export default function SportsWorkoutScreen() {
   const validDate = validScheduledDate(date);
   const editId = typeof id === 'string' && id ? id : null;
   const userId = authSession?.user.id;
+  const [dirty, setDirty] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const back = () => { if (dirty) setConfirmLeave(true); else close(); };
+  // Android's back button asks the same question; pressing it again keeps editing.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (confirmLeave) { setConfirmLeave(false); return true; }
+      if (dirty) { setConfirmLeave(true); return true; }
+      return false;
+    });
+    return () => subscription.remove();
+  });
   return <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to calendar" onPress={close} style={styles.back}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back to calendar" onPress={back} style={styles.back}>
           <ArrowLeft color={colors.text} size={22} /><AppText weight="medium">Calendar</AppText>
         </Pressable>
         <AppText tone="secondary" weight="medium" style={styles.eyebrow}>Your training</AppText>
         <AppText style={styles.title}>{editId ? 'Edit sports session' : 'Add sports session'}</AppText>
         {validDate ? <AppText tone="secondary" style={styles.date}>{calendarLabel(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</AppText> : null}
+        {confirmLeave ? <Card style={styles.leave}>
+          <AppText accessibilityRole="alert" weight="medium">{editId ? 'Discard your changes?' : 'Discard this sports session?'}</AppText>
+          <AppText tone="secondary" style={styles.caption}>{editId ? 'The saved session stays as it was.' : 'What you entered won’t be saved.'}</AppText>
+          <SecondaryButton onPress={() => setConfirmLeave(false)}>Keep editing</SecondaryButton>
+          <PrimaryButton destructive onPress={close}>Discard</PrimaryButton>
+        </Card> : null}
         {!validDate || !userId ? <Card><AppText>{!validDate ? 'Select a day from the calendar to add a sports session.' : 'Sign in to save a sports session.'}</AppText></Card>
-          : editId ? <SportsWorkoutEditor key={`${userId}:${editId}`} id={editId} userId={userId} />
-          : <SportsWorkoutForm key={`${userId}:${date}`} date={date} userId={userId} />}
+          : editId ? <SportsWorkoutEditor key={`${userId}:${editId}`} id={editId} userId={userId} onDirtyChange={setDirty} />
+          : <SportsWorkoutForm key={`${userId}:${date}`} date={date} userId={userId} onDirtyChange={setDirty} />}
       </ScrollView>
     </KeyboardAvoidingView>
   </SafeAreaView>;
 }
 
 const styles = StyleSheet.create({
+  leave: { gap: 10 },
   screen: { flex: 1 },
   content: { paddingHorizontal: 22, paddingBottom: 40, gap: 14, width: '100%', maxWidth: 680, alignSelf: 'center' },
   back: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', marginBottom: 8 },
