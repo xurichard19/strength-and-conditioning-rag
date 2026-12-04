@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ArrowLeft, Cloud, CloudOff, LogOut, Trash2 } from 'lucide-react-native';
+import { ArrowLeft, Cloud, CloudOff, LogOut, RefreshCw, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -25,11 +25,30 @@ function BackendNotice() {
   return <Card style={styles.info}><AppText weight="semibold">Backend connection is not configured</AppText><AppText tone="secondary" style={styles.infoCopy}>Add the three public environment values described in the mobile README. These values are required for authentication and chat.</AppText></Card>;
 }
 
+/** Syncing happens on its own, so this is a quiet fallback that says when it's done. */
+function SyncNow() {
+  const { colors, notice, refreshLiveData } = useApp();
+  const [state, setState] = useState<'idle' | 'syncing' | 'done'>('idle');
+  const result = state === 'done' ? notice || 'Up to date.' : null;
+  useAnnouncement(result);
+  const sync = async () => {
+    if (state === 'syncing') return;
+    setState('syncing');
+    try { await refreshLiveData(); } finally { setState('done'); }
+  };
+  return <View style={styles.sync}>
+    <SecondaryButton icon={RefreshCw} loading={state === 'syncing'} onPress={() => void sync()}>Sync now</SecondaryButton>
+    <AppText tone="secondary" style={[styles.syncCopy, state === 'done' && notice ? { color: colors.danger } : null]}>
+      {result ?? 'Arcel syncs on its own when you open it.'}
+    </AppText>
+  </View>;
+}
+
 function SignedInActions() {
-  const { refreshLiveData, signOut } = useApp();
+  const { signOut } = useApp();
   return (
     <View style={styles.form}>
-      <PrimaryButton onPress={() => void refreshLiveData()}>Refresh account</PrimaryButton>
+      <SyncNow />
       <SecondaryButton icon={LogOut} onPress={() => void signOut()}>Sign out</SecondaryButton>
       <DeleteAccount />
     </View>
@@ -99,6 +118,8 @@ const styles = StyleSheet.create({
   info: { marginTop: 4 },
   infoCopy: { fontSize: 13, lineHeight: 21, marginTop: 10 },
   form: { gap: 12, marginTop: 16 },
+  sync: { gap: 6 },
+  syncCopy: { fontSize: 12, lineHeight: 17, textAlign: 'center' },
   message: { fontSize: 12, lineHeight: 18 },
   deleteEntry: { marginTop: 24 },
   deleteCard: { gap: 14, marginTop: 24 },

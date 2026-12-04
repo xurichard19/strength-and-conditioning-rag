@@ -16,7 +16,7 @@ test('account deletion sends one DELETE /account and never retries the write', a
   assert.equal(attempts, 1);
 });
 
-function accountScreen(deleteAccount: () => Promise<{ ok: boolean; message?: string }>) {
+function accountScreen(deleteAccount: () => Promise<{ ok: boolean; message?: string }>, app: TestModule = {}) {
   const slots: TestValue[] = []; let cursor = 0;
   const announced: (string | null | undefined)[] = [];
   const Screen = load('screens/account-screen.tsx', {
@@ -34,7 +34,7 @@ function accountScreen(deleteAccount: () => Promise<{ ok: boolean; message?: str
     '@/lib/a11y': { useAnnouncement: (message: string | null) => { announced.push(message); } },
     '@/services/api': { liveApiConfigured: true },
     '@/state/app-context': { useApp: () => ({ colors: { danger: '#B4443C' }, authSession: { user: { id: 'user-a', email: 'a@test.invalid' } },
-      refreshLiveData: async () => {}, signOut: async () => {}, deleteAccount }) },
+      refreshLiveData: async () => {}, signOut: async () => {}, deleteAccount, ...app }) },
   }).default;
   const expand = (node: TestValue): TestValue => {
     if (!node || typeof node !== 'object') return node;
@@ -80,4 +80,17 @@ test('a failed deletion stays on the confirmation with an announced, retryable e
   assert.match(screen.text(), /supabase auth is unavailable/);
   assert.ok(screen.announced.includes('supabase auth is unavailable'));
   assert.equal(screen.find('Delete my account')?.props.loading, false, 'the button is usable again');
+});
+
+test('Sync now is a quiet secondary action that says when it is done', async () => {
+  let syncs = 0;
+  const screen = accountScreen(async () => ({ ok: true }), { refreshLiveData: async () => { syncs++; } });
+  assert.equal(screen.find('Refresh account'), undefined);
+  assert.equal(screen.find('Sync now')?.type, 'secondary');
+  assert.match(screen.text(), /syncs on its own/);
+  await screen.press('Sync now');
+  assert.equal(syncs, 1); assert.match(screen.text(), /Up to date\./); assert.ok(screen.announced.includes('Up to date.'));
+  const failed = accountScreen(async () => ({ ok: true }), { notice: 'Could not load your account.' });
+  await failed.press('Sync now');
+  assert.match(failed.text(), /Could not load your account/); assert.doesNotMatch(failed.text(), /Up to date/);
 });
