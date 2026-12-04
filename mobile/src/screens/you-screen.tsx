@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { CircleUserRound, Palette, RotateCcw, ShieldCheck } from 'lucide-react-native';
+import { CircleHelp, CircleUserRound, Palette, RotateCcw, ShieldCheck } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { PolicyLinks } from '@/components/policy-links';
@@ -45,7 +45,8 @@ export default function YouScreen() {
       <SectionTitle>Settings</SectionTitle>
       <Card style={styles.settingsCard}>
         <DisclosureRow title="Account & sync" icon={CircleUserRound} onPress={() => router.push('/account')} />
-        <DisclosureRow title="Update my training answers" icon={RotateCcw} onPress={() => { router.push('/onboarding?edit=1'); }} last />
+        <DisclosureRow title="Update my training answers" icon={RotateCcw} onPress={() => { router.push('/onboarding?edit=1'); }} />
+        <DisclosureRow title="How Arcel works" icon={CircleHelp} onPress={() => router.push('/help')} last />
       </Card>
       <PolicyLinks />
     </Screen>

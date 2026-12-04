@@ -161,7 +161,7 @@ test('chosen corner follows viewport and dock changes and survives hiding the la
 
 test('launcher hides during authentication, chat, onboarding, forms, recovery, and keyboard entry', () => {
   const f = fixture(); const Launcher = f.load('chat-launcher');
-  for (const page of ['auth', 'onboarding', 'reset-password', 'chat', 'account', 'sports-workout']) {
+  for (const page of ['auth', 'onboarding', 'reset-password', 'chat', 'account', 'help', 'sports-workout']) {
     f.page(page); assert.equal(f.render(Launcher).length, 0);
   }
   f.page('(tabs)'); f.app.accountReady = false; assert.equal(f.render(Launcher).length, 0);
