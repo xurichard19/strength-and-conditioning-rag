@@ -9,7 +9,7 @@ const native: Stubs = { View: 'view', StyleSheet: { create: value => value }, Ke
 const runtime = { jsx, jsxs: jsx };
 const app = { colors: {}, profile: { onboardingComplete: true }, hydrated: true, accountReady: true, authSession: {} };
 
-test('bottom tabs retain Plans and remove Chat', () => {
+test('four bottom tabs: Plans lives inside Calendar, and Chat is not a tab', () => {
   const { default: Tabs } = load('app/(tabs)/_layout.tsx', {
     react, 'react/jsx-runtime': runtime, 'react-native': native,
     'expo-router/js-top-tabs': { TopTabs: { Screen: 'tab' } },
@@ -20,7 +20,9 @@ test('bottom tabs retain Plans and remove Chat', () => {
   });
   const tree = Tabs();
   assert.deepEqual(nodes(tree).filter(node => node.type === 'tab').map(node => node.props.name),
-    ['today', 'week', 'plans', 'progress', 'you']);
+    ['today', 'week', 'progress', 'you']);
+  assert.equal(existsSync(new URL('../../mobile/src/app/(tabs)/plans.tsx', import.meta.url)), false);
+  assert.equal(existsSync(new URL('../../mobile/src/app/plan.tsx', import.meta.url)), true);
   assert.equal(tree.type, 'tab-dock');
   assert.equal(tree.props.value, true);
   assert.equal(tree.props.children.props.screenOptions.swipeEnabled, true);

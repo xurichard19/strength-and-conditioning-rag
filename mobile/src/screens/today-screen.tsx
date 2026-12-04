@@ -112,7 +112,7 @@ export default function TodayScreen() {
     {welcoming ? <Card style={styles.rest}>
       <Check size={26} color={colors.success} strokeWidth={1.8} />
       <AppText accessibilityRole="header" style={styles.restTitle}>You’re all set.</AppText>
-      <AppText tone="secondary" style={[styles.body, styles.restCopy]}>Arcel is building your first three weeks of training from your answers. They’ll appear here, in Calendar and in Plans when they’re ready.</AppText>
+      <AppText tone="secondary" style={[styles.body, styles.restCopy]}>Arcel is building your first three weeks of training from your answers. They’ll appear here and in Calendar when they’re ready.</AppText>
       <SecondaryButton onPress={() => setWelcomeDismissed(true)} style={styles.restAction}>Got it</SecondaryButton>
     </Card> : null}
     <SectionTitle>Today’s training</SectionTitle>

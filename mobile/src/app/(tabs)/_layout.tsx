@@ -1,5 +1,5 @@
 import { TopTabs, type MaterialTopTabBarProps } from 'expo-router/js-top-tabs';
-import { CalendarDays, ChartNoAxesCombined, Layers, Sparkles, UserRound } from 'lucide-react-native';
+import { CalendarDays, ChartNoAxesCombined, Sparkles, UserRound } from 'lucide-react-native';
 import { StyleSheet, type ColorValue } from 'react-native';
 
 import GlassTabBar from '@/components/glass-tab-bar';
@@ -25,7 +25,6 @@ export default function TabsLayout() {
       }}>
         <TopTabs.Screen name="today" options={{ title: 'Today', tabBarIcon: ({ color }: { color: ColorValue }) => <Sparkles color={color} size={24} strokeWidth={2.2} /> }} />
         <TopTabs.Screen name="week" options={{ title: 'Calendar', tabBarIcon: ({ color }: { color: ColorValue }) => <CalendarDays color={color} size={24} strokeWidth={2.2} /> }} />
-        <TopTabs.Screen name="plans" options={{ title: 'Plans', tabBarIcon: ({ color }: { color: ColorValue }) => <Layers color={color} size={24} strokeWidth={2.2} /> }} />
         <TopTabs.Screen name="progress" options={{ title: 'Progress', tabBarIcon: ({ color }: { color: ColorValue }) => <ChartNoAxesCombined color={color} size={24} strokeWidth={2.2} /> }} />
         <TopTabs.Screen name="you" options={{ title: 'You', tabBarIcon: ({ color }: { color: ColorValue }) => <UserRound color={color} size={24} strokeWidth={2.2} /> }} />
       </TopTabs>

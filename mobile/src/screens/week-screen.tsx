@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { Activity, Check, ChevronLeft, ChevronRight, Dumbbell, Ellipsis, Plus, SkipForward } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { Activity, Check, ChevronLeft, ChevronRight, Clock3, Dumbbell, Ellipsis, Layers3, Plus, SkipForward } from 'lucide-react-native';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText, Card, LoadingCard, Screen, SecondaryButton, SectionTitle } from '@/components/ui';
@@ -10,6 +10,7 @@ import { WorkoutDetails } from '@/components/workout-details';
 import type { Palette } from '@/design/tokens';
 import { calendarLabel, calendarRange, calendarTime, monthDates, shiftDays, shiftMonth, weekDates, type CalendarEntry } from '@/lib/calendar';
 import { formatDay, isToday, todayIso } from '@/lib/dates';
+import { backendFor } from '@/services/api';
 import { useApp } from '@/state/app-context';
 import { useCalendarRange } from '@/state/use-calendar-range';
 
@@ -117,6 +118,36 @@ function EntryBadge({ entry, size = 40 }: { entry: CalendarEntry; size?: number 
   </View>;
 }
 
+/** The plan lives with the calendar: how far it reaches, whether Arcel is changing it, and its history one tap away. */
+function PlanLink() {
+  const { colors, authSession } = useApp();
+  const userId = authSession?.user.id ?? null;
+  const [plan, setPlan] = useState<{ through: string | null; adjusting: boolean } | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    let current = true;
+    const api = backendFor(userId);
+    void Promise.all([api.getPlanningSchedule(), api.getPlanningJobs()]).then(([schedule, jobs]) => {
+      if (current) setPlan({ through: schedule?.horizon_end ?? null, adjusting: jobs.some(job => job.status === 'pending' || job.status === 'running') });
+    }).catch(() => { if (current) setPlan(null); });
+    return () => { current = false; };
+  }, [userId]);
+  const status = plan?.adjusting ? 'Arcel is adjusting your plan…'
+    : plan?.through ? `Planned through ${calendarLabel(plan.through, { month: 'short', day: 'numeric' })}` : 'Your plan, updates and history';
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Your plan. ${status}`} accessibilityHint="Opens your plan, what changed and undo"
+    onPress={() => router.push('/plan')} style={({ pressed }) => pressed && styles.pressed}>
+    <Card style={styles.planLink}>
+      {plan?.adjusting ? <Clock3 color={colors.textSecondary} size={20} strokeWidth={1.6} /> : <Layers3 color={colors.tintText} size={20} strokeWidth={1.6} />}
+      <View style={styles.copy}>
+        <AppText weight="medium">Your plan</AppText>
+        <AppText tone="secondary" style={styles.meta}>{status}</AppText>
+      </View>
+      <AppText tone="tint" weight="medium" style={styles.meta}>Plan & history</AppText>
+      <ChevronRight color={colors.tintText} size={17} strokeWidth={1.6} />
+    </Card>
+  </Pressable>;
+}
+
 function SelectedSession({ session, onOpen }: { session: CalendarEntry; onOpen: () => void }) {
   const { colors } = useApp();
   const detail = entryDetails(session);
@@ -203,6 +234,7 @@ export default function WeekScreen() {
 
   return (
     <Screen title="Calendar" subtitle="Your training, in view." onRefresh={refresh} refreshing={loading && Boolean(data)} preview={false}>
+      <PlanLink />
       <View style={styles.toolbar}>
         <View accessibilityRole="tablist" accessibilityLabel="Calendar view" style={[styles.viewSwitch, { borderColor: colors.separator }]}>
           {(['week', 'month'] as const).map((option) => <Pressable key={option} accessibilityRole="tab"
@@ -255,6 +287,7 @@ export default function WeekScreen() {
 }
 
 const styles = StyleSheet.create({
+  planLink: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
   // Skipped stays visible, struck through, so the week still shows what was planned.
   skipped: { textDecorationLine: 'line-through' },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 5 },

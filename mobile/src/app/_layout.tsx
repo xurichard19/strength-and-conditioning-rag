@@ -58,6 +58,7 @@ function Navigation() {
           <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
           <Stack.Screen name="session/[id]" />
           <Stack.Screen name="sports-workout" />
+          <Stack.Screen name="plan" />
           <Stack.Screen name="workout/[id]" options={{ gestureEnabled: false }} />
           <Stack.Screen name="log/[id]" options={{ gestureEnabled: false }} />
           <Stack.Screen name="account" options={{ presentation: 'modal' }} />

@@ -279,9 +279,13 @@ function PlansContent({ userId }: { userId: string }) {
   return <>
     <Screen key={String(timeline)} title={timeline ? 'Plan history' : 'Your plan'} subtitle={timeline ? 'Every adjustment, in one place.' : 'Built around the way you train.'}
       preview={false} onRefresh={refresh} refreshing={loading}>
+      {/* Plans opens from Calendar, so its way back names Calendar; history steps back to the overview first. */}
       {timeline ? <Pressable accessibilityRole="button" accessibilityLabel="Back to plan overview" onPress={() => setTimeline(false)} style={styles.back}>
         <ArrowLeft size={17} color={colors.tintText} /><AppText tone="tint" weight="medium" style={styles.body}>Your plan</AppText>
-      </Pressable> : null}
+      </Pressable> : <Pressable accessibilityRole="button" accessibilityLabel="Back to calendar"
+        onPress={() => { if (router.canGoBack?.()) router.back(); else router.navigate('/(tabs)/week'); }} style={styles.back}>
+        <ArrowLeft size={17} color={colors.tintText} /><AppText tone="tint" weight="medium" style={styles.body}>Calendar</AppText>
+      </Pressable>}
       {undone ? <RedoCard key={undone.change.id} change={undone.change} revision={undone.revision} userId={userId}
         onDone={redone => { setUndone(null); if (redone) void refresh(); }} /> : null}
       {error || overviewError ? <Card style={styles.stack}>

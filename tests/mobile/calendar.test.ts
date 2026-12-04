@@ -127,6 +127,19 @@ function fixture(sessions: TestModule[] = [], state: TestModule = {}, today = '2
   };
 }
 
+test('Calendar carries the plan: how far it reaches, whether Arcel is adjusting it, and a link to plan and history', async () => {
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const screen = fixture([], {}, '2026-01-31', 'week');
+  screen.render(); await settle();
+  assert.match(screen.text(), /Planned through Feb 20/);
+  screen.click('Your plan. Planned through Feb 20');
+  assert.deepEqual(screen.routes, ['/plan']);
+  const busy = fixture([], {}, '2026-01-31', 'week');
+  busy.setPlanning({ jobs: [{ status: 'running' }], schedule: { horizon_end: '2026-02-20' } });
+  busy.render(); await settle();
+  assert.match(busy.text(), /Arcel is adjusting your plan…/);
+});
+
 test('Calendar marks today with a 2px accent ring in both week and month views', () => {
   const screen = fixture([], {}, '2026-01-31', 'week');
   const ringOf = (date: RegExp) => {

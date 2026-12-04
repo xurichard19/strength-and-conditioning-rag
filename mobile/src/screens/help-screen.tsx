@@ -11,7 +11,7 @@ export const helpTopics: { Icon: LucideIcon; title: string; body: string }[] = [
   { Icon: SlidersHorizontal, title: 'Your answers shape the plan',
     body: 'Arcel plans around what you told it during setup: your sport, goals, training days, workout length and equipment. Change them anytime from You → Update my training answers, and Arcel adjusts the weeks ahead.' },
   { Icon: Layers3, title: 'Three weeks at a time',
-    body: 'Arcel plans about three weeks ahead and adds the next week on its own each week. Every update is listed in Plans with what changed, and you can undo the most recent one.' },
+    body: 'Arcel plans about three weeks ahead and adds the next week on its own each week. Every update is listed under Calendar › Plan & history with what changed, and you can undo the most recent one. If you skip a workout, you can ask Arcel to rebalance the rest of your week.' },
   { Icon: CalendarPlus, title: 'Add your sports sessions',
     body: 'Put practices, games and other sessions on your Calendar. When one falls in weeks Arcel has already planned, it adjusts the workouts around it.' },
   { Icon: CheckCircle2, title: 'Mark what you did',
