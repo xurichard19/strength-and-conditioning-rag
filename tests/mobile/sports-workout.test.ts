@@ -17,12 +17,16 @@ test('sports choices follow the requested order, times include midnight, duratio
     ['boxing', 'running', 'swimming', 'tennis', 'basketball', 'football', 'american football']);
   assert.equal(options.sportOptions.find(item => item.value === 'football')?.label, 'Football (soccer)');
   assert.deepEqual(plain(options.intensityOptions.map(item => item.value)), ['easy', 'moderate', 'hard', 'variable']);
-  assert.equal(options.startTimeOptions.length, 48);
+  assert.equal(options.startTimeOptions.length, 96, 'every quarter hour');
   assert.deepEqual(plain(options.startTimeOptions[0]), { label: '12:00 AM', value: '00:00' });
-  assert.deepEqual(plain(options.startTimeOptions[24]), { label: '12:00 PM', value: '12:00' });
-  assert.equal(options.startTimeOptions.at(-1)!.value, '23:30');
+  assert.deepEqual(plain(options.startTimeOptions[1]), { label: '12:15 AM', value: '00:15' });
+  assert.deepEqual(plain(options.startTimeOptions[48]), { label: '12:00 PM', value: '12:00' });
+  assert.equal(options.startTimeOptions.at(-1)!.value, '23:45');
   assert.equal(options.durationOptions[0].value, '5');
-  assert.equal(options.durationOptions.at(-1)!.value, '180');
+  assert.ok(options.durationOptions.some((option: { value: string }) => option.value === '125'), 'older 5-minute values stay valid');
+  assert.deepEqual(plain(options.durationOptions.find((option: { value: string }) => option.value === '90')), { value: '90', label: '1 hr 30 min' });
+  assert.deepEqual(plain(options.durationOptions.at(-1)), { value: '480', label: '8 hr' });
+  assert.equal(options.durationOptions.find((option: { value: string }) => option.value === '195')?.label, '3 hr 15 min');
 });
 
 test('form serialization preserves local dates/times, trims notes, and rejects malformed inputs', () => {

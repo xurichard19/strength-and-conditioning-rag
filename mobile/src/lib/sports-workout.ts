@@ -21,15 +21,22 @@ export function sportChoices(...own: unknown[]) {
 }
 export const intensityOptions = ['Easy', 'Moderate', 'Hard', 'Variable']
   .map(label => ({ label, value: label.toLowerCase() }));
-export const startTimeOptions = Array.from({ length: 48 }, (_, index) => {
-  const hour = Math.floor(index / 2);
-  const minute = index % 2 ? '30' : '00';
+// Quarter-hour start times: sessions often begin at :15 or :45.
+export const startTimeOptions = Array.from({ length: 96 }, (_, index) => {
+  const hour = Math.floor(index / 4);
+  const minute = String(index % 4 * 15).padStart(2, '0');
   return { value: `${String(hour).padStart(2, '0')}:${minute}`, label: `${hour % 12 || 12}:${minute} ${hour < 12 ? 'AM' : 'PM'}` };
 });
-export const durationOptions = Array.from({ length: 36 }, (_, index) => {
-  const minutes = (index + 1) * 5;
-  return { value: String(minutes), label: `${minutes} min` };
-});
+const durationLabel = (minutes: number) => {
+  const hours = Math.floor(minutes / 60); const rest = minutes % 60;
+  return hours ? `${hours} hr${rest ? ` ${rest} min` : ''}` : `${minutes} min`;
+};
+// 5-minute steps up to 3 hours (every value saved before stays valid), then quarter hours up to 8 hours
+// for tournaments, long rides and match days.
+export const durationOptions = [
+  ...Array.from({ length: 36 }, (_, index) => (index + 1) * 5),
+  ...Array.from({ length: 20 }, (_, index) => 180 + (index + 1) * 15),
+].map(minutes => ({ value: String(minutes), label: durationLabel(minutes) }));
 
 /** Reject missing/invalid route dates instead of silently saving a workout on another day. */
 export function validScheduledDate(value: unknown): value is string {
