@@ -1250,6 +1250,17 @@ test('chat starters use the sport chosen in onboarding', async () => {
   assert.ok(screen.find(node => node.props?.accessibilityLabel === 'How do I fit lifting around my tennis training?'));
 });
 
+test('a suggested question goes into the message box to edit, and is never sent on tap', async () => {
+  const f = providerFixture({ getOnboarding: async () => ({ answers: { sport: 'Tennis' }, completed_at: 'now' }) });
+  await f.flush(); await f.value.signIn('a', 'password'); await f.flush();
+  const screen = chatScreenFixture(f);
+  screen.focus(); await f.flush();
+  const question = 'How do I fit lifting around my tennis training?';
+  screen.find(node => node.props?.accessibilityLabel === question).onPress(); await f.flush();
+  assert.equal(screen.composer().draft, question);
+  assert.equal(f.value.chatMessages.length, 0, 'nothing is sent for the user');
+});
+
 test('the message box shows what is left near its 800-character limit', async () => {
   const f = providerFixture();
   await f.flush(); await f.value.signIn('a', 'password'); await f.flush();

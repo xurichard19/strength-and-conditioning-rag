@@ -1,8 +1,8 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Linking from 'expo-linking';
-import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, ChevronRight, Globe2, Maximize2, Menu, MoreHorizontal, Quote, X } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, ChevronRight, Globe2, Maximize2, Menu, MoreHorizontal, PencilLine, Quote, X } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { ActivityIndicator, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui';
@@ -190,8 +190,9 @@ function starterQuestions(sport: unknown): string[] {
   ];
 }
 
-function QuickQuestions({ context, compact }: { context?: string; compact?: boolean }) {
-  const { colors, sendChat, onboardingAnswers } = useApp();
+/** A suggestion goes into the message box to edit or send, like the calendar's suggested questions; it is never sent for you. */
+function QuickQuestions({ compact, onPick }: { compact?: boolean; onPick: (question: string) => void }) {
+  const { colors, onboardingAnswers } = useApp();
   const questions = starterQuestions(onboardingAnswers.sport);
   return (
     <View style={styles.quickArea}>
@@ -201,7 +202,7 @@ function QuickQuestions({ context, compact }: { context?: string; compact?: bool
         <AppText tone="secondary" style={styles.welcomeCopy}>Ask about your week, explore the research, or work through a training decision.</AppText>
       </View>}
       <AppText tone="secondary" weight="medium" style={styles.quickTitle}>START WITH A QUESTION</AppText>
-      <View style={styles.quickList}>{(compact ? questions.slice(0, 2) : questions).map((question) => <Pressable accessibilityRole="button" accessibilityLabel={question} key={question} onPress={() => void sendChat(question, context)} style={({ pressed }) => [styles.quick, { borderColor: colors.controlBorder }, pressed && { backgroundColor: colors.fill }]}><AppText style={styles.quickText}>{question}</AppText><ArrowUpRight color={colors.tintText} size={18} strokeWidth={1.7} /></Pressable>)}</View>
+      <View style={styles.quickList}>{(compact ? questions.slice(0, 2) : questions).map((question) => <Pressable accessibilityRole="button" accessibilityLabel={question} accessibilityHint="Puts this question in the message box to edit or send" key={question} onPress={() => onPick(question)} style={({ pressed }) => [styles.quick, { borderColor: colors.controlBorder }, pressed && { backgroundColor: colors.fill }]}><AppText style={styles.quickText}>{question}</AppText><PencilLine color={colors.tintText} size={18} strokeWidth={1.7} /></Pressable>)}</View>
     </View>
   );
 }
@@ -209,7 +210,9 @@ function QuickQuestions({ context, compact }: { context?: string; compact?: bool
 const MESSAGE_LIMIT = 800;
 const MESSAGE_WARNING = 700;
 
-function Composer({ draft, busy, onChange, onSubmit }: { draft: string; busy: boolean; onChange: (value: string) => void; onSubmit: () => void }) {
+function Composer({ draft, busy, inputRef, onChange, onSubmit }: {
+  draft: string; busy: boolean; inputRef?: RefObject<TextInputInstance | null>; onChange: (value: string) => void; onSubmit: () => void;
+}) {
   const { colors } = useApp();
   const canSend = Boolean(draft.trim()) && !busy;
   // The input stops at the limit silently, so show what's left from 700 characters on.
@@ -218,7 +221,7 @@ function Composer({ draft, busy, onChange, onSubmit }: { draft: string; busy: bo
   return (
     <View style={[styles.composerWrap, { backgroundColor: colors.background }]}>
       <View style={[styles.composer, { backgroundColor: colors.card, borderColor: colors.controlBorder }]}>
-        <TextInput value={draft} onChangeText={onChange} onSubmitEditing={onSubmit} placeholder="Ask a training question…" placeholderTextColor={colors.textTertiary} style={[styles.input, { color: colors.text }]} multiline maxLength={MESSAGE_LIMIT} accessibilityLabel="Message Arcel" />
+        <TextInput ref={inputRef} value={draft} onChangeText={onChange} onSubmitEditing={onSubmit} placeholder="Ask a training question…" placeholderTextColor={colors.textTertiary} style={[styles.input, { color: colors.text }]} multiline maxLength={MESSAGE_LIMIT} accessibilityLabel="Message Arcel" />
         <ChatModeSelector />
         <Pressable accessibilityRole="button" accessibilityLabel="Send message" onPress={onSubmit} disabled={!canSend} style={({ pressed }) => [styles.send, { backgroundColor: canSend ? colors.strong : colors.fillStrong }, pressed && { opacity: 0.75 }]}><ArrowUp color={canSend ? colors.strongText : colors.textTertiary} size={20} strokeWidth={2} /></Pressable>
       </View>
@@ -242,7 +245,7 @@ function ChatHeader({ onMenu, onOptions, compact, onExpand, onClose }: WindowCon
   </View>;
 }
 
-function ChatHistory({ context, compact, onSelectText }: { context?: string; compact?: boolean; onSelectText: (message: ChatMessage) => void }) {
+function ChatHistory({ compact, onSelectText, onPickQuestion }: { compact?: boolean; onSelectText: (message: ChatMessage) => void; onPickQuestion: (question: string) => void }) {
   const { colors, chatMessages, chatBusy, chatLoading, chatError, hasOlderMessages, refreshChat } = useApp();
   const busy = chatBusy || chatLoading;
   useAnnouncement(chatError);
@@ -252,7 +255,7 @@ function ChatHistory({ context, compact, onSelectText }: { context?: string; com
     {chatLoading ? <ActivityIndicator color={colors.tint} /> : null}
     {chatMessages.map((message) => <ChatBubble key={message.id} message={message}
       onSelectText={Platform.OS === 'ios' ? () => onSelectText(message) : undefined} />)}
-    {!chatLoading && !chatError && chatMessages.length === 0 ? <QuickQuestions context={context} compact={compact} /> : null}
+    {!chatLoading && !chatError && chatMessages.length === 0 ? <QuickQuestions compact={compact} onPick={onPickQuestion} /> : null}
   </>;
 }
 
@@ -312,6 +315,8 @@ export default function ChatScreen({ compact, onExpand, onClose }: WindowControl
     setSelection({ text: message.role === 'assistant' ? markdownPlainText(message.text) : message.text,
       userId, conversationId: activeConversationId });
   };
+  const input = useRef<TextInputInstance>(null);
+  const pickQuestion = (question: string) => { changeDraft(question); input.current?.focus(); };
   const submit = () => { if (!draft.trim() || busy) return; const message = draft; following.current = true; changeDraft(''); void sendChat(message, context); };
 
   return (
@@ -326,9 +331,9 @@ export default function ChatScreen({ compact, onExpand, onClose }: WindowControl
           onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
             following.current = contentSize.height - layoutMeasurement.height - contentOffset.y <= 96;
           }}>
-          <ChatHistory context={context} compact={compact} onSelectText={selectText} />
+          <ChatHistory compact={compact} onSelectText={selectText} onPickQuestion={pickQuestion} />
         </ScrollView>
-        <Composer draft={draft} busy={busy} onChange={changeDraft} onSubmit={submit} />
+        <Composer draft={draft} busy={busy} inputRef={input} onChange={changeDraft} onSubmit={submit} />
     </View>
   );
 }
