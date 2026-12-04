@@ -63,7 +63,7 @@ export function DurationWheel({ minutes, onChange }: DurationWheelProps) {
             return <div key={value} onClick={() => { select(value); scroll.current?.focus({ preventScroll: true }); }}
               style={{ height: ROW_HEIGHT, display: 'flex', alignItems: 'center', justifyContent: 'center',
                 scrollSnapAlign: 'center', cursor: 'pointer', userSelect: 'none' }}>
-              <span style={{ fontFamily: value === selected ? fonts.semibold : fonts.regular, fontSize: 24, lineHeight: '32px',
+              <span style={{ fontFamily: value === selected ? fonts.medium : fonts.regular, fontSize: 24, lineHeight: '32px',
                 fontVariantNumeric: 'tabular-nums', color: value === selected ? colors.tintText : colors.textSecondary,
                 opacity: distance > 1 ? 0.35 : distance === 1 ? 0.65 : 1,
                 transform: `scale(${distance > 1 ? 0.82 : distance === 1 ? 0.92 : 1})` }}>{formatSessionDuration(value)}</span>

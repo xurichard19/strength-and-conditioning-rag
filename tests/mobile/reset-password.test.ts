@@ -16,7 +16,6 @@ function resetScreen(passwordRecovery = true) {
       TextInput: 'input', View: 'view', StyleSheet: { create: (styles: TestModule) => styles } },
     'react-native-safe-area-context': { SafeAreaView: 'safe' },
     '@/components/ui': { AppText: 'text', PrimaryButton: 'primary', SecondaryButton: 'secondary' },
-    '@/design/tokens': { fonts: {}, radius: {} },
     '@/lib/a11y': { useAnnouncement: () => {} },
     '@/state/app-context': { useApp: () => ({ colors: {}, passwordRecovery, updatePassword: async () => ({ ok: true }) }) },
   }).default;

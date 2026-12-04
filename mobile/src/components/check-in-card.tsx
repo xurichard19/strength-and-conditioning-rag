@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Card, ChoiceChip, PrimaryButton, SecondaryButton } from '@/components/ui';
+import { space, typography } from '@/design/tokens';
 import { announce } from '@/lib/a11y';
 import { CHECK_INS, checkInKey, checkInWindow, type CheckInKind } from '@/lib/check-in';
 import { errorMessage } from '@/lib/errors';
@@ -66,8 +67,8 @@ export function CheckInCard({ userId, today, onRequested }: { userId: string; to
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 12, padding: 18 },
-  title: { fontSize: 16, lineHeight: 22 },
-  body: { fontSize: 14, lineHeight: 21 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  card: { gap: space.md, padding: space.lg },
+  title: typography.body,
+  body: typography.body,
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

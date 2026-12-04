@@ -88,7 +88,10 @@ function fixture(sessions: TestModule[] = [], state: TestModule = {}, today = '2
       AppState: { addEventListener: (_, fn) => { events.add(fn); return { remove: () => events.delete(fn) }; } } },
     'expo-router': { router: { push: (path: TestValue) => routes.push(path) }, useLocalSearchParams: () => params },
     'lucide-react-native': { Check: 'check', ChevronLeft: 'left', ChevronRight: 'right', Clock3: 'clock' },
-    '@/components/ui': { AppText: 'text', Card: 'card', LoadingCard: 'loading-card', Screen: 'screen', SectionTitle: 'heading', SecondaryButton: 'retry', PrimaryButton: 'primary' },
+    '@/components/ui': { AppText: 'text', Card: 'card', LoadingCard: 'loading-card', Screen: 'screen', SectionTitle: 'heading', SecondaryButton: 'retry', PrimaryButton: 'primary',
+      // The real EmptyState is a card with a title, body and one secondary action; the stub keeps that shape.
+      EmptyState: ({ title, children, action }: TestValue) => jsx('card', { children: [jsx('text', { children: title }), jsx('text', { children }),
+        action ? jsx('retry', { children: action.label, onPress: action.onPress }) : null] }) },
     '@/components/calendar-day-actions': { CalendarDayActions: 'day-actions' },
     '@/components/sports-workout-details': { SportsWorkoutDetails: 'sport-details' },
     '@/components/check-in-card': { CheckInCard: 'check-in' },
@@ -303,7 +306,7 @@ test('week/month switching preserves selection, month navigation and Today work 
   assert.equal(screen.find('Week view')!.props['aria-selected'], true);
   screen.click('Month view');
   assert.match(screen.text(), /January 2026/);
-  assert.match(screen.text(), /No workouts planned for this day/);
+  assert.match(screen.text(), /Nothing planned for this day/);
   screen.click('Next month');
   assert.match(screen.text(), /February 2026/);
   assert.equal(screen.find('Saturday, February 28, 2026. No workouts planned')!.props.accessibilityState.selected, true);
@@ -437,7 +440,7 @@ test('multiple same-day sessions appear in the agenda and adjacent-month selecti
   screen.click('Wednesday, December 31, 2025. Workouts not loaded');
   assert.match(screen.text(), /December 2025/);
   assert.equal(screen.find('Wednesday, December 31, 2025. No workouts planned')!.props.accessibilityState.selected, true);
-  assert.match(screen.text(), /No workouts planned for this day/);
+  assert.match(screen.text(), /Nothing planned for this day/);
   assert.equal(screen.routes.length, 0); // Selecting a date never starts a workout or a plan.
   screen.click('Go to today');
   screen.click('Week view');

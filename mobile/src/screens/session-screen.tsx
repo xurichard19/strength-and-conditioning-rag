@@ -42,7 +42,7 @@ export default function SessionScreen() {
       {session.receipt ? (
         <Card style={styles.receipt}>
           <ShieldCheck color={colors.success} size={20} />
-          <View style={styles.copy}><AppText weight="semibold">What changed</AppText><AppText tone="secondary" style={styles.detail}>{session.receipt.summary}</AppText></View>
+          <View style={styles.copy}><AppText weight="medium">What changed</AppText><AppText tone="secondary" style={styles.detail}>{session.receipt.summary}</AppText></View>
         </Card>
       ) : null}
       <PrimaryButton onPress={() => router.push(`/workout/${session.id}`)} disabled={session.status === 'done'}>{session.status === 'done' ? 'Session complete' : 'Start session'}</PrimaryButton>

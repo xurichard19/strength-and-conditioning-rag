@@ -90,7 +90,6 @@ function logger({ draft = null as string | null, failSave = 0 } = {}) {
       AppState: { addEventListener: () => ({ remove() {} }) }, BackHandler: { addEventListener: () => ({ remove() {} }) } },
     'react-native-safe-area-context': { SafeAreaView: 'safe' },
     '@/components/ui': { AppText: 'text', Card: 'card', ChoiceChip: 'chip', PrimaryButton: 'primary', SecondaryButton: 'secondary' },
-    '@/design/tokens': { fonts: {} },
     '@/lib/a11y': { announce: (message: string) => spoken.push(message), useAnnouncement() {} },
     '@/lib/errors': { errorMessage: (_: unknown, fallback: string) => fallback },
     '@/lib/workout-log': log,

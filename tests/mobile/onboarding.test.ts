@@ -119,7 +119,6 @@ test('native duration wheel snaps swipes, bounds both ends, and supports accessi
     'react/jsx-runtime': { jsx, jsxs: jsx },
     'react-native': { Pressable: 'button', ScrollView: 'scroll', View: 'view', StyleSheet: { create: value => value } },
     '@/components/ui': { AppText: 'text' },
-    '@/design/tokens': { radius: {} },
     '@/state/app-context': { useApp: () => ({ colors: {} }) },
     '@/lib/session-duration': { ...sessionDuration, SESSION_DURATIONS: [...sessionDuration.SESSION_DURATIONS] },
   });
@@ -234,7 +233,6 @@ function fixture(editing = false, savedAnswers: Answers = {}) {
     '@/components/balance-slider': { BalanceSlider: 'slider' },
     '@/components/duration-wheel': { DurationWheel: 'duration-wheel' },
     '@/components/ui': { AppText: 'text', Card: 'card', PrimaryButton: 'primary', SecondaryButton: 'secondary' },
-    '@/design/tokens': { fonts: {}, radius: {}, shadow: {} },
     '@/lib/onboarding': { ...onboarding, TRAINING_DAYS: [...onboarding.TRAINING_DAYS], SPORTS: [...onboarding.SPORTS], QUESTION_IDS: [...onboarding.QUESTION_IDS] },
     '@/lib/session-duration': { ...sessionDuration, SESSION_DURATIONS: [...sessionDuration.SESSION_DURATIONS] },
     '@/lib/a11y': { useAnnouncement: () => {} },

@@ -29,7 +29,6 @@ function fixture(initialState = 'active') {
     'react-native': { AppState: appState, View: 'view', Platform: { OS: 'ios' }, StyleSheet: { create: value => value } },
     'react-native-safe-area-context': { SafeAreaView: 'safe' },
     '@/components/ui': { AppText: 'text' },
-    '@/design/tokens': { fonts: {}, radius: {} },
     '@/state/app-context': { useApp: () => ({ colors: {}, sessions: [{ id: 'session', title: 'Workout', exercises: [] }] }) },
   }, {
     Date: { now: () => now },

@@ -7,7 +7,7 @@ import { AppState, BackHandler, KeyboardAvoidingView, Platform, Pressable, Scrol
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText, Card, ChoiceChip, PrimaryButton, SecondaryButton } from '@/components/ui';
-import { fonts } from '@/design/tokens';
+import { eyebrow, radius, space, touch, typography, weights } from '@/design/tokens';
 import { announce, useAnnouncement } from '@/lib/a11y';
 import { errorMessage } from '@/lib/errors';
 import {
@@ -123,7 +123,7 @@ export default function LogWorkoutScreen() {
         <Timer />
       </View>
       <View style={[styles.progress, { backgroundColor: colors.fillStrong }]}>
-        <View style={[styles.progressFill, { backgroundColor: colors.tint, width: `${counts.total ? (counts.done / counts.total) * 100 : 0}%` }]} />
+        <View style={[styles.progressFill, { backgroundColor: colors.success, width: `${counts.total ? (counts.done / counts.total) * 100 : 0}%` }]} />
       </View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         {loadError ? <Card style={styles.gap}>
@@ -235,31 +235,32 @@ function NumberInput({ label, value, integer, onChange }: { label: string; value
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: { minHeight: 72, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  header: { minHeight: 72, paddingHorizontal: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
+  close: { width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center' },
   grow: { flex: 1, minWidth: 0 },
-  headerTitle: { fontSize: 16, lineHeight: 22 },
-  headerSub: { fontSize: 12, lineHeight: 17, marginTop: 2 },
-  timer: { minHeight: 34, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11 },
-  timerText: { fontSize: 12, fontVariant: ['tabular-nums'] },
+  headerTitle: typography.heading,
+  headerSub: { ...typography.caption, marginTop: 2 },
+  timer: { minHeight: 32, borderRadius: radius.capsule, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md },
+  timerText: { ...typography.caption, fontVariant: ['tabular-nums'] },
   progress: { height: 3 },
   progressFill: { height: 3 },
-  content: { padding: 20, paddingBottom: 40, gap: 14, width: '100%', maxWidth: 680, alignSelf: 'center' },
-  gap: { gap: 12 },
-  body: { fontSize: 14, lineHeight: 21 },
-  expanded: { paddingTop: 14 },
-  exerciseHeader: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 11 },
+  content: { padding: space.xl, paddingBottom: space.xxxl, gap: space.md, width: '100%', maxWidth: 680, alignSelf: 'center' },
+  gap: { gap: space.md },
+  body: typography.body,
+  expanded: { paddingTop: space.md },
+  exerciseHeader: { minHeight: touch.control, flexDirection: 'row', alignItems: 'center', gap: space.md },
   number: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  numberText: { fontSize: 11, fontVariant: ['tabular-nums'] },
-  exerciseTitle: { fontSize: 17, lineHeight: 23 },
-  caption: { fontSize: 12, lineHeight: 18 },
-  setRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
-  setNumber: { width: 26, textAlign: 'center', fontSize: 12 },
-  heading: { flex: 1, textAlign: 'center', fontSize: 11, letterSpacing: 0.6, textTransform: 'uppercase' },
+  numberText: { ...typography.caption, fontVariant: ['tabular-nums'] },
+  exerciseTitle: typography.body,
+  caption: typography.caption,
+  setRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.sm },
+  setNumber: { ...typography.caption, width: space.xl, textAlign: 'center' },
+  heading: { ...eyebrow, flex: 1, textAlign: 'center' },
   tickSpace: { width: 52 },
-  input: { flex: 1, minWidth: 0, height: 48, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, textAlign: 'center', fontFamily: fonts.medium, fontSize: 17, fontVariant: ['tabular-nums'] },
-  tick: { width: 52, height: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  effort: { gap: 8, marginTop: 8 },
-  chips: { flexDirection: 'row', gap: 6 },
-  chip: { flex: 1, minHeight: 44 },
+  input: { ...typography.heading, flex: 1, minWidth: 0, height: touch.control, borderRadius: radius.segment, borderWidth: StyleSheet.hairlineWidth,
+    textAlign: 'center', fontFamily: weights.medium, fontVariant: ['tabular-nums'] },
+  tick: { width: 52, height: touch.control, borderRadius: radius.segment, alignItems: 'center', justifyContent: 'center' },
+  effort: { gap: space.sm, marginTop: space.sm },
+  chips: { flexDirection: 'row', gap: space.sm },
+  chip: { flex: 1, minHeight: touch.min },
 });

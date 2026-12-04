@@ -35,5 +35,5 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   bar: { height: 64, backgroundColor: 'transparent', elevation: 0, shadowOpacity: 0 },
   item: { height: 64, paddingVertical: 8, paddingHorizontal: 0 },
-  label: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 15, letterSpacing: 0, textTransform: 'none' },
+  label: { fontFamily: fonts.medium, fontSize: 11, lineHeight: 15, letterSpacing: 0, textTransform: 'none' },
 });

@@ -140,7 +140,7 @@ function ExerciseSetRow({ exercise, setIndex, onUpdateSet }: Pick<ExerciseCardPr
 }
 
 function EffortPicker({ exercise, onEffort }: Pick<ExerciseCardProps, 'exercise' | 'onEffort'>) {
-  return <View style={styles.effort}><AppText weight="semibold">How did that feel?</AppText><View style={styles.effortOptions}>{effortOptions.map((option) => <ChoiceChip key={option.value} label={option.label} selected={exercise.effort === option.value} onPress={() => onEffort(option.value)} style={styles.effortChip} />)}</View></View>;
+  return <View style={styles.effort}><AppText weight="medium">How did that feel?</AppText><View style={styles.effortOptions}>{effortOptions.map((option) => <ChoiceChip key={option.value} label={option.label} selected={exercise.effort === option.value} onPress={() => onEffort(option.value)} style={styles.effortChip} />)}</View></View>;
 }
 
 function ExerciseUtilities({ exercise, onSkip }: Pick<ExerciseCardProps, 'exercise' | 'onSkip'>) {

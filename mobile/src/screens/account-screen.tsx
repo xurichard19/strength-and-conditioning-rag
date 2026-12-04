@@ -15,14 +15,14 @@ function ConnectionStatus() {
   return (
     <Card style={styles.statusCard}>
       <View style={[styles.cloud, { borderColor: colors.separator }]}>{connected ? <Cloud color={colors.tint} size={23} strokeWidth={1.5} /> : <CloudOff color={colors.textSecondary} size={23} strokeWidth={1.5} />}</View>
-      <View style={styles.copy}><AppText weight="semibold">{connected ? 'Signed in' : 'Not signed in'}</AppText><AppText tone="secondary" style={styles.statusCopy}>{connected ? authSession?.user.email : 'Sign in to access your account.'}</AppText></View>
+      <View style={styles.copy}><AppText weight="medium">{connected ? 'Signed in' : 'Not signed in'}</AppText><AppText tone="secondary" style={styles.statusCopy}>{connected ? authSession?.user.email : 'Sign in to access your account.'}</AppText></View>
     </Card>
   );
 }
 
 function BackendNotice() {
   if (liveApiConfigured) return null;
-  return <Card style={styles.info}><AppText weight="semibold">Backend connection is not configured</AppText><AppText tone="secondary" style={styles.infoCopy}>Add the three public environment values described in the mobile README. These values are required for authentication and chat.</AppText></Card>;
+  return <Card style={styles.info}><AppText weight="medium">Backend connection is not configured</AppText><AppText tone="secondary" style={styles.infoCopy}>Add the three public environment values described in the mobile README. These values are required for authentication and chat.</AppText></Card>;
 }
 
 /** Syncing happens on its own, so this is a quiet fallback that says when it's done. */
@@ -74,7 +74,7 @@ function DeleteAccount() {
   }
   return (
     <Card style={styles.deleteCard}>
-      <AppText accessibilityRole="header" weight="semibold" style={styles.deleteTitle}>Delete your account?</AppText>
+      <AppText accessibilityRole="header" weight="medium" style={styles.deleteTitle}>Delete your account?</AppText>
       <AppText tone="secondary" style={styles.infoCopy}>This permanently deletes your account, training plan, workouts, chat history, and onboarding answers. This cannot be undone.</AppText>
       {error ? <AppText accessibilityRole="alert" style={[styles.message, { color: colors.danger }]}>{error}</AppText> : null}
       <PrimaryButton destructive loading={busy} onPress={() => void remove()}>Delete my account</PrimaryButton>

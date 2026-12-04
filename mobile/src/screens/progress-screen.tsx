@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
-import { AppText, Card, LoadingCard, Screen, SecondaryButton, SectionTitle } from '@/components/ui';
+import { AppText, Card, EmptyState, LoadingCard, Screen, SecondaryButton, SectionTitle } from '@/components/ui';
+import { space, typography } from '@/design/tokens';
 import { calendarLabel } from '@/lib/calendar';
 import { todayIso } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
@@ -85,7 +86,7 @@ export default function ProgressScreen() {
           {week.sports ? <AppText tone="secondary" style={styles.caption}>{`${week.sports} sports ${week.sports === 1 ? 'session' : 'sessions'} · ${week.sportMinutes} min`}</AppText> : null}
         </View>
         <View style={styles.streak} accessibilityLabel={`${progress.streak} ${progress.streak === 1 ? 'week' : 'weeks'} in a row with training done`}>
-          <Flame color={colors.tint} size={20} strokeWidth={1.6} />
+          <Flame color={colors.textPrimary} size={20} strokeWidth={1.6} />
           <AppText style={styles.big}>{String(progress.streak)}</AppText>
           <AppText tone="secondary" style={styles.caption}>{progress.streak === 1 ? 'week in a row' : 'weeks in a row'}</AppText>
         </View>
@@ -117,18 +118,15 @@ export default function ProgressScreen() {
       {progress.bests.length ? progress.bests.map(best => <Card key={best.label} style={styles.gap}>
         <View style={styles.row}>
           <Dumbbell color={colors.strength} size={18} strokeWidth={1.6} />
-          <AppText weight="medium" style={styles.copy}>{best.label}</AppText>
+          <AppText weight="medium" style={[styles.body, styles.copy]}>{best.label}</AppText>
           <TrendingUp color={colors.textTertiary} size={16} strokeWidth={1.6} />
         </View>
         <AppText style={styles.big}>{`${best.latest} ${best.unit}`}</AppText>
         <AppText tone="secondary" style={styles.caption}>{best.series.length > 1 ? `from ${best.first} ${best.unit} · ${best.sessions} sessions logged` : 'First session logged. Your trend builds from here.'}</AppText>
         <Trend best={best} />
-      </Card>) : <Card style={styles.empty}>
-        <TrendingUp color={colors.textSecondary} size={26} strokeWidth={1.5} />
-        <AppText style={styles.emptyTitle}>Log a workout to see your trends.</AppText>
-        <AppText tone="secondary" style={styles.emptyCopy}>Tap Start workout on Today and tick your sets. Your heaviest sets, longest holds and best distances show up here.</AppText>
-        <SecondaryButton onPress={() => router.navigate('/(tabs)/today')} style={styles.stretch}>Go to Today</SecondaryButton>
-      </Card>}
+      </Card>) : <EmptyState icon={TrendingUp} title="Log a workout to see your trends." action={{ label: 'Go to Today', onPress: () => router.navigate('/(tabs)/today') }}>
+        Tap Start workout on Today and tick your sets. Your heaviest sets, longest holds and best distances show up here.
+      </EmptyState>}
 
       <SectionTitle>Share</SectionTitle>
       <Card style={styles.gap}>
@@ -141,25 +139,21 @@ export default function ProgressScreen() {
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  copy: { flex: 1, gap: 3 },
-  big: { fontSize: 30, lineHeight: 38, letterSpacing: -0.8, fontVariant: ['tabular-nums'] },
-  caption: { fontSize: 12, lineHeight: 18 },
-  body: { fontSize: 14, lineHeight: 21 },
+  gap: { gap: space.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  copy: { flex: 1, gap: space.xs },
+  big: { ...typography.heading, fontVariant: ['tabular-nums'] },
+  caption: typography.caption,
+  body: typography.body,
   streak: { alignItems: 'center', minWidth: 96, gap: 2 },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginBottom: 14 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg, marginBottom: space.md },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
-  chart: { height: 104, flexDirection: 'row', alignItems: 'flex-end', gap: 4, marginBottom: 14 },
-  column: { flex: 1, alignItems: 'center', gap: 5 },
+  chart: { height: 104, flexDirection: 'row', alignItems: 'flex-end', gap: space.xs, marginBottom: space.md },
+  column: { flex: 1, alignItems: 'center', gap: space.xs },
   bars: { height: 76, flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   bar: { width: 7, borderRadius: 2, overflow: 'hidden', justifyContent: 'flex-end' },
   planned: { borderWidth: 1 },
   fill: { width: '100%' },
-  weekLabel: { fontSize: 10, lineHeight: 14, fontVariant: ['tabular-nums'] },
-  empty: { alignItems: 'center', gap: 12, paddingVertical: 28 },
-  emptyTitle: { fontSize: 20, lineHeight: 26, letterSpacing: -0.3, textAlign: 'center' },
-  emptyCopy: { fontSize: 14, lineHeight: 22, textAlign: 'center' },
-  stretch: { alignSelf: 'stretch' },
+  weekLabel: { ...typography.caption, fontVariant: ['tabular-nums'] },
 });

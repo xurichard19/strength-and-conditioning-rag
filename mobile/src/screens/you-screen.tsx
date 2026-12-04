@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { PolicyLinks } from '@/components/policy-links';
 import { AppText, Card, ChoiceChip, DisclosureRow, Screen, SectionTitle } from '@/components/ui';
-import type { ThemeMode } from '@/design/tokens';
+import { eyebrow, space, typography, type ThemeMode } from '@/design/tokens';
 import { onboardingNotes } from '@/lib/onboarding';
 import { useApp } from '@/state/app-context';
 
@@ -17,13 +17,13 @@ export default function YouScreen() {
       {/* "Your plan" lives under Calendar › Plan & history; this card shows the answers that shape it. */}
       <SectionTitle>Your preferences</SectionTitle>
       <Card>
-        <AppText style={styles.planTitle}>{profile.goal}</AppText>
+        <AppText weight="medium" style={styles.planTitle}>{profile.goal}</AppText>
         <View style={styles.planFacts}>
           <View style={styles.fact}><AppText style={styles.factNumber}>{profile.daysPerWeek}</AppText><AppText tone="secondary" style={styles.factLabel}>days / week</AppText></View>
           <View style={[styles.fact, styles.factDivider, { borderLeftColor: colors.separator }]}><AppText style={styles.factNumber}>{profile.sessionMinutes}</AppText><AppText tone="secondary" style={styles.factLabel}>minutes</AppText></View>
           <View style={[styles.fact, styles.factDivider, { borderLeftColor: colors.separator }]}><AppText weight="medium" style={styles.factEquipment}>{profile.equipment}</AppText><AppText tone="secondary" style={styles.factLabel}>equipment</AppText></View>
         </View>
-        <View style={[styles.days, { borderTopColor: colors.separator }]}>{profile.trainingDays.map((day) => <View key={day} style={styles.day}><View style={[styles.dayDot, { backgroundColor: colors.tint }]} /><AppText tone="secondary" style={styles.dayText}>{day}</AppText></View>)}</View>
+        <View style={[styles.days, { borderTopColor: colors.separator }]}>{profile.trainingDays.map((day) => <View key={day} style={styles.day}><View style={[styles.dayDot, { backgroundColor: colors.textTertiary }]} /><AppText tone="secondary" style={styles.dayText}>{day}</AppText></View>)}</View>
       </Card>
 
       <SectionTitle>Appearance</SectionTitle>
@@ -54,23 +54,23 @@ export default function YouScreen() {
 }
 
 const styles = StyleSheet.create({
-  planTitle: { fontSize: 27, lineHeight: 33, letterSpacing: -0.8 },
-  planFacts: { marginTop: 24, flexDirection: 'row' },
-  fact: { flex: 1, minHeight: 60, justifyContent: 'space-between', gap: 6 },
-  factDivider: { borderLeftWidth: StyleSheet.hairlineWidth, paddingLeft: 16 },
-  factNumber: { fontSize: 29, lineHeight: 33, letterSpacing: -1, fontVariant: ['tabular-nums'] },
-  factEquipment: { fontSize: 15, lineHeight: 21, paddingTop: 5 },
-  factLabel: { fontSize: 11, lineHeight: 16, letterSpacing: 0.35 },
-  days: { flexDirection: 'row', gap: 14, marginTop: 22, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, flexWrap: 'wrap' },
-  day: { flexDirection: 'row', gap: 5, alignItems: 'center', minHeight: 20 },
+  planTitle: typography.heading,
+  planFacts: { marginTop: space.xl, flexDirection: 'row' },
+  fact: { flex: 1, minHeight: 56, justifyContent: 'space-between', gap: space.xs },
+  factDivider: { borderLeftWidth: StyleSheet.hairlineWidth, paddingLeft: space.lg },
+  factNumber: { ...typography.heading, fontVariant: ['tabular-nums'] },
+  factEquipment: { ...typography.body, paddingTop: space.xs },
+  factLabel: typography.caption,
+  days: { flexDirection: 'row', gap: space.md, marginTop: space.xl, paddingTop: space.lg, borderTopWidth: StyleSheet.hairlineWidth, flexWrap: 'wrap' },
+  day: { flexDirection: 'row', gap: space.xs, alignItems: 'center', minHeight: 20 },
   dayDot: { width: 4, height: 4, borderRadius: 2 },
-  dayText: { fontSize: 11, lineHeight: 16 },
-  appearanceHeader: { flexDirection: 'row', gap: 9, alignItems: 'center', marginBottom: 18 },
-  themeRow: { flexDirection: 'row', gap: 8 },
+  dayText: { ...eyebrow, letterSpacing: 0.4, textTransform: 'none' },
+  appearanceHeader: { flexDirection: 'row', gap: space.sm, alignItems: 'center', marginBottom: space.lg },
+  themeRow: { flexDirection: 'row', gap: space.sm },
   themeChip: { flex: 1 },
-  notesCard: { paddingVertical: 4 },
-  note: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 18 },
+  notesCard: { paddingVertical: space.xs },
+  note: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: space.lg },
   copy: { flex: 1 },
-  noteText: { fontSize: 14, lineHeight: 22 },
+  noteText: typography.body,
   settingsCard: { paddingVertical: 0 },
 });

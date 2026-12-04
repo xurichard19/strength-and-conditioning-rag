@@ -6,7 +6,8 @@ import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { CheckInCard } from '@/components/check-in-card';
 import { SportsWorkoutDetails } from '@/components/sports-workout-details';
 import { WorkoutDetails } from '@/components/workout-details';
-import { AppText, Card, LoadingCard, PrimaryButton, Screen, SecondaryButton, SectionTitle } from '@/components/ui';
+import { AppText, Card, EmptyState, LoadingCard, PrimaryButton, Screen, SecondaryButton, SectionTitle } from '@/components/ui';
+import { eyebrow, space, typography } from '@/design/tokens';
 import { calendarLabel, calendarTime, shiftDays, type CalendarEntry } from '@/lib/calendar';
 import { todayIso } from '@/lib/dates';
 import { backendFor } from '@/services/api';
@@ -45,7 +46,7 @@ function DailyWorkout({ session, onOpen }: { session: CalendarEntry; onOpen: () 
     <View style={styles.row}>
       <View style={styles.copy}>
         <AppText tone="secondary" weight="medium" style={styles.eyebrow}>{started ? 'Workout in progress' : 'Planned workout'}</AppText>
-        <AppText style={styles.title}>{session.title}</AppText>
+        <AppText weight="medium" style={styles.title}>{session.title}</AppText>
       </View>
       {badge}
     </View>
@@ -112,12 +113,9 @@ export default function TodayScreen() {
   return <Screen title="Today" subtitle={calendarLabel(today, { weekday: 'long', month: 'long', day: 'numeric' })}
     // The first load shows a placeholder card instead; the dimming shade is only for refreshing what's already shown.
     onRefresh={refresh} refreshing={loading && Boolean(data)} preview={false}>
-    {welcoming ? <Card style={styles.rest}>
-      <Check size={26} color={colors.success} strokeWidth={1.8} />
-      <AppText accessibilityRole="header" style={styles.restTitle}>You’re all set.</AppText>
-      <AppText tone="secondary" style={[styles.body, styles.restCopy]}>Arcel is building your first three weeks of training from your answers. They’ll appear here and in Calendar when they’re ready.</AppText>
-      <SecondaryButton onPress={() => setWelcomeDismissed(true)} style={styles.restAction}>Got it</SecondaryButton>
-    </Card> : null}
+    {welcoming ? <EmptyState icon={Check} title="You’re all set." action={{ label: 'Got it', onPress: () => setWelcomeDismissed(true) }}>
+      Arcel is building your first three weeks of training from your answers. They’ll appear here and in Calendar when they’re ready.
+    </EmptyState> : null}
     <SectionTitle>Today’s training</SectionTitle>
     {error ? <Card style={styles.session}>
       <AppText style={{ color: colors.danger }}>{error}</AppText>
@@ -133,17 +131,12 @@ export default function TodayScreen() {
       </View>
     </Card> : null}
     {sessions.map(session => <DailyWorkout key={`${session.kind}:${session.id}`} session={session} onOpen={() => open(session)} />)}
-    {empty && planBuilding && !welcoming ? <Card style={styles.rest}>
-      <Clock3 size={26} color={colors.textSecondary} strokeWidth={1.5} />
-      <AppText style={styles.restTitle}>{planBuilding === 'first' ? 'Your plan is being built.' : 'Arcel is updating your plan.'}</AppText>
-      <AppText tone="secondary" style={[styles.body, styles.restCopy]}>Workouts will appear here when it’s ready. Pull down to check.</AppText>
-    </Card> : null}
-    {empty && !planBuilding && !welcoming ? <Card style={styles.rest}>
-      <Moon size={26} color={colors.textSecondary} strokeWidth={1.5} />
-      <AppText style={styles.restTitle}>No workout today.</AppText>
-      <AppText tone="secondary" style={[styles.body, styles.restCopy]}>Take it easy, or ask Arcel how to make the most of the day.</AppText>
-      <SecondaryButton onPress={() => router.push('/chat')} style={styles.restAction}>Ask Arcel</SecondaryButton>
-    </Card> : null}
+    {empty && planBuilding && !welcoming ? <EmptyState icon={Clock3} title={planBuilding === 'first' ? 'Your plan is being built.' : 'Arcel is updating your plan.'}>
+      Workouts will appear here when it’s ready. Pull down to check.
+    </EmptyState> : null}
+    {empty && !planBuilding && !welcoming ? <EmptyState icon={Moon} title="No workout today." action={{ label: 'Ask Arcel', onPress: () => router.push('/chat') }}>
+      Take it easy, or ask Arcel how to make the most of the day.
+    </EmptyState> : null}
     {loaded && ownerId && !welcoming ? <CheckInCard key={`${ownerId}:${today}`} userId={ownerId} today={today} onRequested={() => setJobCheck(value => value + 1)} /> : null}
     {data && !welcoming ? <SecondaryButton icon={Plus} accessibilityHint="Records a game, practice or session you've already done today"
       onPress={() => router.push({ pathname: '/sports-workout', params: { date: today, log: '1' } })}>Log a session you did</SecondaryButton> : null}
@@ -154,23 +147,19 @@ export default function TodayScreen() {
 }
 
 const styles = StyleSheet.create({
-  session: { gap: 16, padding: 20 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  copy: { flex: 1, minWidth: 0, gap: 5 },
+  session: { gap: space.md, padding: space.xl },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  copy: { flex: 1, minWidth: 0, gap: space.xs },
   badge: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  eyebrow: { fontSize: 11, lineHeight: 16, letterSpacing: 1.1, textTransform: 'uppercase' },
-  title: { fontSize: 27, lineHeight: 34, letterSpacing: -0.7 },
-  body: { fontSize: 14, lineHeight: 22 },
-  caption: { fontSize: 12, lineHeight: 18 },
-  exercises: { gap: 12, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth },
-  number: { width: 22, fontSize: 11, fontVariant: ['tabular-nums'] },
-  adjusting: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18 },
-  compact: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18 },
-  compactTitle: { fontSize: 16, lineHeight: 22 },
-  rest: { alignItems: 'center', gap: 12, paddingVertical: 30 },
-  restTitle: { fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
-  restCopy: { textAlign: 'center' },
-  restAction: { alignSelf: 'stretch', marginTop: 4 },
+  eyebrow,
+  title: typography.heading,
+  body: typography.body,
+  caption: typography.caption,
+  exercises: { gap: space.sm, paddingTop: space.lg, borderTopWidth: StyleSheet.hairlineWidth },
+  number: { ...typography.caption, width: space.xl, fontVariant: ['tabular-nums'] },
+  adjusting: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg },
+  compact: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg },
+  compactTitle: typography.body,
   pressed: { opacity: 0.7 },
   skipped: { textDecorationLine: 'line-through' },
 });

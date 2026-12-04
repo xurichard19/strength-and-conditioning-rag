@@ -89,7 +89,7 @@ function formFixture(write: (input: SportsWorkoutInput) => Promise<unknown>, dat
     'react-native-safe-area-context': { SafeAreaView: 'safe' },
     'expo-crypto': { randomUUID },
     'expo-router': { router: { canGoBack: () => true, back() { backs++; } }, useLocalSearchParams: () => (edit ? { date, id: edit.id } : extra.log ? { date, log: '1' } : { date }) },
-    'lucide-react-native': {}, '@/design/tokens': { fonts: {} },
+    'lucide-react-native': {},
     '@/components/ui': { AppText: 'text', Card: 'card', PrimaryButton: 'save', SecondaryButton: 'retry', ChoiceChip: 'chip' },
     '@/lib/dates': { todayIso: () => extra.today ?? '2026-09-15' },
     '@/components/selection-field': { SelectionField: 'field' },

@@ -47,7 +47,7 @@ function SegmentButton({ label, selected, onPress }: { label: string; selected: 
 function ModeSwitch({ mode, onChange }: Pick<AuthCardProps, 'mode'> & { onChange: AuthCardProps['onModeChange'] }) {
   const { colors } = useApp();
   if (mode === 'reset') {
-    return <Pressable accessibilityRole="button" onPress={() => onChange('sign-in')} style={styles.returnButton}><ArrowLeft color={colors.tint} size={17} /><AppText tone="tint" weight="semibold" style={styles.smallAction}>Return to sign in</AppText></Pressable>;
+    return <Pressable accessibilityRole="button" onPress={() => onChange('sign-in')} style={styles.returnButton}><ArrowLeft color={colors.tint} size={17} /><AppText tone="tint" weight="medium" style={styles.smallAction}>Return to sign in</AppText></Pressable>;
   }
   return (
     <View style={[styles.segment, { borderBottomColor: colors.separator }]}>
@@ -111,7 +111,7 @@ function GoogleButton({ disabled, onPress }: { disabled: boolean; onPress: () =>
     <>
       <View style={styles.dividerRow}><View style={[styles.divider, { backgroundColor: colors.separator }]} /><AppText tone="secondary" style={styles.dividerText}>or</AppText><View style={[styles.divider, { backgroundColor: colors.separator }]} /></View>
       <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.googleButton, { backgroundColor: colors.card, borderColor: colors.controlBorder }, pressed && styles.googlePressed, disabled && styles.googleDisabled]}>
-        <View style={styles.googleMark}><AppText weight="bold" style={styles.googleLetter}>G</AppText></View>
+        <View style={styles.googleMark}><AppText weight="medium" style={styles.googleLetter}>G</AppText></View>
         <AppText weight="medium">Continue with Google</AppText>
       </Pressable>
     </>
@@ -133,7 +133,7 @@ export function AuthCard(props: AuthCardProps) {
       <ConfigurationMessage />
       <PrimaryButton loading={props.busy || props.accountLoading} disabled={!props.canSubmit} onPress={props.onSubmit}>{primaryLabels[props.mode]}</PrimaryButton>
       {props.mode === 'reset' ? null : <GoogleButton disabled={socialDisabled} onPress={props.onGoogle} />}
-      {props.mode === 'sign-in' ? <Pressable accessibilityRole="button" onPress={() => props.onModeChange('reset')} style={styles.forgotButton}><KeyRound color={colors.tint} size={16} /><AppText tone="tint" weight="semibold" style={styles.smallAction}>Forgot password?</AppText></Pressable> : null}
+      {props.mode === 'sign-in' ? <Pressable accessibilityRole="button" onPress={() => props.onModeChange('reset')} style={styles.forgotButton}><KeyRound color={colors.tint} size={16} /><AppText tone="tint" weight="medium" style={styles.smallAction}>Forgot password?</AppText></Pressable> : null}
     </View>
   );
 }

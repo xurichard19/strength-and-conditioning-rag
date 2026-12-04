@@ -1202,7 +1202,7 @@ function chatScreenFixture(provider: ReturnType<typeof providerFixture>, params:
     '@/components/chat-progress': {}, '@/components/chat-mode-selector': {},
     '@/components/message-text-selection': { messageTextProps: () => ({}) },
     '@/components/conversation-menu': { ConversationSidebar: 'sidebar', ConversationActions: 'options' },
-    '@/data/mock': { quickQuestions: [] }, '@/design/tokens': { fonts: {}, radius: {} },
+    '@/data/mock': { quickQuestions: [] },
     '@/lib/links': { webUrl }, '@/lib/a11y': { useAnnouncement: () => {} }, '@/state/app-context': { useApp: () => provider.value },
   });
   const render = () => { cursor = 0; return screen.default(); };
@@ -1465,7 +1465,6 @@ function refreshScreenFixture(onRefresh?: () => Promise<void>, state = { refresh
     'react-native': { ScrollView: 'scroll', RefreshControl: 'refresh', StyleSheet: { create: value => value,
       absoluteFill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } } },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: 0 }) },
-    '@/design/tokens': { fonts: {}, radius: {}, shadow: {} },
     '@/lib/errors': { errorMessage: (error, fallback) => error.message || fallback },
     '@/state/app-context': { useApp: () => ({ colors: { tint: '#CFB6F5', card: '#141D23' }, previewMode: false }) },
   });
@@ -1597,7 +1596,6 @@ test('sidebar owns its modal safe area without adding a second top inset', () =>
     'react/jsx-runtime': { jsx, jsxs: jsx }, 'lucide-react-native': {},
     'react-native': { Modal: 'modal', View: 'view', StyleSheet: { create: value => value } },
     'react-native-safe-area-context': { SafeAreaProvider: 'safe-provider', SafeAreaView: 'safe-view' },
-    '@/design/tokens': { fonts: {} },
     '@/lib/errors': {}, '@/lib/a11y': { useAnnouncement: () => {} }, './ui': {}, '@/state/app-context': { useApp: () => ({ colors: {}, conversations: [] }) },
   });
   const modal = ConversationSidebar({ onClose() {}, onSelect() {} });
@@ -1618,7 +1616,6 @@ test('sidebar pull refresh dims all content even when empty, forces a read, and 
     'react/jsx-runtime': { jsx, jsxs: jsx }, 'lucide-react-native': {},
     'react-native': { FlatList: 'list', RefreshControl: 'refresh', StyleSheet: { create: value => value } },
     'react-native-safe-area-context': {}, '@/lib/errors': {}, '@/lib/a11y': { useAnnouncement: () => {} }, './ui': {},
-    '@/design/tokens': { fonts: {} },
     '@/state/app-context': { useApp: () => ({ colors: {}, conversations: [],
       refreshConversations: async (older: boolean, force: boolean) => {
         assert.equal(older, false); assert.equal(force, true); calls++; await pending.promise;

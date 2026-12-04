@@ -224,7 +224,7 @@ function ChoiceTile({ label, selected, onPress, multi = false, compact = false }
       style={({ pressed }) => [styles.tile, compact && styles.dayTile, {
         backgroundColor: selected ? colors.tint : colors.card, borderColor: selected ? colors.tint : colors.controlBorder,
       }, pressed && styles.pressed]}>
-      <AppText weight={selected ? 'semibold' : 'medium'} style={[styles.tileText, compact && styles.dayText, { color: foreground }]}>{label}</AppText>
+      <AppText weight="medium" style={[styles.tileText, compact && styles.dayText, { color: foreground }]}>{label}</AppText>
       {selected ? <Check color={foreground} size={compact ? 12 : 16} strokeWidth={2.5} style={compact ? styles.dayCheck : styles.check} /> : null}
     </Pressable>
   );

@@ -3,11 +3,11 @@ import { Activity, Check, ChevronLeft, ChevronRight, Clock3, Dumbbell, Ellipsis,
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText, Card, LoadingCard, Screen, SecondaryButton, SectionTitle } from '@/components/ui';
+import { AppText, Card, EmptyState, LoadingCard, Screen, SecondaryButton, SectionTitle } from '@/components/ui';
 import { CalendarDayActions } from '@/components/calendar-day-actions';
 import { SportsWorkoutDetails } from '@/components/sports-workout-details';
 import { WorkoutDetails } from '@/components/workout-details';
-import type { Palette } from '@/design/tokens';
+import { eyebrow, radius, space, touch, typography, type Palette } from '@/design/tokens';
 import { calendarLabel, calendarRange, calendarTime, monthDates, shiftDays, shiftMonth, weekDates, type CalendarEntry } from '@/lib/calendar';
 import { formatDay, isToday, todayIso } from '@/lib/dates';
 import { backendFor } from '@/services/api';
@@ -29,8 +29,8 @@ function entryDetails(entry: CalendarEntry) {
 }
 
 function dayAppearance(colors: Palette, selected: boolean, today: boolean, compact: boolean) {
-  // Today gets a 2px ring in the accent colour, visible whether or not it is selected.
-  const highlight = { backgroundColor: selected ? colors.strong : 'transparent', borderColor: today ? colors.tint : 'transparent',
+  // The selected day takes the accent fill (it's the control you set); today gets a 2px ink ring, visible either way.
+  const highlight = { backgroundColor: selected ? colors.accent : 'transparent', borderColor: today ? colors.textPrimary : 'transparent',
     borderWidth: today ? 2 : StyleSheet.hairlineWidth };
   if (compact) return { container: styles.monthDay, disc: [styles.dayDisc, highlight] };
   return { container: [styles.day, highlight], disc: styles.dayDisc };
@@ -67,7 +67,7 @@ function CalendarDay({ date, sessions, selected, loaded, compact = false, inMont
       </View>
       <View style={styles.dayDots}>
         {kinds.map((kind) => {
-          const color = selected && !compact ? colors.strongText : kind === 'sport' ? colors.endurance : colors.strength;
+          const color = selected && !compact ? colors.onAccent : kind === 'sport' ? colors.endurance : colors.strength;
           return <View key={kind} style={[styles.dayDot, kind === 'sport' ? { borderColor: color, borderWidth: 1.5 } : { backgroundColor: color }]} />;
         })}
       </View>
@@ -162,7 +162,7 @@ function SelectedSession({ session, onOpen }: { session: CalendarEntry; onOpen: 
         </View>
         <View style={styles.selectedHeader}>
           <View style={styles.copy}>
-            <AppText numberOfLines={2} style={[styles.sessionTitle, session.status === 'skipped' && styles.skipped]}>{session.title}</AppText>
+            <AppText numberOfLines={2} weight="medium" style={[styles.sessionTitle, session.status === 'skipped' && styles.skipped]}>{session.title}</AppText>
           </View>
           <EntryBadge entry={session} />
         </View>
@@ -183,7 +183,7 @@ function DayAgenda({ sessions, ready, pending, onOpen }: {
   if (sessions.length) return <>{sessions.map((session) => <SelectedSession key={`${session.kind}:${session.id}`}
     session={session} onOpen={() => onOpen(session)} />)}</>;
   if (!ready) return null;
-  return <Card><AppText tone="secondary">No workouts planned for this day.</AppText></Card>;
+  return <EmptyState title="Nothing planned for this day." style={styles.emptyDay}>Add a sports session below, or pick another day.</EmptyState>;
 }
 
 function SessionRow({ session, last, onSelect }: { session: CalendarEntry; last: boolean; onSelect: () => void }) {
@@ -288,41 +288,42 @@ export default function WeekScreen() {
 }
 
 const styles = StyleSheet.create({
-  planLink: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
+  planLink: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, minHeight: touch.min },
   // Skipped stays visible, struck through, so the week still shows what was planned.
   skipped: { textDecorationLine: 'line-through' },
-  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 5 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.xs, marginBottom: space.xs },
   agendaHeading: { flexDirection: 'row', alignItems: 'center' },
-  viewSwitch: { flexDirection: 'row', borderRadius: 24, padding: 3, borderWidth: StyleSheet.hairlineWidth },
-  viewOption: { minWidth: 76, minHeight: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
-  controlText: { fontSize: 13, lineHeight: 18 },
-  todayButton: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
+  viewSwitch: { flexDirection: 'row', borderRadius: radius.capsule, padding: space.xs, borderWidth: StyleSheet.hairlineWidth },
+  viewOption: { minWidth: 76, minHeight: touch.min, borderRadius: radius.capsule, justifyContent: 'center', alignItems: 'center' },
+  controlText: typography.caption,
+  todayButton: { minHeight: touch.min, paddingHorizontal: space.md, justifyContent: 'center' },
   periodHeader: { flexDirection: 'row', alignItems: 'center' },
-  periodTitle: { flex: 1, fontSize: 18, lineHeight: 25, letterSpacing: -0.4 },
-  stepButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  monthCard: { paddingHorizontal: 4, paddingVertical: 10 },
+  periodTitle: { ...typography.heading, flex: 1 },
+  stepButton: { width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center' },
+  monthCard: { paddingHorizontal: space.xs, paddingVertical: space.sm },
   calendarRow: { flexDirection: 'row' },
-  weekday: { flex: 1, alignItems: 'center', paddingVertical: 8 },
-  monthDay: { flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  dayStrip: { flexGrow: 1, gap: 4, paddingBottom: 4 },
-  day: { flex: 1, minWidth: 44, minHeight: 82, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  dayLabel: { fontSize: 11, lineHeight: 16 },
+  weekday: { flex: 1, alignItems: 'center', paddingVertical: space.sm },
+  monthDay: { flex: 1, minHeight: touch.min, alignItems: 'center', justifyContent: 'center', gap: space.xs },
+  dayStrip: { flexGrow: 1, gap: space.xs, paddingBottom: space.xs },
+  day: { flex: 1, minWidth: touch.min, minHeight: 80, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  dayLabel: typography.caption,
   dayDisc: { minWidth: 36, minHeight: 36, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
-  dayNumber: { fontSize: 19, lineHeight: 25 },
+  dayNumber: typography.heading,
   dayDots: { flexDirection: 'row', gap: 3, height: 6 },
   dayDot: { width: 6, height: 6, borderRadius: 3 },
-  selectedCard: { gap: 14, padding: 20 },
-  sessionEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  sessionEyebrow: { flex: 1, fontSize: 11, lineHeight: 16, letterSpacing: 1.1, textTransform: 'uppercase' },
+  selectedCard: { gap: space.md, padding: space.xl },
+  sessionEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  sessionEyebrow: { ...eyebrow, flex: 1 },
   statusDot: { width: 4, height: 4, borderRadius: 2 },
-  selectedHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  selectedHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   copy: { flex: 1 },
-  sessionTitle: { fontSize: 24, lineHeight: 30, letterSpacing: -0.6 },
-  detailsLink: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 13 },
-  meta: { fontSize: 12, lineHeight: 17 },
-  detail: { fontSize: 14, lineHeight: 20 },
+  sessionTitle: typography.heading,
+  detailsLink: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.md, minHeight: touch.min },
+  meta: typography.caption,
+  detail: typography.body,
   listCard: { borderTopWidth: StyleSheet.hairlineWidth },
-  listRow: { minHeight: 74, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  listDay: { width: 42, fontSize: 12 },
+  listRow: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: space.md },
+  listDay: { ...typography.caption, width: 40 },
+  emptyDay: { paddingVertical: space.xl },
   pressed: { opacity: 0.7 },
 });

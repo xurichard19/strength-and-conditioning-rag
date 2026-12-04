@@ -81,7 +81,6 @@ function authCard(mode: 'sign-in' | 'sign-up' | 'reset') {
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
     'lucide-react-native': {},
     'react-native': { Pressable: 'button', TextInput: 'input', View: 'view', StyleSheet: { create: (styles: TestModule) => styles, hairlineWidth: 1 } },
-    '@/design/tokens': { fonts: {}, radius: {} },
     '@/lib/a11y': { useAnnouncement: () => {} },
     '@/services/api': { liveApiConfigured: true },
     '@/state/app-context': { useApp: () => ({ colors: {} }) },

@@ -27,7 +27,7 @@ export function markdownPlainText(markdown: string): string {
 }
 
 function renderInlineToken(token: string, key: number, colors: Palette) {
-  if (token.startsWith('**')) return <Text key={key} style={{ fontFamily: fonts.semibold }}>{token.slice(2, -2)}</Text>;
+  if (token.startsWith('**')) return <Text key={key} style={{ fontFamily: fonts.medium }}>{token.slice(2, -2)}</Text>;
   if (token.startsWith('`')) return <Text key={key} style={[styles.inlineCode, { backgroundColor: colors.fill }]}>{token.slice(1, -1)}</Text>;
   if (token.startsWith('*')) return <Text key={key} style={{ fontStyle: 'italic' }}>{token.slice(1, -1)}</Text>;
 

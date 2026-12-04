@@ -24,7 +24,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { fonts, radius, type Palette } from '@/design/tokens';
+import { eyebrow, radius, shadow, space, touch, typography, weights, type Palette } from '@/design/tokens';
 import type { Modality } from '@/domain/types';
 import { errorMessage } from '@/lib/errors';
 import { useApp } from '@/state/app-context';
@@ -64,11 +64,11 @@ export function AppText({
   ...props
 }: TextProps & {
   tone?: Tone;
-  weight?: keyof typeof fonts;
+  weight?: keyof typeof weights;
 }) {
   const { colors } = useApp();
   return (
-    <Text {...props} style={[styles.text, { color: colors[toneColorKeys[tone]], fontFamily: fonts[weight] }, style]}>
+    <Text {...props} style={[styles.text, { color: colors[toneColorKeys[tone]], fontFamily: weights[weight] }, style]}>
       {children}
     </Text>
   );
@@ -133,13 +133,13 @@ export function Screen({
         alwaysBounceVertical={Boolean(onRefresh)}
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh}
           tintColor={colors.tint} colors={[colors.tint]} progressBackgroundColor={colors.card} /> : undefined}
-        contentContainerStyle={[styles.screenContent, contentContainerStyle, dockInset > 0 && { paddingBottom: 40 + dockInset }]}
+        contentContainerStyle={[styles.screenContent, contentContainerStyle, dockInset > 0 && { paddingBottom: space.xxxl + dockInset }]}
         scrollIndicatorInsets={{ bottom: dockInset }}
         accessibilityState={{ busy: refreshingContent }}
         {...scrollProps}>
         <Animated.View style={[styles.pageHeader, entranceStyle]}>
           <View style={styles.pageHeaderCopy}>
-            <AppText tone="tint" weight="medium" style={styles.brandLabel}>ARCEL</AppText>
+            <AppText tone="secondary" weight="medium" style={styles.brandLabel}>ARCEL</AppText>
             <AppText accessibilityRole="header" style={styles.largeTitle}>{title}</AppText>
             {subtitle ? <AppText tone="secondary" style={styles.subtitle}>{subtitle}</AppText> : null}
           </View>
@@ -165,7 +165,24 @@ export function Screen({
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const { colors } = useApp();
-  return <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.separator }, style]}>{children}</View>;
+  return <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.separator }, style]}>{children}</View>;
+}
+
+/**
+ * What a screen or section shows when there is nothing in it yet: what this place is for,
+ * and the one thing to do next.
+ */
+export function EmptyState({ icon: Icon, title, children, action, style }: {
+  icon?: LucideIcon; title: string; children?: ReactNode; style?: StyleProp<ViewStyle>;
+  action?: { label: string; onPress: () => void; accessibilityHint?: string };
+}) {
+  const { colors } = useApp();
+  return <Card style={[styles.empty, style]}>
+    {Icon ? <Icon size={26} color={colors.textSecondary} strokeWidth={1.5} /> : null}
+    <AppText accessibilityRole="header" weight="medium" style={styles.emptyTitle}>{title}</AppText>
+    {children ? <AppText tone="secondary" style={styles.emptyBody}>{children}</AppText> : null}
+    {action ? <Button variant="secondary" onPress={action.onPress} accessibilityHint={action.accessibilityHint} style={styles.emptyAction}>{action.label}</Button> : null}
+  </Card>;
 }
 
 /** Stands in for a card that is still loading, so the screen never looks empty or broken. */
@@ -184,69 +201,57 @@ export function SectionTitle({ children }: { children: ReactNode }) {
   return <AppText accessibilityRole="header" weight="medium" style={styles.sectionTitle}>{children}</AppText>;
 }
 
-export function PrimaryButton({
-  children,
-  loading,
-  style,
-  disabled,
-  destructive = false,
-  ...props
-}: PressableProps & { children: ReactNode; loading?: boolean; destructive?: boolean; style?: StyleProp<ViewStyle> }) {
-  const { colors } = useApp();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: Boolean(disabled || loading), busy: Boolean(loading) }}
-      disabled={disabled || loading}
-      {...props}
-      style={({ pressed }) => [
-        styles.primaryButton,
-        { backgroundColor: destructive ? colors.danger : colors.strong },
-        pressed && styles.pressed,
-        (disabled || loading) && styles.disabled,
-        style,
-      ]}>
-      {loading ? <ActivityIndicator color={colors.strongText} /> : <AppText tone="inverse" weight="medium" style={styles.buttonText}>{children}</AppText>}
-    </Pressable>
-  );
-}
+export type ButtonVariant = 'primary' | 'secondary' | 'destructive';
 
-export function SecondaryButton({
+/**
+ * One button for the whole app. primary: the main action on a screen, in the accent colour (at most one per view).
+ * secondary: everything else. destructive: confirms something that can't be taken back, in red, so it never looks
+ * like an ordinary action. quiet makes a destructive button a tinted outline, for the first step before a confirm.
+ * Pressed, disabled and loading states are built in, and every button is at least 48pt tall.
+ */
+export function Button({
   children,
-  style,
+  variant = 'primary',
+  quiet = false,
   icon: Icon,
   loading,
   disabled,
-  destructive = false,
+  style,
   ...props
-}: PressableProps & { children: ReactNode; style?: StyleProp<ViewStyle>; icon?: LucideIcon; loading?: boolean; destructive?: boolean }) {
+}: PressableProps & {
+  children: ReactNode; variant?: ButtonVariant; quiet?: boolean; icon?: LucideIcon; loading?: boolean; style?: StyleProp<ViewStyle>;
+}) {
   const { colors } = useApp();
-  const foreground = destructive ? colors.danger : colors.text;
+  const solid = variant === 'primary' || (variant === 'destructive' && !quiet);
+  const fill = variant === 'primary' ? colors.accent : variant === 'destructive' ? solid ? colors.danger : `${colors.danger}14` : colors.fill;
+  const border = solid ? fill : variant === 'destructive' ? `${colors.danger}40` : colors.controlBorder;
+  const foreground = solid ? colors.onAccent : variant === 'destructive' ? colors.danger : colors.textPrimary;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: Boolean(disabled || loading), busy: Boolean(loading) }}
       disabled={disabled || loading}
       {...props}
-      style={({ pressed }) => [styles.secondaryButton, { backgroundColor: destructive ? `${colors.danger}14` : colors.fill,
-        borderColor: destructive ? `${colors.danger}40` : colors.controlBorder }, pressed && styles.pressed, (disabled || loading) && styles.disabled, style]}>
-      {loading ? <ActivityIndicator color={foreground} /> : <>{Icon ? <Icon size={18} color={foreground} strokeWidth={1.8} /> : null}<AppText weight="medium" style={[styles.buttonText, { color: foreground }]}>{children}</AppText></>}
+      style={({ pressed }) => [styles.button, { backgroundColor: fill, borderColor: border },
+        pressed && styles.pressed, (disabled || loading) && styles.disabled, style]}>
+      {loading ? <ActivityIndicator color={foreground} /> : <>
+        {Icon ? <Icon size={18} color={foreground} strokeWidth={1.8} /> : null}
+        <AppText weight="medium" style={[styles.buttonText, { color: foreground }]}>{children}</AppText>
+      </>}
     </Pressable>
   );
 }
 
-export function OutlineButton({ children, style, disabled, ...props }: PressableProps & { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  const { colors } = useApp();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: Boolean(disabled) }}
-      disabled={disabled}
-      {...props}
-      style={({ pressed }) => [styles.outlineButton, { backgroundColor: colors.card, borderColor: colors.controlBorder }, pressed && styles.pressed, style, disabled && styles.disabled]}>
-      <AppText weight="medium" style={styles.buttonText}>{children}</AppText>
-    </Pressable>
-  );
+type LegacyButtonProps = PressableProps & { children: ReactNode; loading?: boolean; destructive?: boolean; icon?: LucideIcon; style?: StyleProp<ViewStyle> };
+
+/** The main action. With destructive, the red confirm step. */
+export function PrimaryButton({ destructive = false, ...props }: LegacyButtonProps) {
+  return <Button variant={destructive ? 'destructive' : 'primary'} {...props} />;
+}
+
+/** Any other action. With destructive, the quiet red first step that leads to a confirm. */
+export function SecondaryButton({ destructive = false, ...props }: LegacyButtonProps) {
+  return <Button variant={destructive ? 'destructive' : 'secondary'} quiet={destructive} {...props} />;
 }
 
 export function ChoiceChip({ label, selected, onPress, style }: { label: string; selected?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) {
@@ -258,11 +263,11 @@ export function ChoiceChip({ label, selected, onPress, style }: { label: string;
       onPress={onPress}
       style={({ pressed }) => [
         styles.choiceChip,
-        { backgroundColor: selected ? colors.strong : colors.card, borderColor: selected ? colors.strong : colors.controlBorder },
+        { backgroundColor: selected ? colors.accent : colors.surface, borderColor: selected ? colors.accent : colors.controlBorder },
         pressed && styles.pressed,
         style,
       ]}>
-      <AppText tone={selected ? 'inverse' : 'default'} weight="medium" style={styles.choiceLabel}>{label}</AppText>
+      <AppText weight="medium" style={[styles.choiceLabel, { color: selected ? colors.onAccent : colors.textPrimary }]}>{label}</AppText>
     </Pressable>
   );
 }
@@ -318,39 +323,43 @@ export function DisclosureRow({
 }
 
 const styles = StyleSheet.create({
-  text: { fontSize: 15, lineHeight: 22, letterSpacing: -0.15 },
+  text: typography.body,
   screen: { flex: 1 },
   loadingShade: { ...StyleSheet.absoluteFill, backgroundColor: '#000' },
-  screenContent: { paddingHorizontal: 22, paddingBottom: 40, gap: 16 },
-  sections: { gap: 14 },
-  pageHeader: { minHeight: 122, paddingTop: 24, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 16 },
+  // Between groups (sections) is xl; inside a section, cards sit md apart and the section title sm above them.
+  screenContent: { paddingHorizontal: space.xl, paddingBottom: space.xxxl, gap: space.lg },
+  sections: { gap: space.md },
+  pageHeader: { minHeight: 120, paddingTop: space.xl, paddingBottom: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.lg },
   pageHeaderCopy: { flex: 1 },
-  brandLabel: { fontSize: 11, lineHeight: 16, letterSpacing: 2.3, marginBottom: 10 },
-  largeTitle: { fontSize: 38, lineHeight: 43, letterSpacing: -1.6 },
-  subtitle: { marginTop: 8, fontSize: 13, lineHeight: 19 },
+  brandLabel: { ...eyebrow, letterSpacing: 2.3, marginBottom: space.sm },
+  largeTitle: typography.title,
+  subtitle: { ...typography.caption, marginTop: space.sm },
   pressed: { opacity: 0.72 },
   disabled: { opacity: 0.4 },
-  previewPill: { alignSelf: 'flex-start', minHeight: 22, flexDirection: 'row', alignItems: 'center', gap: 7 },
+  previewPill: { alignSelf: 'flex-start', minHeight: space.xl, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   previewDot: { width: 4, height: 4, borderRadius: 2 },
-  previewText: { fontSize: 11, lineHeight: 16 },
-  card: { borderRadius: radius.card, padding: 18, borderWidth: StyleSheet.hairlineWidth },
-  placeholder: { gap: 12, padding: 20 },
+  previewText: typography.caption,
+  card: { borderRadius: radius.card, padding: space.lg, borderWidth: StyleSheet.hairlineWidth, ...shadow },
+  placeholder: { gap: space.md, padding: space.xl },
   placeholderLine: { height: 12, borderRadius: 6 },
-  placeholderTitle: { height: 24, borderRadius: 8 },
-  noticeCard: { paddingVertical: 11, shadowOpacity: 0 },
-  noticeText: { fontSize: 13, lineHeight: 18 },
-  sectionTitle: { fontSize: 19, lineHeight: 25, letterSpacing: -0.5, marginTop: 16, marginBottom: 0 },
-  primaryButton: { minHeight: 54, borderRadius: radius.capsule, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22 },
-  secondaryButton: { minHeight: 50, borderRadius: radius.capsule, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 18 },
-  outlineButton: { minHeight: 48, borderRadius: radius.button, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  buttonText: { fontSize: 14, lineHeight: 20, textAlign: 'center' },
-  choiceChip: { minHeight: 44, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  choiceLabel: { fontSize: 14, lineHeight: 18, textAlign: 'center' },
+  placeholderTitle: { height: 24, borderRadius: radius.segment },
+  noticeCard: { paddingVertical: space.md, shadowOpacity: 0, elevation: 0 },
+  noticeText: typography.caption,
+  sectionTitle: { ...typography.heading, marginTop: space.md, marginBottom: -space.xs },
+  button: { minHeight: touch.control, borderRadius: radius.capsule, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row',
+    alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingHorizontal: space.xl },
+  buttonText: { ...typography.body, textAlign: 'center' },
+  choiceChip: { minHeight: touch.min, borderRadius: radius.segment, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.md, alignItems: 'center', justifyContent: 'center' },
+  choiceLabel: { ...typography.body, textAlign: 'center' },
   modality: { alignItems: 'center', justifyContent: 'center' },
-  shieldLine: { minHeight: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  shieldText: { flexShrink: 1, fontSize: 12, lineHeight: 16 },
-  disclosure: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 11 },
-  rowIcon: { width: 26, height: 32, alignItems: 'center', justifyContent: 'center' },
-  disclosureTitle: { flex: 1, fontSize: 15, lineHeight: 20 },
-  disclosureValue: { fontSize: 14, lineHeight: 19 },
+  shieldLine: { minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  shieldText: { ...typography.caption, flexShrink: 1 },
+  disclosure: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.md },
+  rowIcon: { width: space.xl, height: 32, alignItems: 'center', justifyContent: 'center' },
+  disclosureTitle: { ...typography.body, flex: 1 },
+  disclosureValue: typography.body,
+  empty: { alignItems: 'center', gap: space.md, paddingVertical: space.xxl },
+  emptyTitle: { ...typography.heading, textAlign: 'center' },
+  emptyBody: { ...typography.body, textAlign: 'center' },
+  emptyAction: { alignSelf: 'stretch', marginTop: space.xs },
 });

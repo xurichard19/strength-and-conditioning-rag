@@ -29,7 +29,7 @@ const modules: TestModule = {
     useAnimatedStyle: style => style(), useSharedValue: value => ({ value }), withTiming: value => value,
   },
   'expo-linking': { openURL: async (url: string) => { openedUrls.push(url); } }, 'expo-linear-gradient': {}, 'lucide-react-native': { ArrowUpRight: 'external-arrow' }, 'react-native-safe-area-context': {},
-  '@/state/app-context': { useApp: () => app }, '@/design/tokens': { fonts: {}, radius: {}, shadow: {} },
+  '@/state/app-context': { useApp: () => app },
   '@/lib/errors': {}, '@/lib/links': {}, '@/lib/a11y': { useAnnouncement: () => {} }, '@/data/mock': { quickQuestions: [] }, '@/components/conversation-menu': {},
   '@/components/chat-mode-selector': { ChatModeSelector: 'mode-selector' },
   '@/components/chat-progress': { ChatProgress: 'progress' },

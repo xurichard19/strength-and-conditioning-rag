@@ -15,8 +15,7 @@ test('four bottom tabs: Plans lives inside Calendar, and Chat is not a tab', () 
     'expo-router/js-top-tabs': { TopTabs: { Screen: 'tab' } },
     '@/components/glass-tab-bar': { default: 'glass-bar', __esModule: true },
     '@/components/ui': { TabDockContext: 'tab-dock' },
-    'lucide-react-native': {}, 'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: 0 }) },
-    '@/design/tokens': { fonts: {} }, '@/state/app-context': { useApp: () => app },
+    'lucide-react-native': {}, 'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: 0 }) }, '@/state/app-context': { useApp: () => app },
   });
   const tree = Tabs();
   assert.deepEqual(nodes(tree).filter(node => node.type === 'tab').map(node => node.props.name),
@@ -162,8 +161,7 @@ test('page headers omit the chat shortcut and reserve space for the floating tab
     'lucide-react-native': {},
     'react-native-safe-area-context': { SafeAreaView: 'safe', useSafeAreaInsets: () => ({ bottom: 34 }) },
     'react-native-reanimated': { default: { View: 'animated' }, __esModule: true,
-      useSharedValue: value => ({ get: () => value }), useAnimatedStyle: fn => fn() },
-    '@/design/tokens': { fonts: {}, radius: {} }, '@/lib/errors': {}, '@/state/app-context': { useApp: () => app },
+      useSharedValue: value => ({ get: () => value }), useAnimatedStyle: fn => fn() }, '@/lib/errors': {}, '@/state/app-context': { useApp: () => app },
   });
   const tree = Screen({ title: 'Today', context: "today's training", children: 'workouts' });
   assert.equal(nodes(tree).filter(node => node.type === 'button').length, 0);
@@ -171,7 +169,7 @@ test('page headers omit the chat shortcut and reserve space for the floating tab
   const bottomPadding = (screen: TestValue) => Object.assign({}, ...nodes(screen)
     .find(node => node.type === 'scroll')!.props.contentContainerStyle.flat(Infinity).filter(Boolean)).paddingBottom;
   assert.equal(TabDockContext.defaultValue, false);
-  assert.equal(bottomPadding(tree), 138);
+  assert.equal(bottomPadding(tree), 146);
   docked = false;
-  assert.equal(bottomPadding(Screen({ title: 'Workout', children: 'details' })), 40);
+  assert.equal(bottomPadding(Screen({ title: 'Workout', children: 'details' })), 48);
 });

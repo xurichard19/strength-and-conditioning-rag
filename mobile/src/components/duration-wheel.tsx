@@ -61,7 +61,7 @@ export function DurationWheel({ minutes, onChange }: DurationWheelProps) {
         {SESSION_DURATIONS.map((value, index) => {
           const distance = Math.abs(index - SESSION_DURATIONS.indexOf(selected));
           return <Pressable key={value} accessible={false} onPress={() => select(value)} style={styles.option}>
-            <AppText weight={value === selected ? 'semibold' : 'regular'} maxFontSizeMultiplier={1.25}
+            <AppText weight={value === selected ? 'medium' : 'regular'} maxFontSizeMultiplier={1.25}
               style={[styles.label, { color: value === selected ? colors.tintText : colors.textSecondary,
                 opacity: distance > 1 ? 0.35 : distance === 1 ? 0.65 : 1,
                 transform: [{ scale: distance > 1 ? 0.82 : distance === 1 ? 0.92 : 1 }] }]}>
