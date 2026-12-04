@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { load, plain, jsx, type TestValue, type TestModule, type TestNode, type Stubs } from './helpers.ts';
+import { load, plain, jsx, type TestValue, type TestModule, type TestNode, type Stubs, nodes } from './helpers.ts';
 import type { Profile, ChatSource, ChatStage } from '../../mobile/src/domain/types';
 import type { SavedMessage, Conversation } from '../../mobile/src/services/backend';
 const backend = load<typeof import('../../mobile/src/services/backend')>('services/backend.ts');
@@ -1539,7 +1539,7 @@ test('external page loading darkens cached content without a pull spinner and cl
   assert.equal(screen.scroll().accessibilityState.busy, false);
 });
 
-test('You refreshes account data, Today and Calendar refresh ranges, Progress remains a preview', () => {
+test('You refreshes account data; Today and Calendar refresh ranges', () => {
   const refreshLiveData = async () => {};
   const refreshPreview = async () => {};
   const refreshCalendar = async () => {};
@@ -1547,7 +1547,7 @@ test('You refreshes account data, Today and Calendar refresh ranges, Progress re
     const value = { colors: {}, profile, block: {}, proposal: null, refreshLiveData, refreshPreview,
       sessions: populated ? [{ id: 's-today', status: 'planned', modality: 'strength', date: '2026-09-15', exercises: [] }] : [],
       metrics: populated ? [{ id: 'metric', lane: 'strength', series: [1, 2] }] : [] };
-    for (const tab of ['today', 'week', 'progress', 'you']) {
+    for (const tab of ['today', 'week', 'you']) {
       const page = load(`screens/${tab}-screen.tsx`, {
         react: { useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}], useMemo: fn => fn(), useEffect: () => {} },
         'react/jsx-runtime': { jsx, jsxs: jsx },
@@ -1566,9 +1566,28 @@ test('You refreshes account data, Today and Calendar refresh ranges, Progress re
         '@/state/use-calendar-range': { useCalendarRange: () => ({ data: { entries: [] }, loading: false, error: null, refresh: refreshCalendar }) },
       }).default();
       assert.equal(page.type, 'screen');
-      assert.equal(page.props.onRefresh, tab === 'you' ? refreshLiveData : tab === 'progress' ? refreshPreview : refreshCalendar);
+      assert.equal(page.props.onRefresh, tab === 'you' ? refreshLiveData : refreshCalendar);
     }
   }
+});
+
+test('Progress loads real training, never sample data, and starts on a loading card', () => {
+  const calendar = load('lib/calendar.ts');
+  // No '@/data/mock' stub: importing sample data would throw here.
+  const page = load('screens/progress-screen.tsx', {
+    react: { useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}], useEffect: () => {} },
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
+    'expo-router': { router: {} }, 'lucide-react-native': {}, 'react-native-svg': {},
+    'react-native': { StyleSheet: { create: value => value }, Share: {}, View: 'view' },
+    '@/components/ui': { Screen: 'screen', LoadingCard: 'loading-card' },
+    '@/lib/calendar': calendar, '@/lib/dates': { todayIso: () => '2026-09-15' }, '@/lib/errors': {},
+    '@/lib/progress': load('lib/progress.ts', { './calendar': calendar }),
+    '@/services/api': { backendFor: () => ({}) }, '@/state/app-context': { useApp: () => ({ colors: {}, authSession: { user: { id: 'u' } } }) },
+  }).default();
+  assert.equal(page.type, 'screen');
+  assert.equal(typeof page.props.onRefresh, 'function');
+  assert.equal(page.props.preview, false);
+  assert.ok(nodes(page).some(node => node.type === 'loading-card'));
 });
 
 test('sidebar owns its modal safe area without adding a second top inset', () => {
