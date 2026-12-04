@@ -4,7 +4,7 @@ export type CalendarEntry = {
   id: string; kind: 'workout' | 'sport'; date: string; title: string; notes: string | null;
   status: CalendarWorkout['status'] | SportsWorkout['status'];
   startTime?: string | null; minutes?: number | null; intensity?: SportsWorkout['intensity'];
-  exercises?: { id: string; name: string; notes: string | null; prescriptions: string[] }[];
+  exercises?: { id: string; name: string; notes: string | null; prescriptions: string[]; logged?: string | null }[];
 };
 export type CalendarSnapshot = { entries: CalendarEntry[]; revision: number | null };
 
@@ -65,12 +65,29 @@ function prescriptions(exercise: CalendarWorkout['exercises'][number]) {
   return groups.map(({ target, first, last }) => `${first === last ? `Set ${first}` : `Sets ${first}–${last}`} · ${target}`);
 }
 
-/** Retain display-ready prescriptions, excluding set results and database metadata. */
+/** One line per exercise for completed workouts: "3 × 8 @ 60 kg · RPE 8". */
+export function loggedSummary(exercise: CalendarWorkout['exercises'][number]): string | null {
+  const done = (exercise.sets ?? []).filter(set => set.result_status === 'completed');
+  if (!done.length) return null;
+  const describe = (set: NonNullable<CalendarWorkout['exercises'][number]['sets']>[number]) => [
+    set.actual_reps != null ? `${set.actual_reps}${exercise.reps_per_side ? '/side' : ''}` : null,
+    set.actual_weight != null ? `@ ${set.actual_weight} ${exercise.weight_unit ?? 'kg'}` : null,
+    set.actual_duration_seconds != null ? `${set.actual_duration_seconds}s` : null,
+    set.actual_distance != null ? `${set.actual_distance} ${exercise.distance_unit ?? 'm'}` : null,
+  ].filter(Boolean).join(' ');
+  const parts = done.map(describe);
+  const same = parts.every(part => part === parts[0]);
+  const rpe = done.map(set => set.actual_rpe).filter((value): value is number => value != null).at(-1);
+  return [same ? `${done.length} × ${parts[0] || 'done'}` : parts.join(', '), rpe != null ? `RPE ${rpe}` : null].filter(Boolean).join(' · ');
+}
+
+/** Retain display-ready prescriptions and a one-line summary of logged results, excluding database metadata. */
 export function calendarSnapshot(response: CalendarResponse): CalendarSnapshot {
   const workouts: CalendarEntry[] = response.workouts.filter(row => !row.superseded_at).map(row => ({
     id: row.id, kind: 'workout', date: row.scheduled_date, title: row.name,
     status: row.status, notes: row.notes, exercises: row.exercises.map(exercise => ({
       id: exercise.id, name: exercise.name, notes: exercise.notes ?? null, prescriptions: prescriptions(exercise),
+      logged: loggedSummary(exercise),
     })),
   }));
   const sports: CalendarEntry[] = response.sports_workouts.filter(row => row.status !== 'cancelled').map(row => ({

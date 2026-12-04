@@ -16,7 +16,7 @@ test('a skip may rebalance the next seven days, never past the planned horizon',
 
 function sheet({ status = 'planned', horizon = '2026-02-20' as string | null, failAdjust = 0 } = {}) {
   const slots: TestValue[] = []; let cursor = 0;
-  const calls: TestValue[] = []; const announced: string[] = []; let closes = 0; let failures = failAdjust;
+  const calls: TestValue[] = []; const announced: string[] = []; let closes = 0; let failures = failAdjust; const pushed: TestValue[] = [];
   const api = {
     getWorkoutRevision: async () => 4,
     saveWorkoutStatus: async (id: string, revision: number, next: string) => { calls.push(['status', id, revision, next]); return { revision: 5 }; },
@@ -35,7 +35,7 @@ function sheet({ status = 'planned', horizon = '2026-02-20' as string | null, fa
       },
       useRef: (initial: TestValue) => { const index = cursor++; if (!(index in slots)) slots[index] = { current: initial }; return slots[index]; },
     },
-    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' }, 'lucide-react-native': {},
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' }, 'expo-router': { router: { push: (route: TestValue) => pushed.push(route) } }, 'lucide-react-native': {},
     'react-native': { View: 'view', ScrollView: 'scroll', StyleSheet: { create: (value: TestValue) => value } },
     './action-sheet': { ActionSheet: 'sheet' }, './ui': { AppText: 'text', PrimaryButton: 'primary', SecondaryButton: 'secondary' },
     '@/lib/a11y': { announce: (message: string) => announced.push(message), useAnnouncement() {} },
@@ -53,13 +53,13 @@ function sheet({ status = 'planned', horizon = '2026-02-20' as string | null, fa
     assert.ok(button, `missing ${label}; have ${buttons().map(node => node.props.children).join(', ')}`);
     button.props.onPress(); await settle();
   };
-  return { render, press, buttons, calls, announced, closes: () => closes, title: () => render().props.title,
+  return { render, press, buttons, calls, announced, pushed, closes: () => closes, title: () => render().props.title,
     labels: () => buttons().map(node => node.props.children) };
 }
 
 test('skipping asks first, then marks the workout skipped and asks Arcel to rebalance the next seven days', async () => {
   const s = sheet();
-  assert.deepEqual(s.labels(), ['Mark as done', 'Skip this workout']);
+  assert.deepEqual(s.labels(), ['Start workout', 'Mark as done', 'Skip this workout']);
   await s.press('Skip this workout');
   assert.equal(s.title(), 'Skip this workout?');
   assert.deepEqual(s.calls, [], 'nothing is saved before choosing');
@@ -105,4 +105,18 @@ test('a skipped workout offers Undo skip, which puts it back as planned', async 
   await s.press('Undo skip');
   assert.deepEqual(s.calls, [['status', 'w1', 4, 'planned'], 'invalidate']);
   assert.deepEqual(s.announced, ['Skip undone. The workout is back on your plan.']);
+});
+
+test('Start workout closes the sheet and opens the set logger; a done workout offers to edit its logged sets', async () => {
+  const s = sheet();
+  await s.press('Start workout');
+  assert.deepEqual(plain(s.pushed), [{ pathname: '/log/[id]', params: { id: 'w1' } }]);
+  assert.equal(s.closes(), 1);
+  assert.deepEqual(s.calls, [], 'starting saves nothing until sets are logged');
+  const started = sheet({ status: 'in_progress' });
+  assert.deepEqual(started.labels(), ['Continue workout', 'Mark as done', 'Skip this workout']);
+  const done = sheet({ status: 'completed' });
+  assert.deepEqual(done.labels(), ['Edit logged sets', 'Mark as not done']);
+  await done.press('Edit logged sets');
+  assert.deepEqual(plain(done.pushed), [{ pathname: '/log/[id]', params: { id: 'w1' } }]);
 });

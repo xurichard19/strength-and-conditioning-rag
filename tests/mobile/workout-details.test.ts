@@ -20,13 +20,13 @@ test('marking a workout reads its current revision, then saves only the status',
 function sheet(status: string, save: (status: string) => Promise<unknown>) {
   const slots: TestValue[] = []; let cursor = 0; let closes = 0;
   const spoken: string[] = []; const saves: [string, number, string][] = []; const invalidations: string[][] = [];
-  let revisions = 0;
+  let revisions = 0; const pushed: TestValue[] = [];
   const { WorkoutDetails } = load('components/workout-details.tsx', {
     react: { useState: initial => {
       const index = cursor++; if (!(index in slots)) slots[index] = initial;
       return [slots[index], (value: TestValue) => { slots[index] = value; }];
     }, useRef: (current: TestValue) => { const index = cursor++; if (!(index in slots)) slots[index] = { current }; return slots[index]; } },
-    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' }, 'expo-router': { router: { push: (route: TestValue) => pushed.push(route) } },
     '@/lib/dates': { todayIso: () => '2026-09-20' },
     '@/lib/skip-workout': load('lib/skip-workout.ts', { './calendar': calendar }),
     'lucide-react-native': {},

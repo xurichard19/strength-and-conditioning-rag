@@ -1,4 +1,5 @@
-import { CalendarDays, Dumbbell, SkipForward } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { CalendarDays, Dumbbell, NotebookPen, SkipForward } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -28,6 +29,8 @@ export function WorkoutDetails({ session, userId, onClose }: { session: Calendar
   const status = session.status.replaceAll('_', ' ');
   const done = session.status === 'completed';
   const skipped = session.status === 'skipped';
+  const started = session.status === 'in_progress';
+  const openLogger = () => { onClose(); router.push({ pathname: '/log/[id]', params: { id: session.id } }); };
 
   async function requestAdjustment(adjustment: Adjustment) {
     pendingAdjustment.current = adjustment;
@@ -133,16 +136,23 @@ export function WorkoutDetails({ session, userId, onClose }: { session: Calendar
           {exercise.prescriptions.length ? exercise.prescriptions.map((target, setIndex) =>
             <AppText selectable key={setIndex} tone="secondary" style={styles.detail}>{target}</AppText>)
             : <AppText tone="secondary" style={styles.detail}>No set targets provided.</AppText>}
+          {exercise.logged ? <AppText selectable style={[styles.detail, { color: colors.success }]}>Logged: {exercise.logged}</AppText> : null}
           {exercise.notes ? <AppText selectable tone="secondary" style={styles.exerciseNote}>{exercise.notes}</AppText> : null}
         </View>
       </View>) : <AppText tone="secondary" style={styles.detail}>No exercises provided.</AppText>}
     </ScrollView>
     <View style={styles.actions}>
       {error ? <AppText accessibilityRole="alert" style={{ color: colors.danger }}>{error}</AppText> : null}
-      {done ? <SecondaryButton loading={busy} onPress={() => void setStatus('planned')}>Mark as not done</SecondaryButton>
+      {done ? <>
+          <SecondaryButton icon={NotebookPen} disabled={busy} onPress={openLogger}>Edit logged sets</SecondaryButton>
+          <SecondaryButton loading={busy} onPress={() => void setStatus('planned')}>Mark as not done</SecondaryButton>
+        </>
         : skipped ? <SecondaryButton loading={busy} accessibilityHint="Puts it back on your plan as planned" onPress={() => void setStatus('planned')}>Undo skip</SecondaryButton>
         : <>
-          <PrimaryButton loading={busy} onPress={() => void setStatus('completed')}>Mark as done</PrimaryButton>
+          <PrimaryButton disabled={busy} accessibilityHint="Opens the set-by-set log, pre-filled with today’s targets" onPress={openLogger}>
+            {started ? 'Continue workout' : 'Start workout'}
+          </PrimaryButton>
+          <SecondaryButton loading={busy} accessibilityHint="Records it as done without logging sets" onPress={() => void setStatus('completed')}>Mark as done</SecondaryButton>
           <SecondaryButton icon={SkipForward} disabled={busy} accessibilityHint="Asks whether Arcel should rebalance your week"
             onPress={() => { setError(null); setStep('skip'); }}>Skip this workout</SecondaryButton>
         </>}

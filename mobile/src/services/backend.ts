@@ -25,6 +25,9 @@ export type CalendarWorkout = {
       planned_reps?: number | null; planned_weight?: number | null; planned_distance?: number | null;
       planned_duration_seconds?: number | null; planned_rpe?: number | null;
       planned_rest_seconds?: number | null; planned_notes?: string | null;
+      // Present on calendar and workout reads; results are what the athlete logged.
+      id?: string; actual_reps?: number | null; actual_weight?: number | null; actual_distance?: number | null;
+      actual_duration_seconds?: number | null; actual_rpe?: number | null; result_status?: 'pending' | 'completed' | 'skipped';
     }[];
   }[];
 };
@@ -167,6 +170,11 @@ export function createBackend(request: ApiRequest) {
     createSportsWorkout: (workout: SportsWorkoutInput) => json<SportsWorkout>('/sports-workouts', {
       method: 'POST', body: JSON.stringify(workout),
     }),
+    /** The current workout with set ids, targets and saved results, plus the revision a save must quote. */
+    getWorkout: (id: string) => json<{ workout: import('@/lib/workout-log').ServerWorkout; revision: number | null }>(`/workouts/${encodeURIComponent(id)}`),
+    /** Save the status with full results for the given sets; sets not sent keep their saved values. */
+    saveWorkoutResults: (id: string, expectedRevision: number, status: CalendarWorkout['status'], sets: ReturnType<typeof import('@/lib/workout-log').resultsPayload>) =>
+      json<{ revision: number }>(`/workouts/${encodeURIComponent(id)}/results`, { method: 'PUT', body: JSON.stringify({ expected_revision: expectedRevision, status, sets }) }),
     /** The current revision a results save must quote; reload it after any conflict. */
     getWorkoutRevision: async (id: string) => (await json<{ revision: number | null }>(`/workouts/${encodeURIComponent(id)}`)).revision ?? 0,
     /** Change only the workout's status; set results are left as they are. */

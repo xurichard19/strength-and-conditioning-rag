@@ -59,6 +59,7 @@ function Navigation() {
           <Stack.Screen name="session/[id]" />
           <Stack.Screen name="sports-workout" />
           <Stack.Screen name="workout/[id]" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="log/[id]" options={{ gestureEnabled: false }} />
           <Stack.Screen name="account" options={{ presentation: 'modal' }} />
           <Stack.Screen name="help" options={{ presentation: 'modal' }} />
           <Stack.Screen name="chat" options={{ presentation: 'transparentModal', animation: 'fade', gestureEnabled: false, contentStyle: { backgroundColor: 'transparent' } }} />

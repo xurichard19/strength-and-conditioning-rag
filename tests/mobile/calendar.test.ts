@@ -196,16 +196,23 @@ test('Today features only planned workouts and opens real details for every work
   const screen = fixture(entries, {}, '2026-01-31', 'today');
   assert.equal(screen.render().props.preview, false);
   assert.deepEqual(screen.ranges.at(-1), ['2026-01-31', '2026-01-31']);
-  assert.equal(nodes(screen.render()).filter(node => node.type === 'primary').length, 1);
+  // Planned and started workouts are featured with a Start/Continue button; the rest stay compact.
+  assert.equal(nodes(screen.render()).filter(node => node.type === 'primary').length, 2);
   assert.match(screen.text(), /Squat/);
   assert.doesNotMatch(screen.text(), /Tomorrow|Old plan|deleted|Move|No workout today|training preview|Ease this week/);
   assert.doesNotMatch(screen.text(), /Recent progress|milestone/, 'no demo progress is presented as the user\'s own');
-  assert.doesNotMatch(screen.text(), /Start session/, 'the button opens details, it does not start a session');
-  screen.click('View workout, Strength');
+  assert.doesNotMatch(screen.text(), /Start session/, 'no demo session screen');
+  screen.click('Start workout, Strength');
+  screen.click('Continue workout, Active');
+  assert.deepEqual(plain(screen.routes), [{ pathname: '/log/[id]', params: { id: 'Strength' } }, { pathname: '/log/[id]', params: { id: 'Active' } }]);
+  screen.routes.length = 0;
+  screen.click('Details, done or skip, Strength');
   assert.equal(screen.details()?.type, 'workout-details');
   assert.equal(screen.details()?.props.session.exercises[0].prescriptions[0], 'Set 1 · 8 reps');
   screen.details()!.props.onClose(); assert.equal(screen.details(), undefined);
-  for (const name of ['Done', 'Skipped', 'Active', 'Boxing']) {
+  screen.click('Details, done or skip, Active');
+  assert.equal(screen.details()?.props.session.title, 'Active');
+  for (const name of ['Done', 'Skipped', 'Boxing']) {
     screen.click(`View ${name} ${name === 'Boxing' ? 'sports session' : 'workout'}`);
     assert.equal(screen.details()?.type, name === 'Boxing' ? 'sport-details' : 'workout-details');
     assert.equal(screen.details()?.props.session.title, name);
@@ -254,13 +261,13 @@ test('a day without a workout offers a next step instead of a dead end', () => {
 test('Today updates at midnight/resume and open details track saved changes, deletions and account switches', () => {
   const entries = calendar.calendarSnapshot({ ...empty(), workouts: [workout('Today', '2026-01-31'), workout('Next day', '2026-02-01')] }).entries;
   const screen = fixture(entries, {}, '2026-01-31', 'today');
-  screen.click('View workout, Today');
+  screen.click('Details, done or skip, Today');
   screen.setEntries([{ ...entries[0], title: 'Updated' }, entries[1]]);
   assert.equal(screen.details()?.props.session.title, 'Updated');
   screen.midnight('2026-02-01');
   assert.match(screen.text(), /Next day/); assert.equal(screen.details(), undefined);
   assert.deepEqual(screen.ranges.at(-1), ['2026-02-01', '2026-02-01']);
-  screen.click('View workout, Next day'); screen.setOwner('other'); assert.equal(screen.details(), undefined);
+  screen.click('Details, done or skip, Next day'); screen.setOwner('other'); assert.equal(screen.details(), undefined);
   screen.setOwner('owner'); screen.setEntries([]); assert.equal(screen.details(), undefined);
   screen.resume('2026-02-03'); screen.render();
   assert.deepEqual(screen.ranges.at(-1), ['2026-02-03', '2026-02-03']);
@@ -476,7 +483,7 @@ test('calendar combines both types and retains prescriptions without set results
   assert.equal(result.revision, 3);
   assert.deepEqual(plain(result.entries.map(row => row.id)), ['early', 'lift', 'late']);
   assert.deepEqual(plain(result.entries[1].exercises), [
-    { id: 'exercise', name: 'Squat', notes: null, prescriptions: ['Set 1 · 5 reps'] },
+    { id: 'exercise', name: 'Squat', notes: null, prescriptions: ['Set 1 · 5 reps'], logged: null },
   ]);
   assert.doesNotMatch(JSON.stringify(result), /actual_reps|Private result|result_notes/);
   assert.equal('minutes' in result.entries[1], false);
@@ -527,6 +534,7 @@ test('workout cards stay compact while details retain every cached exercise and 
   const { WorkoutDetails } = load('components/workout-details.tsx', {
     react: { useState: (initial: TestValue) => [initial, () => {}], useRef: (current: TestValue) => ({ current }) },
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' }, 'lucide-react-native': {},
+    'expo-router': { router: { push() {} } },
     '@/lib/dates': { todayIso: () => '2026-01-31' }, '@/lib/skip-workout': load('lib/skip-workout.ts', { './calendar': calendar }),
     'react-native': { View: 'view', ScrollView: 'scroll', StyleSheet: { create: value => value } },
     './action-sheet': { ActionSheet: 'sheet' }, './ui': { AppText: 'text', PrimaryButton: 'primary', SecondaryButton: 'secondary' },

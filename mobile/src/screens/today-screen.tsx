@@ -15,7 +15,9 @@ import { useCalendarRange } from '@/state/use-calendar-range';
 /** Feature planned workouts; other sessions stay compact and open their saved details. */
 function DailyWorkout({ session, onOpen }: { session: CalendarEntry; onOpen: () => void }) {
   const { colors } = useApp();
-  const planned = session.kind === 'workout' && session.status === 'planned';
+  // Planned and started workouts are featured, so starting or continuing is one tap from Today.
+  const planned = session.kind === 'workout' && (session.status === 'planned' || session.status === 'in_progress');
+  const started = session.status === 'in_progress';
   const exercises = session.exercises ?? [];
   const Icon = session.status === 'completed' ? Check : session.status === 'skipped' ? SkipForward : session.kind === 'sport' ? Activity : Dumbbell;
   const color = session.status === 'completed' ? colors.success : session.status === 'skipped' ? colors.textSecondary
@@ -41,7 +43,7 @@ function DailyWorkout({ session, onOpen }: { session: CalendarEntry; onOpen: () 
   return <Card style={styles.session}>
     <View style={styles.row}>
       <View style={styles.copy}>
-        <AppText tone="secondary" weight="medium" style={styles.eyebrow}>Planned workout</AppText>
+        <AppText tone="secondary" weight="medium" style={styles.eyebrow}>{started ? 'Workout in progress' : 'Planned workout'}</AppText>
         <AppText style={styles.title}>{session.title}</AppText>
       </View>
       {badge}
@@ -54,10 +56,13 @@ function DailyWorkout({ session, onOpen }: { session: CalendarEntry; onOpen: () 
         <AppText style={[styles.body, styles.copy]}>{exercise.name}</AppText>
       </View>)}
     </View> : null}
-    {/* Logging isn't wired yet, so this opens the read-only prescription; don't promise a session. */}
-    <PrimaryButton accessibilityLabel={`View workout, ${session.title}`} accessibilityHint="Opens the saved exercises and set targets" onPress={onOpen}>
-      View workout
+    <PrimaryButton accessibilityLabel={`${started ? 'Continue' : 'Start'} workout, ${session.title}`} accessibilityHint="Opens the set-by-set log, pre-filled with your targets"
+      onPress={() => router.push({ pathname: '/log/[id]', params: { id: session.id } })}>
+      {started ? 'Continue workout' : 'Start workout'}
     </PrimaryButton>
+    <SecondaryButton accessibilityLabel={`Details, done or skip, ${session.title}`} accessibilityHint="Opens set targets and the options to mark it done or skip it" onPress={onOpen}>
+      Details, done or skip
+    </SecondaryButton>
   </Card>;
 }
 

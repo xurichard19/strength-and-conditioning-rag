@@ -81,7 +81,7 @@ export default function ChatLauncher() {
   const hintStyle = useAnimatedStyle(() => ({ opacity: x.get() > 0.98 && y.get() > 0.98 ? 1 : 0 }));
   // Form pages hide it too: it sat over the Save button and the last fields.
   if (!hydrated || !authSession || !accountReady || !profile.onboardingComplete || passwordRecovery || keyboardShown
-      || !page || ['auth', 'onboarding', 'reset-password', 'chat', 'account', 'help', 'sports-workout'].includes(page)) return null;
+      || !page || ['auth', 'onboarding', 'reset-password', 'chat', 'account', 'help', 'sports-workout', 'log'].includes(page)) return null;
   return <GestureDetector gesture={drag}>
     <Animated.View style={[styles.position, position]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Open chat"
