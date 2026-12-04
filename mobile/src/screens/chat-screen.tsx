@@ -190,7 +190,7 @@ function starterQuestions(sport: unknown): string[] {
   ];
 }
 
-/** A suggestion goes into the message box to edit or send, like the calendar's suggested questions; it is never sent for you. */
+/** The first tap puts a suggestion in the message box to edit, like the calendar's suggested questions; tapping it again sends it. */
 function QuickQuestions({ compact, onPick }: { compact?: boolean; onPick: (question: string) => void }) {
   const { colors, onboardingAnswers } = useApp();
   const questions = starterQuestions(onboardingAnswers.sport);
@@ -202,7 +202,7 @@ function QuickQuestions({ compact, onPick }: { compact?: boolean; onPick: (quest
         <AppText tone="secondary" style={styles.welcomeCopy}>Ask about your week, explore the research, or work through a training decision.</AppText>
       </View>}
       <AppText tone="secondary" weight="medium" style={styles.quickTitle}>START WITH A QUESTION</AppText>
-      <View style={styles.quickList}>{(compact ? questions.slice(0, 2) : questions).map((question) => <Pressable accessibilityRole="button" accessibilityLabel={question} accessibilityHint="Puts this question in the message box to edit or send" key={question} onPress={() => onPick(question)} style={({ pressed }) => [styles.quick, { borderColor: colors.controlBorder }, pressed && { backgroundColor: colors.fill }]}><AppText style={styles.quickText}>{question}</AppText><PencilLine color={colors.tintText} size={18} strokeWidth={1.7} /></Pressable>)}</View>
+      <View style={styles.quickList}>{(compact ? questions.slice(0, 2) : questions).map((question) => <Pressable accessibilityRole="button" accessibilityLabel={question} accessibilityHint="Puts this question in the message box. Tap again to send it." key={question} onPress={() => onPick(question)} style={({ pressed }) => [styles.quick, { borderColor: colors.controlBorder }, pressed && { backgroundColor: colors.fill }]}><AppText style={styles.quickText}>{question}</AppText><PencilLine color={colors.tintText} size={18} strokeWidth={1.7} /></Pressable>)}</View>
     </View>
   );
 }
@@ -316,7 +316,10 @@ export default function ChatScreen({ compact, onExpand, onClose }: WindowControl
       userId, conversationId: activeConversationId });
   };
   const input = useRef<TextInputInstance>(null);
-  const pickQuestion = (question: string) => { changeDraft(question); input.current?.focus(); };
+  const pickQuestion = (question: string) => {
+    if (draft === question) { submit(); return; }
+    changeDraft(question); input.current?.focus();
+  };
   const submit = () => { if (!draft.trim() || busy) return; const message = draft; following.current = true; changeDraft(''); void sendChat(message, context); };
 
   return (
