@@ -11,7 +11,7 @@ import { fonts } from '@/design/tokens';
 import { useAnnouncement } from '@/lib/a11y';
 import { calendarLabel } from '@/lib/calendar';
 import { errorMessage } from '@/lib/errors';
-import { durationOptions, intensityOptions, repeatOptions, sportChoices, sportsWorkoutInput, startTimeOptions, validScheduledDate, weeklyDates } from '@/lib/sports-workout';
+import { intensityOptions, repeatOptions, sportChoices, sportsWorkoutInput, timeAndDurationOptions, validScheduledDate, weeklyDates } from '@/lib/sports-workout';
 import { backendFor } from '@/services/api';
 import type { SportsWorkout } from '@/services/backend';
 import { useApp } from '@/state/app-context';
@@ -32,6 +32,7 @@ function SportsWorkoutForm({ date, userId, existing }: { date: string; userId: s
   const choices = sportChoices(onboardingAnswers.sport, existing?.sport);
   const own = typeof onboardingAnswers.sport === 'string' ? onboardingAnswers.sport.trim().toLowerCase() : '';
   const usualSport = choices.find(option => option.value === own || option.label.toLowerCase() === own)?.value ?? 'boxing';
+  const { times, durations } = timeAndDurationOptions(existing?.start_time, existing?.planned_duration_minutes);
   const [sport, setSport] = useState(existing?.sport ?? usualSport);
   const [startTime, setStartTime] = useState(existing?.start_time?.slice(0, 5) ?? '09:00');
   const [duration, setDuration] = useState(existing?.planned_duration_minutes ? String(existing.planned_duration_minutes) : '60');
@@ -58,7 +59,7 @@ function SportsWorkoutForm({ date, userId, existing }: { date: string; userId: s
     const weeks = existing || !repeatOptions.some(option => option.value === repeat) ? 1 : Number(repeat);
     let dates = [date];
     try {
-      const input = sportsWorkoutInput(date, sport, startTime, duration, intensity, notes, choices);
+      const input = sportsWorkoutInput(date, sport, startTime, duration, intensity, notes, choices, times, durations);
       const api = backendFor(userId);
       if (existing) setSaved({ first: await api.updateSportsWorkout(existing.id, input), count: 1 });
       else {
@@ -102,8 +103,8 @@ function SportsWorkoutForm({ date, userId, existing }: { date: string; userId: s
     {existing ? null : <AppText tone="secondary" style={styles.description}>Add a practice, game, or session you already have planned.</AppText>}
     <Card style={styles.fields}>
       <SelectionField label="Sport" value={sport} options={choices} onChange={setSport} disabled={busy} />
-      <SelectionField label="Start time" value={startTime} options={startTimeOptions} onChange={setStartTime} wheel disabled={busy} />
-      <SelectionField label="Duration" value={duration} options={durationOptions} onChange={setDuration} wheel disabled={busy} />
+      <SelectionField label="Start time" value={startTime} options={times} onChange={setStartTime} wheel disabled={busy} />
+      <SelectionField label="Duration" value={duration} options={durations} onChange={setDuration} wheel disabled={busy} />
       <SelectionField label="Intensity" value={intensity} options={intensityOptions} onChange={setIntensity} disabled={busy} last={Boolean(existing)} />
       {/* Once part of a series is saved, the length is fixed so a retry adds exactly the missing weeks. */}
       {existing ? null : <SelectionField label="Repeat" value={repeat} options={repeatOptions} onChange={setRepeat} disabled={busy || seriesStarted} last />}

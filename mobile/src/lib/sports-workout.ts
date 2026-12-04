@@ -21,11 +21,14 @@ export function sportChoices(...own: unknown[]) {
 }
 export const intensityOptions = ['Easy', 'Moderate', 'Hard', 'Variable']
   .map(label => ({ label, value: label.toLowerCase() }));
+const timeLabel = (value: string) => {
+  const hour = Number(value.slice(0, 2));
+  return `${hour % 12 || 12}:${value.slice(3, 5)} ${hour < 12 ? 'AM' : 'PM'}`;
+};
 // Quarter-hour start times: sessions often begin at :15 or :45.
 export const startTimeOptions = Array.from({ length: 96 }, (_, index) => {
-  const hour = Math.floor(index / 4);
-  const minute = String(index % 4 * 15).padStart(2, '0');
-  return { value: `${String(hour).padStart(2, '0')}:${minute}`, label: `${hour % 12 || 12}:${minute} ${hour < 12 ? 'AM' : 'PM'}` };
+  const value = `${String(Math.floor(index / 4)).padStart(2, '0')}:${String(index % 4 * 15).padStart(2, '0')}`;
+  return { value, label: timeLabel(value) };
 });
 const durationLabel = (minutes: number) => {
   const hours = Math.floor(minutes / 60); const rest = minutes % 60;
@@ -44,6 +47,21 @@ export const repeatOptions = [
   { value: '8', label: 'Weekly for 8 weeks' },
   { value: '12', label: 'Weekly for 12 weeks' },
 ];
+/**
+ * The time and duration choices for a form, keeping a saved value that isn't on the usual steps (such as 6:10,
+ * set elsewhere) so editing shows it rather than the first option, and saving unchanged still works.
+ */
+export function timeAndDurationOptions(savedTime?: string | null, savedMinutes?: number | null) {
+  const time = savedTime?.slice(0, 5);
+  const times = time && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) && !startTimeOptions.some(option => option.value === time)
+    ? [...startTimeOptions, { value: time, label: timeLabel(time) }].sort((a, b) => a.value.localeCompare(b.value)) : startTimeOptions;
+  const durations = savedMinutes && Number.isInteger(savedMinutes) && savedMinutes > 0
+    && !durationOptions.some(option => option.value === String(savedMinutes))
+    ? [...durationOptions, { value: String(savedMinutes), label: durationLabel(savedMinutes) }].sort((a, b) => Number(a.value) - Number(b.value))
+    : durationOptions;
+  return { times, durations };
+}
+
 /** The same weekday for `weeks` weeks from `date`, using local noon so daylight saving never shifts a day. */
 export function weeklyDates(date: string, weeks: number): string[] {
   return Array.from({ length: weeks }, (_, index) => {
@@ -63,9 +81,10 @@ export function validScheduledDate(value: unknown): value is string {
 
 /** Keep date/time local and send only editable fields; the backend supplies ownership/status. */
 export function sportsWorkoutInput(date: string, sport: string, startTime: string, duration: string, intensity: string, notes: string,
-  sports: readonly { value: string }[] = sportOptions): Omit<SportsWorkoutInput, 'id'> {
+  sports: readonly { value: string }[] = sportOptions, times: readonly { value: string }[] = startTimeOptions,
+  durations: readonly { value: string }[] = durationOptions): Omit<SportsWorkoutInput, 'id'> {
   if (!validScheduledDate(date)) throw new Error('Select a valid day from the calendar.');
-  for (const [value, options] of [[sport, sports], [startTime, startTimeOptions], [duration, durationOptions], [intensity, intensityOptions]] as const) {
+  for (const [value, options] of [[sport, sports], [startTime, times], [duration, durations], [intensity, intensityOptions]] as const) {
     if (!options.some(option => option.value === value)) throw new Error('Choose a valid value for each workout field.');
   }
   return { sport, scheduled_date: date, start_time: `${startTime}:00`, planned_duration_minutes: Number(duration),

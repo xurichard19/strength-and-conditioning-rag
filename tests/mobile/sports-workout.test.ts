@@ -470,3 +470,15 @@ test('Add another starts a fresh session after saving, keeping the sport and tim
   form.save()!.onPress(); await new Promise(resolve => setImmediate(resolve));
   assert.equal(form.calls.length, 2); assert.notEqual(form.calls[0].input.id, form.calls[1].input.id);
 });
+
+test('editing a session saved at an off-step time or length shows and keeps it', () => {
+  const { times, durations } = options.timeAndDurationOptions('06:10:00', 47);
+  assert.deepEqual(plain(times.find((option: { value: string }) => option.value === '06:10')), { value: '06:10', label: '6:10 AM' });
+  assert.equal(times.findIndex((option: { value: string }) => option.value === '06:10'), 25, 'sorted between 6:00 and 6:15');
+  assert.deepEqual(plain(durations.find((option: { value: string }) => option.value === '47')), { value: '47', label: '47 min' });
+  assert.equal(options.sportsWorkoutInput('2026-09-20', 'boxing', '06:10', '47', 'easy', '', undefined, times, durations).start_time, '06:10:00');
+  const plainOptions = options.timeAndDurationOptions('06:15:00', 60);
+  assert.equal(plainOptions.times, options.startTimeOptions, 'no extra option when the saved value is already a step');
+  assert.equal(plainOptions.durations, options.durationOptions);
+  assert.equal(options.timeAndDurationOptions('nonsense', -5).times.length, 96);
+});
