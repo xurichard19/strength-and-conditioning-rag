@@ -65,6 +65,7 @@ function fixture(sessions: TestModule[] = [], state: TestModule = {}, today = '2
   const timers = new Map<number, () => void>(); let timerId = 0;
   const events = new Set<(state: string) => void>();
   let owner: string | null = 'owner';
+  let planning: { jobs: TestModule[]; schedule: TestModule | null } = { jobs: [], schedule: { horizon_end: '2026-02-20' } };
   const refresh = async () => {};
   const colors = load('design/tokens.ts').palettes.dark;
   const { default: Screen } = load(`screens/${page}-screen.tsx`, {
@@ -92,6 +93,7 @@ function fixture(sessions: TestModule[] = [], state: TestModule = {}, today = '2
     '@/components/sports-workout-details': { SportsWorkoutDetails: 'sport-details' },
     '@/components/workout-details': { WorkoutDetails: 'workout-details' },
     '@/lib/calendar': calendar,
+    '@/services/api': { backendFor: () => ({ getPlanningJobs: async () => planning.jobs, getPlanningSchedule: async () => planning.schedule }) },
     '@/lib/dates': { todayIso: () => today, isToday: date => date === today, formatDay: date => calendar.calendarLabel(date, { weekday: 'short' }) },
     '@/state/app-context': { useApp: () => ({ sessions, colors, authSession: owner ? { user: { id: owner } } : null, block: { week: 3, of: 8, name: 'Strength' }, refreshPreview: refresh }) },
     '@/state/use-calendar-range': { useCalendarRange: (start, end) => {
@@ -117,6 +119,7 @@ function fixture(sessions: TestModule[] = [], state: TestModule = {}, today = '2
     menu: () => nodes(render()).find(node => node.type === 'day-actions'),
     details: () => nodes(render()).find(node => node.type === 'sport-details' || node.type === 'workout-details'),
     setOwner: (value: string | null) => { owner = value; },
+    setPlanning: (value: TestModule) => { planning = value as typeof planning; },
     setEntries: (value: TestModule[]) => { sessions = value; },
     click: (label: string) => { const node = find(label); assert.ok(node, `missing control: ${label}`); node.props.onPress(); },
     text: () => JSON.stringify(render()),
@@ -137,6 +140,20 @@ test('Calendar marks today with a 2px accent ring in both week and month views',
   assert.equal(ringOf(/January 30, 2026\./), false);
   screen.click('Month view');
   assert.equal(ringOf(/, today\./), true);
+});
+
+test('an empty Today says the plan is being built while Arcel is still working on it', async () => {
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  for (const [planning, expected] of [
+    [{ jobs: [{ status: 'running' }], schedule: null }, /Your plan is being built\./],
+    [{ jobs: [{ status: 'pending' }], schedule: { horizon_end: '2026-02-20' } }, /Arcel is updating your plan\./],
+    [{ jobs: [{ status: 'succeeded' }], schedule: { horizon_end: '2026-02-20' } }, /No workout today\./],
+  ] as [TestModule, RegExp][]) {
+    const screen = fixture([], {}, '2026-01-31', 'today');
+    screen.setPlanning(plain(planning)); screen.render(); await settle();
+    assert.match(screen.text(), expected);
+    if (expected.source.includes('being built') || expected.source.includes('updating')) assert.doesNotMatch(screen.text(), /No workout today/);
+  }
 });
 
 test('Today and Calendar show a placeholder card until the first load arrives, not an empty heading', () => {

@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Activity, Check, ChevronRight, Dumbbell, Moon } from 'lucide-react-native';
+import { Activity, Check, ChevronRight, Clock3, Dumbbell, Moon } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 
@@ -8,6 +8,7 @@ import { WorkoutDetails } from '@/components/workout-details';
 import { AppText, Card, LoadingCard, PrimaryButton, Screen, SecondaryButton, SectionTitle } from '@/components/ui';
 import { calendarLabel, calendarTime, shiftDays, type CalendarEntry } from '@/lib/calendar';
 import { todayIso } from '@/lib/dates';
+import { backendFor } from '@/services/api';
 import { useApp } from '@/state/app-context';
 import { useCalendarRange } from '@/state/use-calendar-range';
 
@@ -73,6 +74,21 @@ export default function TodayScreen() {
   const open = (session: CalendarEntry) => {
     if (authSession) setOpened({ id: session.id, kind: session.kind, userId: authSession.user.id });
   };
+  // An empty day while Arcel is still building or updating the plan says so, rather than "No workout today".
+  const empty = Boolean(data) && !loading && !error && !sessions.length;
+  const ownerId = authSession?.user.id;
+  const [planBuilding, setPlanBuilding] = useState<'first' | 'update' | null>(null);
+  useEffect(() => {
+    if (!empty || !ownerId) return;
+    let current = true;
+    const api = backendFor(ownerId);
+    void Promise.all([api.getPlanningJobs(), api.getPlanningSchedule()]).then(([jobs, schedule]) => {
+      if (!current) return;
+      const active = jobs.some(job => job.status === 'pending' || job.status === 'running');
+      setPlanBuilding(active ? schedule?.horizon_end ? 'update' : 'first' : null);
+    }).catch(() => { if (current) setPlanBuilding(null); });
+    return () => { current = false; };
+  }, [empty, ownerId, today]);
   // One midnight timer and a resume check keep Today on the current local date.
   useEffect(() => {
     const timer = setTimeout(() => setToday(todayIso()), Math.max(0, new Date(`${shiftDays(today, 1)}T00:00:00`).getTime() - Date.now()) + 100);
@@ -97,7 +113,12 @@ export default function TodayScreen() {
     </Card> : null}
     {!data && !error ? <LoadingCard label="Loading today’s workout" /> : null}
     {sessions.map(session => <DailyWorkout key={`${session.kind}:${session.id}`} session={session} onOpen={() => open(session)} />)}
-    {data && !loading && !error && !sessions.length && !welcoming ? <Card style={styles.rest}>
+    {empty && planBuilding && !welcoming ? <Card style={styles.rest}>
+      <Clock3 size={26} color={colors.textSecondary} strokeWidth={1.5} />
+      <AppText style={styles.restTitle}>{planBuilding === 'first' ? 'Your plan is being built.' : 'Arcel is updating your plan.'}</AppText>
+      <AppText tone="secondary" style={[styles.body, styles.restCopy]}>Workouts will appear here when it’s ready. Pull down to check.</AppText>
+    </Card> : null}
+    {empty && !planBuilding && !welcoming ? <Card style={styles.rest}>
       <Moon size={26} color={colors.textSecondary} strokeWidth={1.5} />
       <AppText style={styles.restTitle}>No workout today.</AppText>
       <AppText tone="secondary" style={[styles.body, styles.restCopy]}>Take it easy, or ask Arcel how to make the most of the day.</AppText>

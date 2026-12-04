@@ -1558,6 +1558,7 @@ test('You refreshes account data, Today and Calendar refresh ranges, Progress re
         '@/data/mock': { milestones: [{ text: 'Preview' }], consistency: [] },
         '@/lib/onboarding': { onboardingNotes: () => [] },
         '@/lib/dates': { isToday: () => true, todayIso: () => '2026-09-15' },
+        '@/services/api': { backendFor: () => ({}) },
         '@/lib/calendar': load('lib/calendar.ts'), '@/state/app-context': { useApp: () => value },
         '@/state/use-calendar-range': { useCalendarRange: () => ({ data: { entries: [] }, loading: false, error: null, refresh: refreshCalendar }) },
       }).default();
