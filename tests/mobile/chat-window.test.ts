@@ -16,7 +16,7 @@ function fixture(height = 844) {
   };
   const app = { hydrated: true, accountReady: true, authSession: {}, passwordRecovery: false,
     colors: { text: '#F6F7F4' }, profile: { onboardingComplete: true } };
-  let page = '(tabs)';
+  let page = '(tabs)'; let chatOpened = false;
   const modules = {
     react: { useState: initial => {
       const i = cursor++; if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial;
@@ -33,7 +33,7 @@ function fixture(height = 844) {
         listeners[event] = callback; return { remove: () => removals++ };
       } }, PanResponder: { create: config => ({ panHandlers: config }) } },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }) },
-    'lucide-react-native': { MessageCircle: 'icon' }, '@/components/ui': { AppText: 'text' },
+    'lucide-react-native': { MessageCircle: 'icon' }, '@/components/ui': { AppText: 'text' }, './ui': { AppText: 'text' },
     './glass-surface': { GlassBackdrop: 'glass-backdrop' },
     'react-native-gesture-handler': { GestureDetector: 'gesture', LegacyPressable: 'button', Gesture: { Pan: gesture } },
     'react-native-reanimated': { default: { View: 'animated' }, __esModule: true,
@@ -55,6 +55,7 @@ function fixture(height = 844) {
       Easing: { out: value => value, cubic: 'cubic' }, ReduceMotion: { System: 'system' } },
     'react-native-worklets': { scheduleOnRN: callback => callback(), scheduleOnUI: callback => callback() },
     '@/screens/chat-screen': { default: 'chat', __esModule: true }, '@/state/app-context': { useApp: () => app },
+    '@/lib/chat-hint': { hasOpenedChat: async () => chatOpened, rememberChatOpened: () => { chatOpened = true; } },
   } satisfies Stubs;
   return { app, calls, listeners, effects, navigationPositions, removals: () => removals,
     resize: (nextWidth: number, nextHeight: number) => { width = nextWidth; height = nextHeight; },
@@ -213,4 +214,17 @@ test('short viewports keep room for the composer and shrink within the safe area
   assert.equal(style.flexShrink, 1);
   assert.equal(style.marginTop, 59);
   assert.equal(style.marginBottom, 46);
+});
+
+test('the bubble is labelled "Ask Arcel" until chat is first opened from it', async () => {
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const f = fixture(); const Launcher = f.load('chat-launcher');
+  const label = () => f.render(Launcher).some(node => node.type === 'text' && node.props.children === 'Ask Arcel');
+  f.render(Launcher); f.effects[1](); await settle();
+  assert.equal(label(), true, 'shown to someone who has not opened chat');
+  f.render(Launcher).find(node => node.props.accessibilityLabel === 'Open chat')!.props.onPress();
+  assert.deepEqual(f.calls, ['/chat']);
+  assert.equal(label(), false, 'gone once chat has been opened');
+  f.effects[1](); await settle();
+  assert.equal(label(), false, 'and stays gone next time, because opening was remembered');
 });

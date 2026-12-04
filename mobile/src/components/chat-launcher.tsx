@@ -7,10 +7,12 @@ import Animated, { cancelAnimation, clamp, ReduceMotion, useAnimatedStyle, useSh
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
+import { hasOpenedChat, rememberChatOpened } from '@/lib/chat-hint';
 import { useApp } from '@/state/app-context';
 import { GlassBackdrop } from './glass-surface';
+import { AppText } from './ui';
 
-const openChat = () => router.navigate('/chat');
+const openChat = () => { rememberChatOpened(); router.navigate('/chat'); };
 
 /** Drag anywhere; taps open chat only after the bubble finishes settling into a safe corner. */
 export default function ChatLauncher() {
@@ -67,6 +69,16 @@ export default function ChatLauncher() {
     const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardShown(false));
     return () => { show.remove(); hide.remove(); cancelAnimation(x); cancelAnimation(y); };
   }, [x, y]);
+  // Until chat is first opened from here, an "Ask Arcel" label says what the icon is for.
+  const [hint, setHint] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void hasOpenedChat().then(opened => { if (active) setHint(!opened); });
+    return () => { active = false; };
+  }, []);
+  const open = () => { setHint(false); openChat(); };
+  // The label sits to the bubble's left, so it shows only while the bubble rests in its starting right-hand corner.
+  const hintStyle = useAnimatedStyle(() => ({ opacity: x.get() > 0.98 && y.get() > 0.98 ? 1 : 0 }));
   // Form pages hide it too: it sat over the Save button and the last fields.
   if (!hydrated || !authSession || !accountReady || !profile.onboardingComplete || passwordRecovery || keyboardShown
       || !page || ['auth', 'onboarding', 'reset-password', 'chat', 'account', 'help', 'sports-workout'].includes(page)) return null;
@@ -77,9 +89,13 @@ export default function ChatLauncher() {
         requireExternalGestureToFail={drag}
         onPress={() => scheduleOnUI(() => {
           'worklet';
-          if (!settling.get()) scheduleOnRN(openChat);
+          if (!settling.get()) scheduleOnRN(open);
         })}
         style={({ pressed }) => [styles.bubble, pressed && { transform: [{ scale: 0.96 }] }]}>
+        {hint ? <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+          style={[styles.hint, { backgroundColor: colors.card, borderColor: colors.controlBorder }, hintStyle]}>
+          <AppText weight="medium" style={styles.hintText}>Ask Arcel</AppText>
+        </Animated.View> : null}
         <GlassBackdrop />
         <View pointerEvents="none"><MessageCircle color={colors.text} size={25} strokeWidth={1.8} /></View>
       </Pressable>
@@ -89,6 +105,9 @@ export default function ChatLauncher() {
 
 const styles = StyleSheet.create({
   position: { position: 'absolute', top: 0, left: 0 },
+  hint: { position: 'absolute', right: 66, top: 12, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth },
+  hintText: { fontSize: 13, lineHeight: 18 },
   bubble: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center',
     boxShadow: '0 4px 14px rgba(0,0,0,0.18)' },
 });
