@@ -303,9 +303,10 @@ test('sports deletion uses the owner-authenticated DELETE endpoint and never ret
   assert.equal(attempts, 1);
 });
 
-function detailFixture(write: () => Promise<unknown>, fields: TestModule = {}) {
+function detailFixture(write: () => Promise<unknown>, fields: TestModule = {}, setStatus: () => Promise<unknown> = async () => ({})) {
   const slots: TestValue[] = []; let cursor = 0; let closes = 0; const cleanups: (() => void)[] = [];
   const calls: { owner: string; id: string }[] = []; const invalidations: string[][] = []; const routes: TestValue[] = [];
+  const statuses: string[] = []; const spoken: string[] = [];
   const session = { id: 'sport', kind: 'sport', date: '2026-09-20', title: 'Boxing', status: 'planned',
     startTime: '18:30:00', minutes: 60, intensity: 'moderate', notes: 'Technique\nBring wraps', ...fields };
   const { SportsWorkoutDetails } = load('components/sports-workout-details.tsx', {
@@ -322,8 +323,9 @@ function detailFixture(write: () => Promise<unknown>, fields: TestModule = {}) {
     'expo-linear-gradient': { LinearGradient: 'gradient' },
     'react-native': { View: 'view', Pressable: 'button', ScrollView: 'scroll', StyleSheet: { create: value => value } },
     './action-sheet': { ActionSheet: 'sheet' }, './ui': { AppText: 'text', PrimaryButton: 'button', SecondaryButton: 'button' },
-    '@/lib/calendar': calendar, '@/lib/errors': { errorMessage: error => error.message }, '@/lib/a11y': { useAnnouncement: () => {} },
-    '@/services/api': { backendFor: owner => ({ deleteSportsWorkout: async (id: string) => { calls.push({ owner, id }); return write(); } }) },
+    '@/lib/calendar': calendar, '@/lib/errors': { errorMessage: error => error.message }, '@/lib/a11y': { announce: (message: string) => { spoken.push(message); }, useAnnouncement: () => {} },
+    '@/services/api': { backendFor: owner => ({ deleteSportsWorkout: async (id: string) => { calls.push({ owner, id }); return write(); },
+      setSportsWorkoutStatus: async (id: string, status: string) => { statuses.push(`${owner}:${id}:${status}`); return setStatus(); } }) },
     '@/state/app-context': { useApp: () => ({ colors: { endurance: '#63E6E2' }, invalidateCalendar: (...args: string[]) => invalidations.push(args) }) },
   });
   const expand = (node: TestValue): TestValue => {
@@ -335,7 +337,7 @@ function detailFixture(write: () => Promise<unknown>, fields: TestModule = {}) {
   const render = () => { cursor = 0; return expand(SportsWorkoutDetails({ session, userId: 'owner', onClose: () => closes++ })); };
   const button = (label: string) => children(render()).find(node => node.type === 'button' && node.props.children === label)?.props;
   const options = () => render().props.headerAction.props.onPress();
-  return { render, button, options, calls, invalidations, routes, unmount: () => cleanups.forEach(fn => fn?.()), get closes() { return closes; } };
+  return { render, button, options, calls, invalidations, routes, statuses, spoken, unmount: () => cleanups.forEach(fn => fn?.()), get closes() { return closes; } };
 }
 
 test('details show all cached sports fields and full notes without requests, including empty optionals', () => {
@@ -390,4 +392,38 @@ test('late deletion cannot dismiss a replacement screen and revalidates both dat
   f.unmount(); finish({ scheduled_date: '2026-09-21' }); await new Promise(resolve => setImmediate(resolve));
   assert.equal(f.closes, 0);
   assert.deepEqual(f.invalidations, [['owner', '2026-09-21', '2026-09-21'], ['owner', '2026-09-20', '2026-09-20']]);
+});
+
+test('a sports session can be marked done, undone again, or cancelled from its sheet', async () => {
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const planned = detailFixture(async () => {});
+  planned.button('Mark as done')!.onPress(); await settle();
+  assert.deepEqual(planned.statuses, ['owner:sport:completed']);
+  assert.deepEqual(planned.spoken, ['Sports session marked as done.']);
+  assert.equal(planned.closes, 1); assert.deepEqual(planned.invalidations, [['owner', '2026-09-20', '2026-09-20']]);
+
+  const done = detailFixture(async () => {}, { status: 'completed' });
+  assert.equal(done.button('Mark as done'), undefined);
+  done.button('Mark as not done')!.onPress(); await settle();
+  assert.deepEqual(done.statuses, ['owner:sport:planned']);
+  done.options(); assert.equal(done.button('Mark as cancelled'), undefined, 'only planned sessions can be cancelled');
+
+  const cancelled = detailFixture(async () => {});
+  cancelled.options(); cancelled.button('Mark as cancelled')!.onPress(); await settle();
+  assert.deepEqual(cancelled.statuses, ['owner:sport:cancelled']); assert.deepEqual(cancelled.spoken, ['Sports session cancelled.']);
+});
+
+test('a failed status change explains and stays open for another try', async () => {
+  const f = detailFixture(async () => {}, {}, async () => { throw new Error('offline'); });
+  f.button('Mark as done')!.onPress(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.closes, 0); assert.match(JSON.stringify(f.render()), /offline/);
+  assert.equal(f.button('Mark as done')!.disabled, false);
+  assert.deepEqual(f.invalidations, [['owner', '2026-09-20', '2026-09-20']], 'an uncertain write still refreshes the day');
+});
+
+test('status changes go to the status endpoint, not the edit endpoint', async () => {
+  const calls: { path: string; config?: RequestInit }[] = [];
+  const api = createBackend(async (path, config) => { calls.push({ path, config }); return new Response('{}'); });
+  await api.setSportsWorkoutStatus('a/b', 'completed');
+  assert.deepEqual(calls.map(call => [call.path, call.config?.method, call.config?.body]), [['/sports-workouts/a%2Fb/status', 'PUT', '{"status":"completed"}']]);
 });

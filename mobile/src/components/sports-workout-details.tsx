@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
-import { Activity, CalendarDays, Clock3, Ellipsis, FileText, Gauge, Pencil, Timer, Trash2 } from 'lucide-react-native';
+import { Activity, Ban, CalendarDays, Clock3, Ellipsis, FileText, Gauge, Pencil, Timer, Trash2 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { useAnnouncement } from '@/lib/a11y';
+import { announce, useAnnouncement } from '@/lib/a11y';
 import { calendarLabel, calendarTime, type CalendarEntry } from '@/lib/calendar';
 import { errorMessage } from '@/lib/errors';
 import { backendFor } from '@/services/api';
@@ -84,13 +84,37 @@ export function SportsWorkoutDetails({ session, userId, onClose }: {
     }
   }
 
+  const statusMessages = { planned: 'Sports session marked as not done.', completed: 'Sports session marked as done.', cancelled: 'Sports session cancelled.' };
+  async function setStatus(next: keyof typeof statusMessages) {
+    if (pending.current) return;
+    pending.current = true; setBusy(true); setError(null);
+    try {
+      await backendFor(userId).setSportsWorkoutStatus(session.id, next);
+      announce(statusMessages[next]);
+      if (mounted.current) onClose();
+    } catch (failure) {
+      pending.current = false;
+      if (mounted.current) { setBusy(false); setError(errorMessage(failure, 'Could not update this sports session.')); }
+    } finally {
+      invalidateCalendar(userId, session.date, session.date);
+    }
+  }
+
   return <ActionSheet title={action === 'delete' ? 'Delete sports session?' : session.title}
     onClose={() => { if (!pending.current) onClose(); }}
     headerAction={action === 'details' ? <Pressable accessibilityRole="button" accessibilityLabel="Sports session options"
       onPress={() => setAction('menu')} style={styles.options}>
       <Ellipsis color={colors.textSecondary} size={22} />
     </Pressable> : undefined}>
-    {action === 'details' ? <WorkoutFields session={session} /> : <View style={styles.actions}>
+    {action === 'details' ? <>
+      <WorkoutFields session={session} />
+      <View style={styles.statusActions}>
+        {error ? <AppText accessibilityRole="alert" style={{ color: colors.danger }}>{error}</AppText> : null}
+        {session.status === 'completed'
+          ? <SecondaryButton disabled={busy} style={styles.button} onPress={() => void setStatus('planned')}>Mark as not done</SecondaryButton>
+          : <PrimaryButton loading={busy} disabled={busy} style={styles.button} onPress={() => void setStatus('completed')}>Mark as done</PrimaryButton>}
+      </View>
+    </> : <View style={styles.actions}>
       {action === 'delete' ? <AppText tone="secondary" style={styles.confirmation}>This removes {session.title.toLowerCase()} on {calendarLabel(session.date, { month: 'short', day: 'numeric', year: 'numeric' })} from your calendar. This cannot be undone.</AppText> : null}
       {error ? <AppText accessibilityRole="alert" style={{ color: colors.danger }}>{error}</AppText> : null}
       {action === 'menu' ? <>
@@ -98,6 +122,9 @@ export function SportsWorkoutDetails({ session, userId, onClose }: {
           onClose();
           router.push({ pathname: '/sports-workout', params: { date: session.date, id: session.id } });
         }}>Edit sports session</SecondaryButton>
+        {session.status === 'planned' ? <SecondaryButton icon={Ban} disabled={busy} style={styles.button}
+          accessibilityHint="Keeps it in your history but takes it off the calendar"
+          onPress={() => void setStatus('cancelled')}>Mark as cancelled</SecondaryButton> : null}
         <SecondaryButton destructive icon={Trash2} style={styles.button} onPress={() => setAction('delete')}>Delete sports session</SecondaryButton>
       </> :
       <PrimaryButton destructive loading={busy} disabled={busy} style={styles.button} accessibilityLabel="Delete sports session" onPress={() => void remove()}>
@@ -133,6 +160,7 @@ const styles = StyleSheet.create({
   notesText: { fontSize: 14, lineHeight: 23 },
   options: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
   actions: { gap: 10, paddingTop: 16, paddingBottom: 8 },
+  statusActions: { gap: 10, paddingBottom: 8 },
   confirmation: { fontSize: 15, lineHeight: 23, marginBottom: 10 },
   button: { minHeight: 52, borderRadius: 16, borderWidth: 0 },
 });

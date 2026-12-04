@@ -171,6 +171,9 @@ export function createBackend(request: ApiRequest) {
     updateSportsWorkout: (id: string, changes: Omit<SportsWorkoutInput, 'id'>) => json<SportsWorkout>(`/sports-workouts/${encodeURIComponent(id)}`, {
       method: 'PATCH', body: JSON.stringify(changes),
     }),
+    /** Completed sessions stay on the calendar; cancelled ones are kept but hidden from it. */
+    setSportsWorkoutStatus: (id: string, status: SportsWorkout['status']) => json<SportsWorkout>(
+      `/sports-workouts/${encodeURIComponent(id)}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
     deleteSportsWorkout: (id: string) => json<SportsWorkout>(`/sports-workouts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     getConversation: (id: string) => json<Conversation>(`/chat/conversations/${encodeURIComponent(id)}`),
     renameConversation: (id: string, title: string) => json<Conversation>(`/chat/conversations/${encodeURIComponent(id)}`, {
