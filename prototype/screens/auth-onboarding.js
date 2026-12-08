@@ -307,36 +307,47 @@
     },
     10: (d) => `${title('What equipment do you have?', 226)}${options(EQUIPMENT, d.equipment, 342, 75, 240, 'ob-equipment')}`,
     12(d) {
-      const st = strengthOf(d);
-      const rows = liftsFor(d).map((l, i) => {
-        const v = st[l.key]; const y = i * 72; const unsure = v == null;
-        return `${i ? `<div class="abs" style="left:20px;top:${y}px;width:302px;height:1px;background:${FIELD}"></div>` : ''}
-          <span class="abs nowrap" style="left:20px;top:${y + 15}px;font-weight:500;font-size:17px;color:${INK}">${esc(l.name)}</span>
-          <span class="abs nowrap" style="left:20px;top:${y + 39}px;font-size:13px;color:${INK2}">${l.kg ? '1 rep max' : 'Max reps'}</span>
-          <button class="tap reset abs ob-step" data-act="ob-str" data-arg="${l.key}|-1" aria-label="Less ${esc(l.name)}"${unsure ? ' disabled' : ''} style="left:170px;top:${y + 14}px">−</button>
-          <span class="abs nowrap" data-glide="str-${l.key}w:${unsure ? 'x' : v}" aria-live="polite" style="left:216px;top:${y + 18}px;width:62px;text-align:center;font-size:${unsure ? 14 : 20}px;line-height:${unsure ? 36 : 36}px;font-weight:${unsure ? 400 : 600};color:${unsure ? INK2 : INK}">${unsure ? 'Not sure' : `${v}${l.kg ? '<span style="font-size:13px;font-weight:400;color:' + INK2 + '"> kg</span>' : ''}`}</span>
-          <button class="tap reset abs ob-step" data-act="ob-str" data-arg="${l.key}|1" aria-label="More ${esc(l.name)}" style="left:280px;top:${y + 14}px">+</button>`;
+      // same list as the workout overview: number · name on the left, the estimate bold on the right with its unit
+      // under it. Tapping a lift opens it in place to set the number; one lift is open at a time.
+      const st = strengthOf(d); const lifts = liftsFor(d);
+      if (!lifts.some((l) => l.key === strOpen)) strOpen = lifts[0].key;
+      let y = 0;
+      const rows = lifts.map((l, i) => {
+        const v = st[l.key]; const unsure = v == null; const open = l.key === strOpen; const top = y;
+        const val = unsure ? 'Not sure' : `${v}${l.kg ? ' kg' : ''}`;
+        let h = `${i ? `<div class="abs" style="left:24px;top:${top}px;width:342px;height:1px;background:${FIELD}"></div>` : ''}
+          <button class="tap reset abs" data-act="ob-str-open" data-arg="${l.key}" aria-expanded="${open}" aria-label="${esc(l.name)}, ${val}" style="left:16px;top:${top}px;width:358px;height:68px"></button>
+          <span class="abs nowrap" style="left:24px;top:${top + 22}px;font-weight:500;font-size:14px;color:${INK2};pointer-events:none">${i + 1}</span>
+          <span class="abs nowrap" style="left:48px;top:${top + 20}px;font-weight:500;font-size:17px;color:${INK};pointer-events:none">${esc(l.name)}</span>
+          <span class="abs nowrap" data-glide="str-${l.key}w:${unsure ? 'x' : v}" style="right:24px;top:${top + 20}px;font-weight:${unsure ? 500 : 600};font-size:17px;color:${unsure ? INK2 : INK};pointer-events:none">${val}</span>
+          <span class="abs nowrap" style="right:24px;top:${top + 46}px;font-size:14px;color:${INK2};pointer-events:none">${l.kg ? '1 rep max' : 'max reps'}</span>`;
+        y += 70;
+        if (open) {
+          h += `<div class="abs" role="group" aria-label="${esc(l.name)}" style="left:48px;top:${y - 6}px;width:318px;height:52px;display:flex;align-items:center;justify-content:flex-end;gap:12px">
+              <button class="tap reset ob-step" data-act="ob-str" data-arg="${l.key}|-1" aria-label="Less ${esc(l.name)}"${unsure ? ' disabled' : ''} style="position:relative">−</button>
+              <button class="tap reset ob-step" data-act="ob-str" data-arg="${l.key}|1" aria-label="More ${esc(l.name)}" style="position:relative">+</button>
+            </div>`;
+          y += 58;
+        }
+        return h;
       }).join('');
-      const n = liftsFor(d).length;
-      return `${title('How strong are you now?', 196)}
-        <div class="abs" role="group" aria-label="Strength estimates" style="left:24px;top:272px;width:342px;height:${n * 72}px;border-radius:24px;background:#fff;box-shadow:${SHADOW};overflow:hidden">${rows}</div>`;
+      return `${title('How strong are you now?', 150)}
+        <div class="abs" role="group" aria-label="Strength estimates" style="left:0;top:244px;width:390px;height:${y}px">${rows}</div>`;
     },
     13: (d) => `${title('What are your training goals?', 226)}${chatBox('goals', d.goals)}`,
   };
 
   // ---------- strength estimates (step 12) ----------
-  // Lifts asked depend on equipment: without a bar, only push-ups and pull-ups. Below the lowest value = "Not sure".
+  // Push-ups and pull-ups as max reps, squat, bench and deadlift as 1 rep max estimates. Below the lowest value = "Not sure".
   const LIFTS = [
     { key: 'pushups', name: 'Push-ups', step: 1, min: 0 },
     { key: 'pullups', name: 'Pull-ups', step: 1, min: 0 },
-    { key: 'dips', name: 'Dips', step: 1, min: 0 },
     { key: 'squat', name: 'Back squat', step: 5, min: 20, kg: true },
     { key: 'bench', name: 'Bench press', step: 5, min: 20, kg: true },
     { key: 'deadlift', name: 'Deadlift', step: 5, min: 20, kg: true },
   ];
-  const START = { pushups: 20, pullups: 6, dips: 10, squat: 80, bench: 60, deadlift: 100 }; // where + starts from Not sure
-  const hasBar = (d) => d.equipment === 'A full gym' || d.equipment === 'A setup at home';
-  const liftsFor = (d) => LIFTS.filter((l) => !l.kg || hasBar(d));
+  const START = { pushups: 20, pullups: 6, squat: 80, bench: 60, deadlift: 100 }; // where + starts from Not sure
+  const liftsFor = () => LIFTS; // 1 rep max estimates are asked whatever the equipment
   function strengthOf(d) { if (!d.strength) d.strength = {}; return d.strength; }
   // gym experience is read from the estimates instead of asked
   function experienceFrom(st) {
@@ -345,6 +356,8 @@
     if ((st.squat || 0) >= 80 || (st.deadlift || 0) >= 110 || (st.pullups || 0) >= 6 || (st.pushups || 0) >= 25) return 'Intermediate';
     return 'Beginner';
   }
+  let strOpen = 'pushups'; // the lift opened for editing on the strength step
+  App.act('ob-str-open', (key) => { strOpen = key; App.update(); });
   App.act('ob-str', (arg) => {
     const [key, dir] = arg.split('|'); const d = draft(); const st = strengthOf(d); const l = LIFTS.find((x) => x.key === key);
     const v = st[key];
@@ -355,22 +368,29 @@
   const strengthLine = (d) => liftsFor(d).map((l) => { const v = strengthOf(d)[l.key]; return v == null ? null : `${l.name} ${v}${l.kg ? ' kg' : ''}`; }).filter(Boolean).join(' · ') || 'Not sure';
 
   function summary(d) {
+    // card list from the last iteration: label above, answer under it, Edit on the right. Strength gets two lines:
+    // bodyweight reps, then the 1 rep max estimates.
+    const st = strengthOf(d);
+    const reps = ['pushups', 'pullups'].map((k) => st[k] == null ? null : `${LIFTS.find((l) => l.key === k).name} ${st[k]}`).filter(Boolean).join(' · ');
+    const rmList = ['squat', 'bench', 'deadlift'].map((k) => st[k] == null ? null : `${{ squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift' }[k]} ${st[k]}`).filter(Boolean);
+    const rm = rmList.length ? `${rmList.join(' · ')} kg` : '';
     const rows = [
-      ['Sport', d.sport, 5], ['Level', d.level, 6], ['About your sport', d.about.trim() || '—', 7],
-      ['Game & practice days', sortDays(d.sportDays || []).join(' ') || '—', 15], ['Lifting days', sortDays(d.days).join(' '), 8], ['Length', `${d.minutes} min`, 9], ['Equipment', d.equipment, 10],
-      ['Strength', strengthLine(d), 12], ['Goals', d.goals.trim(), 13],
+      ['Sport', [d.sport], 5], ['Level', [d.level], 6], ['About your sport', [d.about.trim() || '—'], 7],
+      ['Game & practice days', [sortDays(d.sportDays || []).join(' ') || '—'], 15], ['Lifting days', [sortDays(d.days).join(' ')], 8], ['Length', [`${d.minutes} min`], 9], ['Equipment', [d.equipment], 10],
+      ['Strength', [reps, rm].filter(Boolean).length ? [reps, rm].filter(Boolean) : ['Not sure'], 12], ['Goals', [d.goals.trim()], 13],
     ];
-    const body = rows.map(([label, value, step], i) => {
-      const y = i * 50;
-      return `${i ? `<div class="abs" style="left:20px;top:${y}px;width:302px;height:1px;background:${FIELD}"></div>` : ''}
-        <button class="tap reset abs" data-act="ob-edit" data-arg="${step}" aria-label="Edit ${label}" style="left:0;top:${y}px;width:342px;height:50px">
+    let y = 0;
+    const body = rows.map(([label, lines, step], i) => {
+      const h = 50 + (lines.length - 1) * 20; const top = y; y += h;
+      return `${i ? `<div class="abs" style="left:20px;top:${top}px;width:302px;height:1px;background:${FIELD}"></div>` : ''}
+        <button class="tap reset abs" data-act="ob-edit" data-arg="${step}" aria-label="Edit ${label}" style="left:0;top:${top}px;width:342px;height:${h}px">
           <span class="abs nowrap" style="left:20px;top:8px;font-weight:500;font-size:12px;color:${INK2}">${esc(label)}</span>
-          <span class="abs nowrap" style="left:20px;top:24px;width:260px;overflow:hidden;text-overflow:ellipsis;font-size:15px;color:${INK}">${esc(value || '')}</span>
-          <span class="abs nowrap" style="left:293px;top:16px;font-weight:500;font-size:15px;color:${INK}">Edit</span></button>`;
+          ${lines.map((t, j) => `<span class="abs nowrap" style="left:20px;top:${24 + j * 20}px;width:270px;overflow:hidden;text-overflow:ellipsis;font-size:15px;color:${INK}">${esc(t || '')}</span>`).join('')}
+          <span class="abs nowrap" style="left:293px;top:${h / 2 - 9}px;font-weight:500;font-size:15px;color:${INK}">Edit</span></button>`;
     }).join('');
     return `${progress(9, false)}
       ${title('Summary', 128)}
-      <div class="abs" style="left:24px;top:190px;width:342px;height:${rows.length * 50}px;border-radius:24px;background:#fff;box-shadow:${SHADOW};overflow:hidden">${body}</div>
+      <div class="abs" style="left:24px;top:190px;width:342px;height:${y}px;border-radius:24px;background:#fff;box-shadow:${SHADOW};overflow:hidden">${body}</div>
       ${UI.stepBar({ act: 'back' }, { act: 'ob-build', label: 'Build my plan' })}`;
   }
 
@@ -505,7 +525,6 @@
         goals: [d.goals.trim()],
         strength: { ...strengthOf(d) },
       });
-      if (!hasBar(d)) { delete s.profile.strength.squat; delete s.profile.strength.bench; delete s.profile.strength.deadlift; }
       // A new account starts clean: no demo history, notes or chat, week 1 of a phase that starts this week.
       const em = (s.auth.email || '').split('@')[0].replace(/[._-]+/g, ' ').trim();
       s.profile.name = em ? em.split(' ')[0].replace(/^./, (c) => c.toUpperCase()) : 'Athlete';
