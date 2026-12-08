@@ -148,24 +148,56 @@
     const sp = weeks.flatMap((mon) => weekItems(mon)).filter((x) => x.it.kind === 'sport' && x.it.status === 'done');
     // Hard sets
     const hs = hardSets(range);
-    const mini = (vals, hiIdx) => { const mx = Math.max(...vals, 1); return vals.map((v, i) => { const h = Math.max(3, (24 * v) / mx); return `<div class="abs" style="left:${16 + 16 * i}px;top:${92 - h}px;width:12px;height:${h}px;border-radius:4px;background:${i === hiIdx ? '#161616' : '#e6e4e0'}"></div>`; }).join(''); };
     const big = (n, u) => `<div class="abs" style="left:16px;top:12px;display:flex;align-items:baseline;gap:4px;white-space:nowrap"><span style="font-weight:300;font-size:40px;color:#161616">${n}</span><span style="font-size:15px;color:#55524c">${u}</span></div>`;
     const card = (key, left, top, inner, title, sub, aria) => `<button class="tap reset abs" data-act="pg-metric-open" data-arg="${key}" data-morph-style="slide" aria-label="${esc(aria)}" style="left:${left}px;top:${top}px;width:165px;height:165px;border-radius:24px;overflow:hidden;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,0.14);text-align:left">
         ${inner}<p class="abs nowrap" style="left:16px;top:111px;font-weight:600;font-size:16px;color:#161616">${title}</p>
         <p class="abs nowrap" style="left:16px;top:133px;font-size:13px;color:#55524c">${sub}</p>
         <p class="abs nowrap" style="left:141px;top:12px;font-size:20px;color:rgba(22,22,22,0.45)">›</p></button>`;
-    const last5 = wkMin.slice(-5);
-    const effLast = sess.slice(-5);
-    const spWeeks = weeks.slice(-5).map((mon) => sum(sp.filter((x) => x.iso >= mon && x.iso < App.addDays(mon, 7)).map((x) => x.it.minutes || 0)));
+    // Each preview is a small copy of its detail chart, with the same encoding: the area 16..149 × 62..98.
+    const PX = 16, PW = 133, PT = 62, PH = 34;
+    const line = (vals, lo, hi, band, dotColor) => {
+      if (!vals.length) return `<div class="abs" style="left:${PX}px;top:${PT + PH / 2}px;width:${PW}px;height:1px;background:#e6e4e0"></div>`;
+      const Yv = (v) => PT + PH - ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * PH;
+      const pts = vals.map((v, i) => [PX + (vals.length > 1 ? (PW * i) / (vals.length - 1) : PW), Yv(v)]);
+      const end = pts[pts.length - 1];
+      return `<div class="abs" style="left:${PX}px;top:${Yv(band[1])}px;width:${PW}px;height:${Yv(band[0]) - Yv(band[1])}px;background:rgba(34,164,71,0.14)"></div>
+        <svg class="abs" style="left:0;top:0;overflow:visible" width="165" height="110" viewBox="0 0 165 110" fill="none">
+          <path d="${pts.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(' ')}" stroke="#161616" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          ${vals.map((v, i) => (dotColor && dotColor(v) ? `<circle cx="${pts[i][0].toFixed(1)}" cy="${pts[i][1].toFixed(1)}" r="2.5" fill="${dotColor(v)}"/>` : '')).join('')}
+          <circle cx="${end[0].toFixed(1)}" cy="${end[1].toFixed(1)}" r="4" fill="#161616" stroke="#fff" stroke-width="2"/></svg>`;
+    };
+    const cols = (n) => { const gap = 4; const w = (PW - gap * (n - 1)) / n; return Array.from({ length: n }, (_, i) => ({ x: PX + i * (w + gap), w })); };
+    // Training time: lifting (dark) under sport (blue) per week, the last 6 weeks
+    const tw = weeks.slice(-6).map((mon) => { const its = weekItems(mon).filter((x) => x.it.status === 'done');
+      return { l: sum(its.filter((x) => x.it.kind === 'workout').map((x) => C().itemMin(x.it))) / 60, s: sum(its.filter((x) => x.it.kind === 'sport').map((x) => x.it.minutes || 0)) / 60 }; });
+    const tMax = Math.max(...tw.map((x) => x.l + x.s), 0.1); const tc = cols(tw.length);
+    const timePrev = tw.map((x, i) => { const hl = (PH * x.l) / tMax, hs = (PH * x.s) / tMax;
+      return `${hl ? `<div class="abs" style="left:${tc[i].x}px;top:${PT + PH - hl}px;width:${tc[i].w}px;height:${hl}px;background:#161616;${hs ? '' : 'border-radius:3px 3px 0 0'}"></div>` : ''}
+        ${hs ? `<div class="abs" style="left:${tc[i].x}px;top:${PT + PH - hl - hs}px;width:${tc[i].w}px;height:${Math.max(0, hs - (hl ? 1 : 0))}px;background:${BLUE};border-radius:3px 3px 0 0"></div>` : ''}
+        ${!hl && !hs ? `<div class="abs" style="left:${tc[i].x}px;top:${PT + PH - 2}px;width:${tc[i].w}px;height:2px;background:#e6e4e0"></div>` : ''}`; }).join('');
+    const twAll = weeks.map((mon) => { const its = weekItems(mon).filter((x) => x.it.status === 'done');
+      return { l: sum(its.filter((x) => x.it.kind === 'workout').map((x) => C().itemMin(x.it))) / 60, s: sum(its.filter((x) => x.it.kind === 'sport').map((x) => x.it.minutes || 0)) / 60 }; }).filter((x) => x.l + x.s > 0);
+    const lastT = { l: twAll.length ? sum(twAll.map((x) => x.l)) / twAll.length : 0, s: twAll.length ? sum(twAll.map((x) => x.s)) / twAll.length : 0 }; // weekly averages
+    // Sport: one block per session, coloured by how hard it was, the last 6 weeks
+    const sw = weeks.slice(-6).map((mon) => sp.filter((x) => x.iso >= mon && x.iso < App.addDays(mon, 7)));
+    const sMax = Math.max(2, ...sw.map((x) => x.length)); const sc = cols(sw.length); const bh = (PH - 2 * (sMax - 1)) / sMax;
+    const sportPrev = sw.map((ss, i) => ss.length ? ss.map((x, k) => `<div class="abs" style="left:${sc[i].x}px;top:${PT + PH - (bh + 2) * (k + 1) + 2}px;width:${sc[i].w}px;height:${bh}px;border-radius:${k === ss.length - 1 ? '3px 3px 0 0' : '0'};background:${bandColor(band(x.it.log ? x.it.log.effort : 5))}"></div>`).join('')
+      : `<div class="abs" style="left:${sc[i].x}px;top:${PT + PH - 2}px;width:${sc[i].w}px;height:2px;background:#e6e4e0"></div>`).join('');
+    // Hard sets: the top 3 muscles against the 10–20 target band
+    const top3 = hs.rows.slice(0, 3); const hAxis = Math.max(20, ...top3.map((r) => r.v)); const HX = PX + 52, HW = PW - 52 - 18;
+    const hsPrev = top3.length ? `<div class="abs" style="left:${HX + (10 * HW) / hAxis}px;top:${PT - 2}px;width:${(10 * HW) / hAxis}px;height:${PH + 4}px;background:rgba(34,164,71,0.14)"></div>
+      ${top3.map((r, i) => { const y = PT + i * 12; const w = Math.max(2, (r.v * HW) / hAxis); return `<p class="abs nowrap" style="left:${PX}px;top:${y - 1}px;width:50px;overflow:hidden;text-overflow:ellipsis;font-size:10px;line-height:12px;color:#55524c">${esc(r.m)}</p>
+        <div class="abs" style="left:${HX}px;top:${y + 2}px;width:${w}px;height:7px;border-radius:0 3px 3px 0;background:${r.v >= 10 && r.v <= 20 ? '#161616' : 'rgba(22,22,22,0.35)'}"></div>
+        <p class="abs nowrap" style="left:${HX + w + 3}px;top:${y - 1}px;font-size:10px;line-height:12px;font-weight:500;color:#161616">${r.v}</p>`; }).join('')}` : line([], 0, 1, [0, 0]);
+    const rd = readinessDays(range); const rAvg = rd.length ? Math.round(sum(rd.map((x) => x.r.score)) / rd.length) : '–';
     return [
       card('workouts', 24, 630, `<svg class="abs" style="left:16px;top:16px" width="52" height="52" viewBox="0 0 52 52" fill="none"><circle cx="26" cy="26" r="23.66" stroke="#e6e4e0" stroke-width="4.68"/>${frac ? `<circle cx="26" cy="26" r="23.66" stroke="#161616" stroke-width="4.68" stroke-dasharray="${(Cc * frac).toFixed(1)} ${Cc.toFixed(1)}" transform="rotate(-90 26 26)"/>` : ''}</svg>
         <p class="abs" style="left:16px;top:31.5px;width:52px;text-align:center;font-weight:500;font-size:18px;color:#161616">${mDone}</p>`, 'Workouts done', `${mDone} of ${mPlan} this month`, `Workouts done, ${mDone} of ${mPlan} this month`),
-      card('time', 201, 630, `${big(r1(avgH), 'h')}${mini(last5, last5.length - 1)}`, 'Training time', 'Per week', `Training time, ${r1(avgH)} hours per week`),
-      card('effort', 24, 807, `${big(sess.length ? r1(sum(sess) / sess.length) : '–', 'RPE')}${mini(effLast.map((e) => e - 4), effLast.length - 1)}`, 'Avg effort', `${inT} of ${sess.length} in target`, `Average effort, ${inT} of ${sess.length} sessions in target`),
-      card('sport', 201, 807, `${big(sp.length, sp.length === 1 ? 'session' : 'sessions')}${mini(spWeeks, spWeeks.length - 1)}`, esc(sportName()), `${half(sum(sp.map((x) => x.it.minutes || 0)) / 60)} h on the pitch`, `${sportName()}, ${sp.length} sessions`),
-      (() => { const rd = readinessDays(range); const last = rd.slice(-5).map((x) => x.r.score); const avg = rd.length ? Math.round(sum(rd.map((x) => x.r.score)) / rd.length) : '–';
-        return card('readiness', 201, 984, `${big(avg, 'avg')}${mini(last, last.length - 1)}`, 'Readiness', rd.length ? `${rd.length} check-ins` : 'No check-ins yet', `Readiness, average ${avg} over ${rd.length} check-ins`); })(),
-      card('hardsets', 24, 984, `${big(hs.total, 'a week')}${mini(hs.rows.slice(0, 5).map((r) => r.v), 0)}`, 'Hard sets', `${hs.inTarget} of ${hs.rows.length} muscles in target`, `Hard sets, ${hs.total} a week`),
+      card('time', 201, 630, `${big(r1(avgH), 'h')}${timePrev}`, 'Training time', `${half(lastT.l)} h lift · <span style="color:${BLUE}">${half(lastT.s)} h ${esc(sportName().toLowerCase())}</span>`, `Training time, ${r1(avgH)} hours per week; on average ${half(lastT.l)} hours lifting, ${half(lastT.s)} hours ${sportName()}`),
+      card('effort', 24, 807, `${big(sess.length ? r1(sum(sess) / sess.length) : '–', 'RPE')}${line(sess.slice(-8), 5, 10, [7, 8], (e) => (e > 8 ? RED : null))}`, 'Avg effort', `${inT} of ${sess.length} in target`, `Average effort, ${inT} of ${sess.length} sessions in the 7 to 8 target`),
+      card('sport', 201, 807, `${big(sp.length, sp.length === 1 ? 'session' : 'sessions')}${sportPrev}`, esc(sportName()), `${half(sum(sp.map((x) => x.it.minutes || 0)) / 60)} h on the pitch`, `${sportName()}, ${sp.length} sessions`),
+      card('readiness', 201, 984, `${big(rAvg, 'avg')}${line(rd.slice(-8).map((x) => x.r.score), 0, 100, [70, 100])}`, 'Readiness', rd.length ? `${rd.length} check-ins` : 'No check-ins yet', `Readiness, average ${rAvg} over ${rd.length} check-ins`),
+      card('hardsets', 24, 984, `${big(hs.total, 'a week')}${hsPrev}`, 'Hard sets', `${hs.inTarget} of ${hs.rows.length} muscles in target`, `Hard sets, ${hs.total} a week, ${hs.inTarget} of ${hs.rows.length} muscles in target`),
     ].join('');
   }
 
