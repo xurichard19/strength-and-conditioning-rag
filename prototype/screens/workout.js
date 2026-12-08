@@ -1012,7 +1012,7 @@
   let stopBridge = null;
   function bridge(A, oldClone, nuEl) {
     if (stopBridge) stopBridge();
-    const B = devRect(nuEl); const W = 390, H = 844, CX = 195, TONGUE = 96;
+    const B = devRect(nuEl); const W = 390, H = 844, CX = 195, TONGUE = 168; // a thick neck, so it reads as one body of liquid moving, not a thread
     const sc = document.querySelector('#screen [data-scroll="log"]'); const v = sc ? devRect(sc) : { x: 0, y: 0, w: W, h: H };
     const down = B.y + B.h / 2 > A.y + A.h / 2, dir = down ? 1 : -1;
     const aLead = down ? A.y + A.h : A.y, aTrail = down ? A.y : A.y + A.h; // A's edge facing the move, and its far side
@@ -1042,18 +1042,19 @@
       el.setAttribute('x', (cx - w / 2).toFixed(1)); el.setAttribute('y', y0.toFixed(1)); el.setAttribute('width', Math.max(0, w).toFixed(1)); el.setAttribute('height', h.toFixed(1));
       el.setAttribute('rx', Math.min(rad, h / 2, w / 2).toFixed(1));
     };
-    const END = 600, FADE = 160; let t = 0, last = performance.now(), raf = 0, done = false;
+    // ≈0.42 s overall (was 0.6 s); the three beats overlap more so it flows as one movement
+    const END = 420, FADE = 110; let t = 0, last = performance.now(), raf = 0, done = false;
     const paint = () => {
-      // 1 · the tongue reaches out of the leading edge all the way across (0–240 ms), its tail pulled in last
-      const tip = mix(aLead, bLead, outEase(t / 240)), tail = mix(aLead, bLead, ioEase((t - 380) / 220));
+      // 1 · the tongue reaches out of the leading edge all the way across (0–180 ms), its tail pulled in last
+      const tip = mix(aLead, bLead, outEase(t / 180)), tail = mix(aLead, bLead, ioEase((t - 250) / 170));
       span(rn, CX, tail - dir * 20, tip, TONGUE, TONGUE / 2);
-      // 2 · the old card drains toward its leading edge, narrowing and rounding as it empties (160–520 ms)
-      const ps = ioEase((t - 160) / 360);
-      span(rs, CX, mix(aTrail, aLead, ps), aLead, mix(A.w, A.w * 0.45, ps), mix(30, 400, ps));
-      // 3 · the liquid pools at the tongue's tip and the new card fills back from there, widening (200–600 ms)
-      const pg = ioEase((t - 200) / 400), pw = ioEase((t - 240) / 360);
-      span(rg, CX, bLead, mix(bLead, bArrive, pg), mix(B.w * 0.45, B.w, pw), mix(400, RAD, pw));
-      oldClone.style.opacity = (1 - Math.min(1, t / 120)).toFixed(3);
+      // 2 · the old card drains toward its leading edge, narrowing only a little as it empties (90–340 ms)
+      const ps = ioEase((t - 90) / 250);
+      span(rs, CX, mix(aTrail, aLead, ps), aLead, mix(A.w, A.w * 0.7, ps), mix(30, 200, ps));
+      // 3 · the liquid pools at the tongue's tip and the new card fills back from there, widening (50–390 ms)
+      const pg = ioEase((t - 50) / 340), pw = ioEase((t - 90) / 300); // starts filling while the old card still drains, so the volume never dips
+      span(rg, CX, bLead, mix(bLead, bArrive, pg), mix(B.w * 0.7, B.w, pw), mix(200, RAD, pw));
+      oldClone.style.opacity = (1 - Math.min(1, t / 100)).toFixed(3);
       const sheet = layer.firstElementChild;
       if (t > END) { sheet.disabled = true; layer.style.opacity = (1 - Math.min(1, (t - END) / FADE)).toFixed(3); } // the real card's words arrive
       else sheet.disabled = false;
