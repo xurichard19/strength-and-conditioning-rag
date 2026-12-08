@@ -460,8 +460,7 @@
           <div style="pointer-events:none">${note(e, y + 46, 14)}</div>`;
         y += 70;
       });
-      list += `<button class="tap reset abs" data-act="pw-summary" style="left:83px;top:${y + 29}px;width:210px;height:56px;border-radius:30px;background:#161616;color:#fff;text-align:center;font-weight:500;font-size:17px">See summary</button>`;
-      y += 29 + 56;
+
     } else {
       // Frames 73–75: the opened exercise lists its logged sets; the rest are compact rows.
       w.exercises.forEach((e, i) => {
@@ -501,9 +500,10 @@
           if (i < w.exercises.length - 1) list += line(y);
         }
       });
-      list += `<button class="tap reset abs" data-act="pw-summary" style="left:83px;top:${y + 29}px;width:210px;height:56px;border-radius:30px;background:#161616;color:#fff;text-align:center;font-weight:500;font-size:17px">See summary</button>`;
-      y += 29 + 56;
+
     }
+    // the session's summary sits right under its lifts, on the same page (no separate Summary page to open)
+    if (st.setsDone) { const sm = summaryCards(p, s, y + 70); list += `<p class="abs nowrap" style="left:24px;top:${y + 30}px;font-weight:600;font-size:22px;color:#161616">Summary</p>${sm.html}`; y += 70 + sm.h; }
     const content = `
       <p class="abs nowrap" style="left:24px;top:104px;font-weight:600;font-size:30px;color:#161616">${esc(w.title)}</p>
       <p class="abs nowrap" style="left:24px;top:144px;font-size:15px;color:#55524c">${F.wdMonDay(p.iso)} · ${durMin(w)} min · ${esc(w.phase || s.phase.name)}</p>
@@ -574,9 +574,10 @@
     return { d, x: xs(points.length - 1), y: ys(vals[vals.length - 1]) };
   }
 
-  function summary(p, s) {
-    const w = pwOf(p.iso); if (!w) return pastWorkout(p, s);
-    const st = App.stats(w); const pw = phaseWeek(p.iso);
+  /** The summary cards (top lift trend + four tiles), laid out from y = top. Returns { html, h }. */
+  function summaryCards(p, s, top0) {
+    const w = pwOf(p.iso);
+    const st = App.stats(w);
     const main = w.exercises.find((e) => e.target.weight != null) || w.exercises[0];
     const top = topSet(main);
     const hist = App.doneWorkouts('0000', App.addDays(p.iso, 1)).map(({ iso, w: ww }) => { const e = ww.exercises.find((x) => x.name === main.name); return e && e.sets.some((x) => x.done) ? { iso, v: topSet(e).weight || 0 } : null; }).filter(Boolean);
@@ -594,13 +595,11 @@
     const rpes = main.sets.filter((x) => x.done && x.rpe != null).map((x) => +x.rpe);
     const vol = w.exercises.flatMap((e) => e.sets).filter((x) => x.done && x.weight != null).reduce((a, x) => a + x.weight * x.reps, 0);
     const frac = st.setsTotal ? st.setsDone / st.setsTotal : 0; const C = 2 * Math.PI * 22;
-    const tile = (left, top2, inner, title, sub2) => `<div class="abs" style="left:${left}px;top:${top2}px;width:165px;height:172px;border-radius:24px;overflow:hidden;box-shadow:0 12px 30px rgba(0,0,0,0.08);background-image:linear-gradient(133.81deg, rgb(51,51,51) 14.286%, rgb(8,8,8) 85.714%);color:#fff">
+    const tile = (left, top2, inner, title, sub2) => `<div class="abs" style="left:${left}px;top:${top0 + top2}px;width:165px;height:172px;border-radius:24px;overflow:hidden;box-shadow:0 12px 30px rgba(0,0,0,0.08);background-image:linear-gradient(133.81deg, rgb(51,51,51) 14.286%, rgb(8,8,8) 85.714%);color:#fff">
         ${inner}<p class="abs nowrap" style="left:18px;top:118px;font-weight:600;font-size:17px">${title}</p><p class="abs nowrap" style="left:18px;top:141px;font-size:14px;color:rgba(255,255,255,0.6)">${sub2}</p></div>`;
     const big = (n, u) => `<div class="abs" style="left:16px;top:12px;display:flex;align-items:baseline;gap:6px;white-space:nowrap"><span style="font-weight:300;font-size:40px">${n}</span><span style="font-size:16px;color:rgba(255,255,255,0.6)">${u}</span></div>`;
-    const body = `
-      <p class="abs nowrap" style="left:24px;top:92px;font-weight:600;font-size:28px;color:#161616">Summary</p>
-      <p class="abs nowrap" style="left:24px;top:130px;font-size:15px;color:#55524c">${F.wdMonDay(p.iso)} · ${esc(w.phase || s.phase.name)}${pw ? ` · Week ${pw} of ${s.phase.weeks}` : ''}</p>
-      <div class="abs" style="left:24px;top:164px;width:342px;height:200px;border-radius:26px;overflow:hidden;box-shadow:0 12px 30px rgba(0,0,0,0.08);background-image:linear-gradient(149.68deg, rgb(51,51,51) 14.286%, rgb(8,8,8) 85.714%);color:#fff">
+    const html = `
+      <div class="abs" style="left:24px;top:${top0}px;width:342px;height:200px;border-radius:26px;overflow:hidden;box-shadow:0 12px 30px rgba(0,0,0,0.08);background-image:linear-gradient(149.68deg, rgb(51,51,51) 14.286%, rgb(8,8,8) 85.714%);color:#fff">
         <p class="abs nowrap" style="left:20px;top:18px;font-size:14px;color:rgba(255,255,255,0.7)">${esc(main.name)}</p>
         <p class="abs nowrap" style="left:20px;top:40px;font-weight:600;font-size:30px">${top.weight == null ? 'Body' : F.num(top.weight) + ' kg'}</p>
         <p class="abs nowrap" style="left:20px;top:80px;font-size:13px;color:rgba(255,255,255,0.75)">${sub}</p>
@@ -609,11 +608,22 @@
           <p class="abs nowrap" style="right:${342 - 48}px;top:102px;font-size:12px;color:rgba(255,255,255,0.5)">${F.num(hi)}</p>
           <p class="abs nowrap" style="right:${342 - 48}px;top:156px;font-size:12px;color:rgba(255,255,255,0.5)">${F.num(lo)}</p>${monthLbl}` : ''}
       </div>
-      ${tile(24, 376, `<svg class="abs" style="left:18px;top:16px" width="48" height="48" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="#fff" stroke-opacity="0.2" stroke-width="4"/><circle cx="24" cy="24" r="22" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(C * frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 24 24)"/></svg>
+      ${tile(24, 212, `<svg class="abs" style="left:18px;top:16px" width="48" height="48" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="#fff" stroke-opacity="0.2" stroke-width="4"/><circle cx="24" cy="24" r="22" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(C * frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 24 24)"/></svg>
         <p class="abs" style="left:18px;top:30px;width:48px;text-align:center;font-weight:500;font-size:17px">${st.setsDone}</p>`, 'Sets complete', `${st.setsDone} of ${st.setsTotal} planned`)}
-      ${tile(201, 376, big(durMin(w), 'min'), 'Duration', `Planned ${w.minutes} min`)}
-      ${tile(24, 560, big(F.num(Math.round(vol / 100) / 10), 't'), 'Volume', 'kg × reps, all sets')}
-      ${tile(201, 560, big(r1(avg(rpes)), 'RPE'), 'Effort', `Avg. of ${esc(main.name.split(' ')[0].toLowerCase())} sets`)}`;
+      ${tile(201, 212, big(durMin(w), 'min'), 'Duration', `Planned ${w.minutes} min`)}
+      ${tile(24, 396, big(F.num(Math.round(vol / 100) / 10), 't'), 'Volume', 'kg × reps, all sets')}
+      ${tile(201, 396, big(r1(avg(rpes)), 'RPE'), 'Effort', `Avg. of ${esc(main.name.split(' ')[0].toLowerCase())} sets`)}`;
+    return { html, h: 568 };
+  }
+
+  // kept for old links: the summary on its own page
+  function summary(p, s) {
+    const w = pwOf(p.iso); if (!w) return pastWorkout(p, s);
+    const pw = phaseWeek(p.iso);
+    const body = `
+      <p class="abs nowrap" style="left:24px;top:92px;font-weight:600;font-size:28px;color:#161616">Summary</p>
+      <p class="abs nowrap" style="left:24px;top:130px;font-size:15px;color:#55524c">${F.wdMonDay(p.iso)} · ${esc(w.phase || s.phase.name)}${pw ? ` · Week ${pw} of ${s.phase.weeks}` : ''}</p>
+      ${summaryCards(p, s, 164).html}`;
     return `<div class="screen">${UI.statusBar()}
       <div class="scroll" data-scroll="sum" style="top:0;bottom:0"><div style="position:relative;height:${732 + 130}px">
         <button class="tap reset abs" data-act="back" aria-label="Back to ${esc(w.title)}" style="left:5.5px;top:45px;width:240px;height:44px">

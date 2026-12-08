@@ -142,6 +142,16 @@
     if (iso > App.todayIso) return; // a session can't be started before its day
     const w = App.workoutOf(iso);
     if (w && w.status === 'done') { App.go('workout-saved', { iso }); return; }
+    // today's session lives on the Today tab: from Calendar (or any other tab), switch to Today first
+    // (the tab bar's circle travels home), then the log slides in from the right like any page pushed on Today
+    if (w && iso === App.todayIso && rootTab() !== 'today') {
+      if (w.status !== 'in_progress') { w.status = 'in_progress'; w.startedAt = w.startedAt || nowIso(); }
+      ensureSession(iso, w); App.save();
+      App.tab('today');
+      const push = () => { if (App.current().name === 'workout-log') return; App._tap = null; App.go('workout-log', { iso }); };
+      if (REDUCE_M.matches) push(); else setTimeout(push, 440); // after the tab switch has settled
+      return;
+    }
     startWorkout(iso);
   });
   App.act('wk-already', (iso) => { adDraft = null; App.go('already-did', { iso }); });
