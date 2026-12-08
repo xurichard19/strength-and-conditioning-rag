@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcel · functional prototype</title>
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="app.css?v=46">
+</head>
+<body>
+  <div class="stage">
+    <div class="phone" id="phone">
+      <div class="device">
+        <div class="layer" id="screen"></div>
+        <div class="layer overlay" id="overlay"></div>
+        <div id="toast-host"></div>
+      </div>
+    </div>
+    <aside class="dev">
+      <div class="dev-title">Prototype controls</div>
+      <div class="dev-route" id="dev-route"></div>
+      <label>Start from</label>
+      <button data-scenario="signedOut">Signed out (sign in)</button>
+      <button data-scenario="newUser">New user (onboarding)</button>
+      <button data-scenario="regular">Regular day (Today)</button>
+      <button data-scenario="missedYesterday">Missed yesterday's workout</button>
+      <button data-scenario="restDay">Rest day</button>
+      <button data-scenario="firstWeek">First week building</button>
+    </aside>
+  </div>
+  <script src="core.js?v=46"></script>
+  <script src="shared.js?v=46"></script>
+  <script>App.start();</script>
+</body>
+</html>

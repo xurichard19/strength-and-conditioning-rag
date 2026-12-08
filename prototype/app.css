@@ -1,0 +1,102 @@
+@font-face { font-family: Rubik; font-weight: 300; src: url(fonts/Rubik_300Light.ttf); }
+@font-face { font-family: Rubik; font-weight: 400; src: url(fonts/Rubik_400Regular.ttf); }
+@font-face { font-family: Rubik; font-weight: 500; src: url(fonts/Rubik_500Medium.ttf); }
+@font-face { font-family: Rubik; font-weight: 600; src: url(fonts/Rubik_600SemiBold.ttf); }
+@font-face { font-family: Rubik; font-weight: 700; src: url(fonts/Rubik_700Bold.ttf); }
+
+:root {
+  --ink: #161616;
+  --ink-2: #55524c;
+  --ink-3: #8a867f;
+  --bg-top: #ffffff;
+  --bg-bottom: #f1f1f1;
+  --card-shadow: 0 12px 30px rgba(0,0,0,0.08);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #dcdad6; font-family: Rubik, system-ui, sans-serif; color: var(--ink); }
+button, input, textarea, select { font: inherit; color: inherit; }
+p { margin: 0; }
+
+.stage { min-height: 100%; display: flex; align-items: center; justify-content: center; gap: 32px; padding: 24px; }
+
+.phone {
+  /* iPhone 16 Pro Max: 440 x 956 pt. The 390 x 844 Figma layout is scaled up uniformly (440/390). */
+  position: relative; width: 440px; height: 956px; flex: none;
+  border-radius: 55px; overflow: hidden;
+  background: linear-gradient(to bottom, var(--bg-top), var(--bg-bottom));
+  box-shadow: 0 30px 80px rgba(0,0,0,0.25);
+  transform: translateZ(0); /* containing block for position:fixed children */
+}
+.device { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform: scale(1.128205); transform-origin: 0 0; }
+.layer { position: absolute; inset: 0; }
+.overlay { pointer-events: none; z-index: 100; }
+.overlay.open { pointer-events: auto; }
+
+/* A screen: 390x844 canvas. Elements inside are absolutely positioned using Figma coordinates. */
+.screen { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(to bottom, var(--bg-top), var(--bg-bottom)); }
+.screen.dark { background: #0e0e0e; color: #fff; }
+/* A scroll area within a screen (content taller than the frame). */
+.scroll { position: absolute; left: 0; right: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+
+.abs { position: absolute; }
+.nowrap { white-space: nowrap; }
+.tap { cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; }
+.tap:active { opacity: 0.85; }
+button.tap, button.reset { background: none; border: 0; padding: 0; margin: 0; text-align: inherit; }
+.hidden { display: none !important; }
+[disabled], .disabled { opacity: 0.4; pointer-events: none; }
+
+/* Shared chrome */
+.status-time { position: absolute; left: 32px; top: 16px; font-weight: 600; font-size: 15px; color: var(--ink); z-index: 50; pointer-events: none; }
+.dark .status-time, .status-time.light { color: #fff; }
+.home-indicator { position: absolute; left: 128px; top: 828px; width: 134px; height: 5px; border-radius: 3px; background: rgba(0,0,0,0.6); z-index: 60; pointer-events: none; }
+.home-indicator.light { background: rgba(255,255,255,0.7); }
+.scroll-fade { position: absolute; left: 0; top: 674px; width: 390px; height: 170px; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(241,241,241,0), rgba(241,241,241,0.92) 45%, #f1f1f1); z-index: 20; }
+.tabbar { position: absolute; left: 5px; top: 726px; width: 304px; height: 112px; z-index: 30; pointer-events: none; }
+.tabbar svg { display: block; }
+.tabbar .tab-hit { position: absolute; top: 20px; width: 56px; height: 56px; border-radius: 28px; pointer-events: auto; }
+.chat-btn { position: absolute; left: 273px; top: 726px; width: 112px; height: 112px; z-index: 30; pointer-events: none; }
+.chat-btn .tab-hit { position: absolute; left: 24px; top: 16px; width: 64px; height: 64px; border-radius: 32px; pointer-events: auto; }
+
+/* Overlay sheets / dialogs */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,0.32); }
+.sheet-wrap { position: absolute; inset: 0; }
+
+/* Toast host */
+#toast-host { position: absolute; left: 0; right: 0; top: 0; height: 0; z-index: 200; }
+#screen { z-index: 1; }
+
+/* Dev panel (outside the phone, not part of the app UI) */
+.dev { width: 220px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: #333; }
+.dev-title { font-weight: 600; font-size: 14px; }
+.dev-route { font-family: ui-monospace, monospace; font-size: 11px; color: #666; word-break: break-all; min-height: 28px; }
+.dev label { margin-top: 8px; color: #666; }
+.dev button { text-align: left; padding: 8px 10px; border-radius: 10px; border: 1px solid #c9c6c0; background: #f6f5f2; cursor: pointer; }
+.dev button:hover { background: #fff; }
+@media (max-width: 720px) { .dev { display: none; } .stage { padding: 0; } }
+.cal-strip::-webkit-scrollbar { display: none; }
+
+/* Motion */
+.tab-blob { transform-box: fill-box; transform-origin: center; }
+.screen-ghost { pointer-events: none; z-index: 1; }
+.morph-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+
+/* Pinned page title: small, centred, with the page fading out beneath it */
+.top-title { position: absolute; left: 0; top: 50px; width: 390px; text-align: center; font-weight: 600; font-size: 17px; color: var(--ink); z-index: 45; pointer-events: none; }
+.top-title.light { color: #fff; }
+.top-fade { position: absolute; left: 0; top: 0; width: 390px; height: 76px; z-index: 44; pointer-events: none;
+  background: linear-gradient(to bottom, var(--bg-top) 0%, var(--bg-top) 72%, rgba(255,255,255,0) 100%); }
+.wk-mini { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; font-size: 20px; color: #fff; }
+button.reset.wk-mini { background: rgba(255,255,255,.12); }
+button.reset.wk-mini:disabled { opacity: .35; }
+.cal-body > * { pointer-events: auto; }
+.ob-step { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; font-size: 22px; color: #161616; }
+button.reset.ob-step { background: #f1f0ed; }
+
+/* plan-building loader */
+@keyframes blDraw { 0% { clip-path: inset(0 100% 0 0); opacity: 1; } 55% { clip-path: inset(0 0 0 0); opacity: 1; } 80% { clip-path: inset(0 0 0 0); opacity: 1; } 100% { clip-path: inset(0 0 0 0); opacity: 0; } }
+.bl-draw { animation: blDraw 1.6s cubic-bezier(.45,0,.25,1) infinite; }
+@media (prefers-reduced-motion: reduce) { .bl-draw { animation: none; } }

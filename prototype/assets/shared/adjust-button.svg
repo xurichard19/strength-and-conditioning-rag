@@ -1,0 +1,21 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="104" height="104" viewBox="0 0 104 104" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Adjust today (icon button)" filter="url(#filter0_d_0_23)">
+<rect x="30" y="18" width="44" height="44" rx="22" fill="white"/>
+<rect x="30.5" y="18.5" width="43" height="43" rx="21.5" stroke="white" stroke-opacity="0.95"/>
+<path id="Slider line" d="M42 35H62" stroke-width="1.75" stroke-linecap="round" stroke="#161616"/>
+<circle id="Slider knob" cx="47" cy="35" r="3.125" fill="white" stroke-width="1.75" stroke="#161616"/>
+<path id="Slider line_2" d="M42 45H62" stroke-width="1.75" stroke-linecap="round" stroke="#161616"/>
+<circle id="Slider knob_2" cx="57" cy="45" r="3.125" fill="white" stroke-width="1.75" stroke="#161616"/>
+</g>
+<defs>
+<filter id="filter0_d_0_23" x="0" y="0" width="104" height="104" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="12"/>
+<feGaussianBlur stdDeviation="15"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.08 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_23"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_23" result="shape"/>
+</filter>
+</defs>
+</svg>

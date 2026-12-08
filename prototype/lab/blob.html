@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blob test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #e9e7e3; font-family: -apple-system, "SF Pro Text", Inter, system-ui, sans-serif; }
+  body { display: flex; align-items: center; justify-content: center; gap: 28px; flex-wrap: wrap; overflow: hidden; }
+  .phone { position: relative; flex: none; transform-origin: center; transform: scale(var(--fit, 1)); margin: calc((var(--fit, 1) - 1) * 422px) calc((var(--fit, 1) - 1) * 195px); width: 390px; height: 844px; border-radius: 55px; overflow: hidden; background: #f6f5f2;
+           box-shadow: 0 30px 80px rgba(0,0,0,.18), 0 0 0 10px #111; }
+  svg { position: absolute; inset: 0; display: block; cursor: pointer; }
+  .controls { display: flex; flex-direction: column; gap: 10px; }
+  button { font: 600 15px/1 inherit; padding: 12px 18px; border-radius: 22px; border: 0; background: #161616; color: #fff; cursor: pointer; min-width: 120px; }
+  button.ghost { background: #fff; color: #161616; box-shadow: inset 0 0 0 1.5px #161616; }
+  button[aria-pressed="true"] { background: #161616; color: #fff; }
+</style>
+</head>
+<body>
+  <div class="phone">
+    <svg id="stage" viewBox="0 0 390 844" role="img" aria-label="Black rounded square that spreads into a full screen like a droplet">
+      <path id="blob" fill="#161616"/>
+    </svg>
+  </div>
+  <div class="controls">
+    <button id="play">Play</button>
+    <button id="slow" class="ghost" aria-pressed="false">Slow motion</button>
+  </div>
+
+<script>
+/* Simple liquid spread. The rounded square grows straight out from its own edge, no wobble first.
+   As it grows, a few round bulges push out of the edge (rightmost first), like liquid
+   flowing out in circles, then they merge as it fills the screen. The right side leads and the left follows.
+   Each outline point is a heavily damped spring chasing that target, and neighbours pull on each other
+   (surface tension), so the edge stays smooth and soft without bouncing. */
+const W = 390, H = 844, CX = W / 2, CY = H / 2, SIZE = 120, R0 = 28, N = 160;
+const SPREAD = 0.95, LAG = 0.22, RMAX = 520;
+const K = 260, ZETA = 0.95, TENSION = 30;
+const path = document.getElementById('blob');
+const stage = document.getElementById('stage');
+let pts = [], lobes = [], slow = false, raf = 0, last = 0, clock = 0, seed = 7;
+
+function rng() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+const clamp = x => Math.max(0, Math.min(1, x));
+const ease = x => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+function squareR(a) {
+  const c = Math.cos(a), s = Math.sin(a), h = SIZE / 2, k = h - R0;
+  let lo = 0, hi = h * 1.5;
+  for (let i = 0; i < 30; i++) {
+    const m = (lo + hi) / 2, x = Math.abs(c * m), y = Math.abs(s * m);
+    const inside = x <= h && y <= h && Math.hypot(Math.max(x - k, 0), Math.max(y - k, 0)) <= R0;
+    inside ? lo = m : hi = m;
+  }
+  return lo;
+}
+
+function build(newSeed) {
+  seed = newSeed;
+  pts = Array.from({ length: N }, (_, i) => { const a = (i / N) * Math.PI * 2; const r = squareR(a); return { a, r, r0: r, v: 0 }; });
+  // a few wide round bulges, spaced around the edge, biggest on the right
+  const n = 5, off = rng() * Math.PI * 2;
+  lobes = Array.from({ length: n }, (_, i) => {
+    const c = off + (i / n) * Math.PI * 2 + (rng() - 0.5) * 0.5;
+    const facing = (1 + Math.cos(c)) / 2;
+    return { c, w: 0.42 + rng() * 0.2, amp: 0.12 + 0.16 * facing + rng() * 0.05 };
+  });
+  stage.querySelectorAll('.drop').forEach(e => e.remove());
+  clock = 0; draw();
+}
+
+// where the edge wants to be at angle a, time t
+function target(p, t) {
+  const facing = (1 + Math.cos(p.a)) / 2;              // 1 right, 0 left
+  const local = (t - LAG * (1 - facing)) / SPREAD;      // the left side starts later
+  const g = ease(local);
+  const base = p.r0 + (RMAX - p.r0) * g;
+  // round bulges: grow out of the edge, then merge back as the screen fills
+  const env = Math.sin(Math.PI * clamp(local * 1.15));
+  let bump = 0;
+  for (const l of lobes) { const x = angDiff(p.a, l.c) / l.w; bump += l.amp * Math.exp(-x * x); }
+  return base * (1 + bump * env);
+}
+
+function step(dt) {
+  clock += dt;
+  const acc = new Array(N), c = 2 * ZETA * Math.sqrt(K);
+  for (let i = 0; i < N; i++) {
+    const p = pts[i], prev = pts[(i + N - 1) % N], next = pts[(i + 1) % N];
+    acc[i] = TENSION * (prev.r + next.r - 2 * p.r) - K * (p.r - target(p, clock)) - c * p.v;
+  }
+  for (let i = 0; i < N; i++) { const p = pts[i]; p.v += acc[i] * dt; p.r += p.v * dt; }
+}
+
+function frontAt(a) {
+  const f = ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * N;
+  const i = Math.floor(f) % N, j = (i + 1) % N, u = f - Math.floor(f);
+  return pts[i].r * (1 - u) + pts[j].r * u;
+}
+
+function draw() {
+  const xy = pts.map(p => [CX + Math.cos(p.a) * p.r, CY + Math.sin(p.a) * p.r]);
+  let d = `M ${xy[0][0].toFixed(1)} ${xy[0][1].toFixed(1)}`;
+  for (let i = 0; i < N; i++) {
+    const p0 = xy[(i + N - 1) % N], p1 = xy[i], p2 = xy[(i + 1) % N], p3 = xy[(i + 2) % N];
+    d += ` C ${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  path.setAttribute('d', d + ' Z');
+}
+
+function done() { return clock > LAG + SPREAD + 0.3; }
+
+function frame(now) {
+  let dt = Math.min(0.032, (now - last) / 1000); last = now;
+  if (slow) dt *= 0.25;
+  const n = 10; for (let i = 0; i < n; i++) step(dt / n);
+  draw();
+  if (!done()) raf = requestAnimationFrame(frame);
+}
+
+function play() {
+  cancelAnimationFrame(raf); build(1 + Math.floor(Math.random() * 1e6));
+  setTimeout(() => { last = performance.now(); raf = requestAnimationFrame(frame); }, 350);
+}
+
+document.getElementById('play').onclick = play;
+stage.onclick = play;
+document.getElementById('slow').onclick = (e) => {
+  slow = !slow; e.currentTarget.setAttribute('aria-pressed', String(slow));
+};
+build(7);
+const fit = () => document.documentElement.style.setProperty('--fit', Math.min(1, (innerHeight - 48) / 864, (innerWidth - 40) / 410).toFixed(3));
+addEventListener('resize', fit); fit();
+// Render the shape exactly as it looks `seconds` in (for frame-by-frame checks).
+function at(seconds, s = 7) {
+  cancelAnimationFrame(raf); build(s);
+  const dt = 1 / 600; for (let t = 0; t < seconds; t += dt) step(dt);
+  draw(); return { right: Math.round(frontAt(0)), left: Math.round(frontAt(Math.PI)), up: Math.round(frontAt(-Math.PI / 2)) };
+}
+window.blobTest = { play, at, setSlow: v => { slow = v; } };
+</script>
+</body>
+</html>
