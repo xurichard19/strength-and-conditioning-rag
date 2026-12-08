@@ -40,8 +40,9 @@
   const title = (text) => `<p class="abs nowrap" style="left:0;width:390px;text-align:center;top:226px;font-weight:600;font-size:30px;color:#161616">${text}</p>`;
 
   // the + sits centred right under the step's choices; its menu opens just above it
-  const ATTACH_TOP = { type: 574, effort: 574, notes: 574 }; // one spot on every step
-  const plusAttach = (step) => `<button class="tap reset abs" data-act="sl-attach-menu" aria-label="Attach photo or file" style="left:167px;top:${ATTACH_TOP[step]}px;width:56px;height:56px;border-radius:28px">
+  // step-fixed: it stays still while the steps slide past underneath it, from the first step to Notes
+  const ATTACH_TOP = { type: 574, duration: 574, effort: 574, notes: 574 }; // one spot on every step
+  const plusAttach = (step) => `<button class="tap reset abs step-fixed" data-act="sl-attach-menu" aria-label="Attach photo or file" style="left:167px;top:${ATTACH_TOP[step]}px;width:56px;height:56px;border-radius:28px">
       <img src="${A}plus-attach.svg" alt="" width="116" height="116" style="position:absolute;left:-30px;top:-18px;max-width:none"></button>`;
 
   const bar = (step, d) => step === 'summary'
@@ -76,7 +77,8 @@
           style="position:absolute;left:-14px;top:0;width:338px;height:44px;opacity:0;margin:0;cursor:pointer;touch-action:pan-y">
       </div>
       <p class="abs nowrap" style="left:40px;top:526px;font-size:13px;color:#73706b">${MIN} min</p>
-      <p class="abs nowrap" style="right:40px;top:526px;font-size:13px;color:#73706b">${MAX / 60} h</p>`;
+      <p class="abs nowrap" style="right:40px;top:526px;font-size:13px;color:#73706b">${MAX / 60} h</p>
+      ${plusAttach('duration')}`;
   }
 
   function stepEffort(d) {
@@ -176,16 +178,28 @@
       if (!p.step) p.step = item.status === 'done' && item.log ? 'summary' : 'type';
       const d = draftOf(p);
       const body = { type: stepType, duration: stepDuration, effort: stepEffort, notes: stepNotes, summary: stepSummary }[p.step](d);
-      return `<div class="screen swipe-steps">${header(p.step)}${body}${bar(p.step, d)}${p.menu ? attachMenu(p.step) : ''}
+      const leaving = p.step === 'summary' && plusLeaving; plusLeaving = false;
+      const plusOut = leaving ? `<div class="abs step-fixed sl-plus-out" aria-hidden="true" style="left:167px;top:574px;width:56px;height:56px;pointer-events:none;opacity:0"><img src="${A}plus-attach.svg" alt="" width="116" height="116" style="position:absolute;left:-30px;top:-18px;max-width:none"></div>` : '';
+      return `<div class="screen swipe-steps">${header(p.step)}${body}${plusOut}${bar(p.step, d)}${p.menu ? attachMenu(p.step) : ''}
         <div class="home-indicator" style="background:#161616"></div></div>`;
     },
     onMount(root, p) {
+      // back from the Summary to a step: the + comes back in the same spot
+      const plus = root.querySelector('[data-act="sl-attach-menu"].step-fixed');
+      if (plus && prevStep === 'summary' && !p.menu) plus.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.32,.72,0,1)' });
+      prevStep = p.step;
+      const out = root.querySelector('.sl-plus-out');
+      if (out) out.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.6)' }], { duration: 240, easing: 'ease-in' });
+      if (out) setTimeout(() => out.remove(), 260);
     },
   });
 
   function setEffort(v) { const p = params(); const n = Math.max(1, Math.min(10, v)); if (n === p.draft.effort) return false; p.draft.effort = n; App.setParams({}); return true; }
   App.wheel('effort', { axis: 'x', step: 46, move: (n) => setEffort(params().draft.effort + n) });
-  function goStep(step, dir) { const p = params(); App.step({ step, menu: false, back: undefined }, dir || (STEPS.indexOf(step) >= STEPS.indexOf(p.step) ? 1 : -1)); }
+  let prevStep = null; // the step shown at the last mount
+  let plusLeaving = false; // set when a step hands over to the Summary, so the pinned + fades out there
+  function goStep(step, dir) {
+    if (step === 'summary' && params().step !== 'summary') plusLeaving = true; const p = params(); App.step({ step, menu: false, back: undefined }, dir || (STEPS.indexOf(step) >= STEPS.indexOf(p.step) ? 1 : -1)); }
 
   App.act('sl-type', (t) => {
     const d = params().draft; d.types = d.types.includes(t) ? d.types.filter((x) => x !== t) : TYPES.filter((x) => x === t || d.types.includes(x));
