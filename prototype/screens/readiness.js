@@ -46,18 +46,23 @@
   const sq = (act, left, top, inner, aria, extra = '') => `<button class="tap reset abs" data-act="${act}" ${extra} aria-label="${esc(aria)}" style="left:${left}px;top:${top}px;width:172px;height:172px;border-radius:24px;overflow:hidden;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,0.14);text-align:left">
       ${inner}<p class="abs nowrap" style="left:148px;top:12px;font-size:20px;color:rgba(22,22,22,0.45)">›</p></button>`;
 
+  let drawnRing = null; // the score last drawn on Today's card, so the ring animates only when a new score first appears
   function readinessCard(top) {
     const r = readinessOf();
     if (!r) {
+      // not checked in yet: a dotted ring that turns with an ease-in-out (speeds up, slows, repeats), and the one thing to do
       return sq('open-readiness', 16, top, `
-        <svg class="abs" style="left:16px;top:16px" width="52" height="52" viewBox="0 0 52 52" fill="none"><circle cx="26" cy="26" r="23.66" stroke="#e6e4e0" stroke-width="4.68" stroke-dasharray="4 5"/></svg>
-        <p class="abs nowrap" style="left:16px;top:118px;font-weight:600;font-size:16px;color:#161616">Readiness</p>
-        <p class="abs nowrap" style="left:16px;top:140px;font-size:13px;color:#55524c">Not checked in</p>`, 'Readiness, check in', 'data-morph-color="#fff"');
+        <style>@keyframes rdSpin{to{transform:rotate(360deg)}}.rd-spin{transform-origin:42px 42px;animation:rdSpin 2.8s cubic-bezier(.65,0,.35,1) infinite}@media (prefers-reduced-motion: reduce){.rd-spin{animation:none}}</style>
+        <svg class="abs" style="left:16px;top:14px" width="84" height="84" viewBox="0 0 84 84" fill="none" aria-hidden="true"><g class="rd-spin"><circle cx="42" cy="42" r="36" stroke="#d9d6d1" stroke-width="6" stroke-linecap="round" stroke-dasharray="0.1 11.2"/></g></svg>
+        <p class="abs" style="left:16px;top:116px;width:140px;margin:0;font-weight:600;font-size:16px;line-height:20px;color:#161616">Complete daily check-in</p>`, 'Complete daily check-in', 'data-morph-color="#fff"');
     }
-    const b = bandOf(r.score); const C = 2 * Math.PI * 23.66;
+    // a bigger ring with a thicker stroke; the first time a score shows on the card it draws in from 0
+    const b = bandOf(r.score); const R = 36, SW = 8, C = 2 * Math.PI * R; const len = (C * r.score / 100).toFixed(1);
+    const key = `${today()}|${r.score}`; const anim = drawnRing !== key; drawnRing = key;
     return sq('open-readiness', 16, top, `
-      <svg class="abs" style="left:16px;top:16px" width="52" height="52" viewBox="0 0 52 52" fill="none"><circle cx="26" cy="26" r="23.66" stroke="#e6e4e0" stroke-width="4.68"/><circle cx="26" cy="26" r="23.66" stroke="${b.color}" stroke-width="4.68" stroke-linecap="round" stroke-dasharray="${(C * r.score / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 26 26)"/></svg>
-      <p class="abs" style="left:16px;top:31.5px;width:52px;text-align:center;font-weight:500;font-size:18px;color:#161616">${r.score}</p>
+      ${anim ? `<style>@keyframes rdRing{from{stroke-dasharray:0 ${C.toFixed(1)}}}@keyframes rdNum{from{opacity:0;transform:scale(.7)}}@media (prefers-reduced-motion: reduce){[style*=rdRing],[style*=rdNum]{animation:none!important}}</style>` : ''}
+      <svg class="abs" style="left:16px;top:14px" width="84" height="84" viewBox="0 0 84 84" fill="none"><circle cx="42" cy="42" r="${R}" stroke="#e6e4e0" stroke-width="${SW}"/><circle cx="42" cy="42" r="${R}" stroke="${b.color}" stroke-width="${SW}" stroke-linecap="round" stroke-dasharray="${len} ${C.toFixed(1)}" transform="rotate(-90 42 42)"${anim ? ' style="animation:rdRing 900ms cubic-bezier(.22,1,.36,1) 120ms both"' : ''}/></svg>
+      <p class="abs" style="left:16px;top:41px;width:84px;text-align:center;font-weight:600;font-size:26px;line-height:30px;color:#161616${anim ? ';animation:rdNum 500ms cubic-bezier(.22,1,.36,1) 250ms both' : ''}">${r.score}</p>
       <p class="abs nowrap" style="left:16px;top:118px;font-weight:600;font-size:16px;color:#161616">Readiness</p>
       <p class="abs nowrap" style="left:16px;top:140px;font-size:13px;color:${pendingChange(r) ? '#161616' : b.color === GREEN ? GREEN : '#55524c'};font-weight:${pendingChange(r) ? 500 : 400}">${pendingChange(r) ? 'Changes to review' : esc(b.label)}</p>`,
     `Readiness ${r.score} of 100, ${b.label}`, 'data-morph-color="#fff"');
