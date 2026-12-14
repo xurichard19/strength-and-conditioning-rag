@@ -191,26 +191,28 @@
         <p class="abs nowrap" style="left:${HX + w + 3}px;top:${y - 1}px;font-size:10px;line-height:12px;font-weight:500;color:#161616">${r.v}</p>`; }).join('')}` : line([], 0, 1, [0, 0]);
     const rd = readinessDays(range); const rAvg = rd.length ? Math.round(sum(rd.map((x) => x.r.score)) / rd.length) : '–';
     return [
-      card('workouts', 24, 630, `<svg class="abs" style="left:16px;top:16px" width="52" height="52" viewBox="0 0 52 52" fill="none"><circle cx="26" cy="26" r="23.66" stroke="#e6e4e0" stroke-width="4.68"/>${frac ? `<circle cx="26" cy="26" r="23.66" stroke="#161616" stroke-width="4.68" stroke-dasharray="${(Cc * frac).toFixed(1)} ${Cc.toFixed(1)}" transform="rotate(-90 26 26)"/>` : ''}</svg>
+      card('workouts', 24, 678, `<svg class="abs" style="left:16px;top:16px" width="52" height="52" viewBox="0 0 52 52" fill="none"><circle cx="26" cy="26" r="23.66" stroke="#e6e4e0" stroke-width="4.68"/>${frac ? `<circle cx="26" cy="26" r="23.66" stroke="#161616" stroke-width="4.68" stroke-dasharray="${(Cc * frac).toFixed(1)} ${Cc.toFixed(1)}" transform="rotate(-90 26 26)"/>` : ''}</svg>
         <p class="abs" style="left:16px;top:31.5px;width:52px;text-align:center;font-weight:500;font-size:18px;color:#161616">${mDone}</p>`, 'Workouts done', `${mDone} of ${mPlan} this month`, `Workouts done, ${mDone} of ${mPlan} this month`),
-      card('time', 201, 630, `${big(r1(avgH), 'h')}${timePrev}`, 'Training time', `${half(lastT.l)} h lift · <span style="color:${BLUE}">${half(lastT.s)} h ${esc(sportName().toLowerCase())}</span>`, `Training time, ${r1(avgH)} hours per week; on average ${half(lastT.l)} hours lifting, ${half(lastT.s)} hours ${sportName()}`),
-      card('effort', 24, 807, `${big(sess.length ? r1(sum(sess) / sess.length) : '–', 'RPE')}${line(sess.slice(-8), 5, 10, [7, 8], (e) => (e > 8 ? RED : null))}`, 'Avg effort', `${inT} of ${sess.length} in target`, `Average effort, ${inT} of ${sess.length} sessions in the 7 to 8 target`),
-      card('sport', 201, 807, `${big(sp.length, sp.length === 1 ? 'session' : 'sessions')}${sportPrev}`, esc(sportName()), `${half(sum(sp.map((x) => x.it.minutes || 0)) / 60)} h on the pitch`, `${sportName()}, ${sp.length} sessions`),
-      card('readiness', 201, 984, `${big(rAvg, 'avg')}${line(rd.slice(-8).map((x) => x.r.score), 0, 100, [70, 100])}`, 'Readiness', rd.length ? `${rd.length} check-ins` : 'No check-ins yet', `Readiness, average ${rAvg} over ${rd.length} check-ins`),
-      card('hardsets', 24, 984, `${big(hs.total, 'a week')}${hsPrev}`, 'Hard sets', `${hs.inTarget} of ${hs.rows.length} muscles in target`, `Hard sets, ${hs.total} a week, ${hs.inTarget} of ${hs.rows.length} muscles in target`),
+      card('time', 201, 678, `${big(r1(avgH), 'h')}${timePrev}`, 'Training time', `${half(lastT.l)} h lift · <span style="color:${BLUE}">${half(lastT.s)} h ${esc(sportName().toLowerCase())}</span>`, `Training time, ${r1(avgH)} hours per week; on average ${half(lastT.l)} hours lifting, ${half(lastT.s)} hours ${sportName()}`),
+      card('effort', 24, 856, `${big(sess.length ? r1(sum(sess) / sess.length) : '–', 'RPE')}${line(sess.slice(-8), 5, 10, [7, 8], (e) => (e > 8 ? RED : null))}`, 'Avg effort', `${inT} of ${sess.length} in target`, `Average effort, ${inT} of ${sess.length} sessions in the 7 to 8 target`),
+      card('sport', 201, 856, `${big(sp.length, sp.length === 1 ? 'session' : 'sessions')}${sportPrev}`, esc(sportName()), `${half(sum(sp.map((x) => x.it.minutes || 0)) / 60)} h on the pitch`, `${sportName()}, ${sp.length} sessions`),
+      card('readiness', 201, 1034, `${big(rAvg, 'avg')}${line(rd.slice(-8).map((x) => x.r.score), 0, 100, [70, 100])}`, 'Readiness', rd.length ? `${rd.length} check-ins` : 'No check-ins yet', `Readiness, average ${rAvg} over ${rd.length} check-ins`),
+      card('hardsets', 24, 1034, `${big(hs.total, 'a week')}${hsPrev}`, 'Hard sets', `${hs.inTarget} of ${hs.rows.length} muscles in target`, `Hard sets, ${hs.total} a week, ${hs.inTarget} of ${hs.rows.length} muscles in target`),
     ].join('');
   }
 
   App.screen('progress', {
     render(p, s) {
       const range = p.range || '12w';
-      const lifts = MAIN_LIFTS.map((n, i) => liftCard(n, i % 2 ? 201 : 24, i < 2 ? 232 : 409, range)).join('');
+      const lifts = MAIN_LIFTS.map((n, i) => liftCard(n, i % 2 ? 201 : 24, i < 2 ? 256 : 433, range)).join('');
       return `<div class="screen">${UI.statusBar()}
-        <div class="scroll" data-scroll="main" style="top:0;bottom:0"><div style="position:relative;height:${984 + 165 + 140 - 52}px;margin-top:-52px">
+        <div class="scroll" data-scroll="main" style="top:0;bottom:0"><div style="position:relative;height:${1056 + 165 + 140 - 52}px;margin-top:-52px">
           ${rangeToggle(range, false, 140)}
           <p class="abs nowrap" style="left:24px;top:200px;font-weight:600;font-size:18px;color:#161616">Main lifts</p>
+          <p class="abs nowrap" style="left:24px;top:226px;font-size:14px;color:#55524c">Week to week improvement for different lifts</p>
           ${lifts}
-          <p class="abs nowrap" style="left:24px;top:598px;font-weight:600;font-size:18px;color:#161616">Other progress</p>
+          <p class="abs nowrap" style="left:24px;top:622px;font-weight:600;font-size:18px;color:#161616">Other progress</p>
+          <p class="abs nowrap" style="left:24px;top:648px;font-size:14px;color:#55524c">Training time, effort, sport and recovery</p>
           ${otherCards(range)}
         </div></div>
         <div class="abs" style="left:0;top:728px;width:390px;height:116px;pointer-events:none;background:linear-gradient(to bottom, rgba(241,241,241,0), rgba(241,241,241,0.92) 45%, #f1f1f1)"></div>
