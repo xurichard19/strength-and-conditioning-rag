@@ -115,8 +115,8 @@
     // "Today" is the pinned title at the top; the date takes its place as the big heading
     return `<p class="abs nowrap" style="left:24px;top:88px;font-weight:600;font-size:36px;color:${c2}">${F.wdNum(iso)}</p>
       <p class="abs nowrap" style="left:24px;top:133px;font-size:15px;color:${c1}">${esc(s.phase.name)} · Week ${s.phase.week} of ${s.phase.weeks}</p>
-      <button class="tap reset abs" data-act="open-adjust" data-morph-color="#fff" aria-label="Adjust today" style="left:322px;top:87.5px;width:44px;height:44px;border-radius:22px;overflow:visible"${adjustDisabled ? ' disabled' : ''}>
-        <img src="assets/shared/adjust-button.svg" width="104" height="104" alt="" style="position:absolute;left:-30px;top:-18px;max-width:none;pointer-events:none"></button>`;
+      <button class="tap reset abs" data-act="open-program" data-morph-color="#2a2622" aria-label="Your program" style="left:322px;top:87.5px;width:44px;height:44px;border-radius:22px;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,0.14);display:grid;place-items:center">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="9.5" stroke="#161616" stroke-width="1.6"/><circle cx="11" cy="6.9" r="1.2" fill="#161616"/><path d="M11 10v6" stroke="#161616" stroke-width="1.8" stroke-linecap="round"/></svg></button>`;
   }
 
   const STYLE = `<style>@keyframes todaySpin{to{transform:rotate(360deg)}}.today-spin{animation:todaySpin 0.9s linear infinite;transform-origin:50% 50%}</style>`;

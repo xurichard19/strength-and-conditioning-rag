@@ -116,6 +116,7 @@
       const listEnd = listTop + 70 * w.exercises.length + 14;
       const done = w.status === 'done';
       const addTop = listEnd + 14; const startTop = done ? addTop : addTop + 68; // two 56-pt buttons, 12 pt apart
+      const canAdjust = iso === App.todayIso && w.status === 'planned';
       const startLabel = done ? 'View summary' : w.status === 'in_progress' ? 'Resume workout' : 'Start workout';
       return `<div class="screen">
         ${UI.statusBar()}
@@ -127,7 +128,11 @@
             ${P(24, 144, 15, 400, '#55524c', `${w.minutes} min · ${esc(w.phase)}`)}
             ${tip}
             ${rows}
-            ${done ? '' : `<button class="tap reset wk-grey-btn" data-act="wk-add-open" data-arg="${iso}" style="left:77px;top:${addTop}px;width:236px;height:56px;border-radius:28px;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px"><span style="position:relative;width:12px;height:12px">${plus(0, 0, '#161616')}</span>Add exercise</button>`}
+            ${done ? '' : canAdjust
+              // today's workout: Adjust and Add exercise side by side, the two ways to change it before starting
+              ? `<button class="tap reset wk-grey-btn" data-act="open-adjust" data-morph-color="#fff" style="left:24px;top:${addTop}px;width:165px;height:56px;border-radius:28px;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px"><svg width="18" height="16" viewBox="0 0 18 16" fill="none" aria-hidden="true"><path d="M1 3.5h16M1 12.5h16" stroke="#161616" stroke-width="1.6" stroke-linecap="round"/><circle cx="6" cy="3.5" r="2.4" fill="#e6e4e0" stroke="#161616" stroke-width="1.6"/><circle cx="12" cy="12.5" r="2.4" fill="#e6e4e0" stroke="#161616" stroke-width="1.6"/></svg>Adjust</button>
+                 <button class="tap reset wk-grey-btn" data-act="wk-add-open" data-arg="${iso}" style="left:201px;top:${addTop}px;width:165px;height:56px;border-radius:28px;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px"><span style="position:relative;width:12px;height:12px">${plus(0, 0, '#161616')}</span>Add exercise</button>`
+              : `<button class="tap reset wk-grey-btn" data-act="wk-add-open" data-arg="${iso}" style="left:77px;top:${addTop}px;width:236px;height:56px;border-radius:28px;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px"><span style="position:relative;width:12px;height:12px">${plus(0, 0, '#161616')}</span>Add exercise</button>`}
             ${future
               ? `<button class="tap reset wk-black-btn" disabled aria-disabled="true" style="left:77px;top:${startTop}px;width:236px;height:56px;border-radius:28px">${F.wdNum(iso)}</button>`
               : `<button class="tap reset wk-black-btn" data-act="wk-start" data-arg="${iso}" data-morph-color="#ffffff" style="left:77px;top:${startTop}px;width:236px;height:56px;border-radius:28px">${startLabel}</button>`}
