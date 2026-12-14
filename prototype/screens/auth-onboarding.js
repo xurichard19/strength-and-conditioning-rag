@@ -36,11 +36,11 @@
     style="left:84px;top:${top}px;width:222px;height:56px;border-radius:26px;background:${INK};color:#fff;font-weight:500;font-size:17px;text-align:center">${esc(label)}</button>`;
   const wideBtn = (act, label, top, dark, id) => `<button class="tap reset abs" data-act="${act}"${id ? ` id="${id}"` : ''}
     style="left:24px;top:${top}px;width:342px;height:56px;border-radius:28px;font-weight:500;font-size:16px;text-align:center;${dark ? `background:${INK};color:#fff` : `background:#fff;border:1.5px solid ${FIELD};color:${INK}`}">${esc(label)}</button>`;
-  const PROGRESS = Array.from({ length: 9 }, (_, i) => Math.round((342 * (i + 1)) / 9));
+  const PROGRESS = Array.from({ length: 10 }, (_, i) => Math.round((342 * (i + 1)) / 10));
   const progress = (n, showCount = true) => `
     <div class="abs step-fixed" style="left:24px;top:92px;width:342px;height:4px;border-radius:2px;background:${FIELD}"></div>
     <div class="abs step-fixed step-progress" style="left:24px;top:92px;width:${PROGRESS[n - 1]}px;height:4px;border-radius:2px;background:${INK}"></div>
-    ${showCount ? `<p class="abs nowrap step-fixed" style="right:24px;top:58px;font-weight:500;font-size:15px;color:${MUTED}">${n}/9</p>` : ''}`;
+    ${showCount ? `<p class="abs nowrap step-fixed" style="right:24px;top:58px;font-weight:500;font-size:15px;color:${MUTED}">${n}/10</p>` : ''}`;
   const title = (text, top) => `<h1 class="abs" style="margin:0;left:24px;top:${top}px;width:342px;text-align:center;font-weight:600;font-size:30px;line-height:normal;color:${INK}">${esc(text)}</h1>`;
   const screen = (inner) => `<div class="screen">${UI.statusBar()}${inner}${UI.homeIndicator()}</div>`;
 
@@ -206,15 +206,15 @@
   const sportList = () => [...SPORTS, ...draft().customSports].sort((a, b) => a.localeCompare(b));
   const sortDays = (days) => DAY_ORDER.filter((d) => days.includes(d));
   const answered = (step, d) => ({
-    5: !!d.sport, 6: !!d.level, 7: true, 8: d.days.length > 0, 9: !!d.minutes, 10: !!d.equipment, 12: true, 15: true, 13: d.goals.trim().length > 0,
+    16: !!d.sex, 5: !!d.sport, 6: !!d.level, 7: true, 8: d.days.length > 0, 9: !!d.minutes, 10: !!d.equipment, 12: true, 15: true, 13: d.goals.trim().length > 0,
   }[step] !== false);
 
   // bottom bar: "‹ Back" and the black "Next ›" pill (no caret at the top)
   const next = (step, p) => p.other
     ? UI.stepBar({ act: 'ob-other-cancel' }, { act: 'ob-other-done', id: 'ob-next', disabled: !(p.otherText || '').trim() })
     : UI.stepBar({ act: 'back' }, { act: 'ob-next', arg: step, label: step === 13 ? 'Review' : 'Next', id: 'ob-next', disabled: !answered(step, draft()) });
-  // step order: sport, level, about, sport days, lifting days, length, equipment, strength, goals → 14 summary
-  const ORDER = [5, 6, 7, 15, 8, 9, 10, 12, 13];
+  // step order: sex, sport, level, about, sport days, lifting days, length, equipment, strength, goals → 14 summary
+  const ORDER = [16, 5, 6, 7, 15, 8, 9, 10, 12, 13];
   const nextStep = (step) => { const i = ORDER.indexOf(step); return i < 0 || i === ORDER.length - 1 ? 14 : ORDER[i + 1]; };
   const chrome = (step) => progress(ORDER.indexOf(step) + 1);
 
@@ -274,6 +274,7 @@
         <div id="ob-wheel" data-wheel="sport" class="abs" role="listbox" tabindex="0" aria-label="Sport" style="left:24px;top:322px;width:342px;height:250px;outline:0">${items}</div>
         <button class="tap reset abs" data-act="ob-other" style="left:125px;top:586px;width:140px;height:48px;border-radius:24px;background:#fff;box-shadow:${SHADOW};font-weight:500;font-size:17px;color:${INK};text-align:center">Other</button>`;
     },
+    16: (d) => `${title('What is your biological sex?', 226)}${options(['Male', 'Female'], d.sex, 342, 75, 240, 'ob-sex')}`,
     6: (d) => `${title('What level do you play at?', 226)}${options(LEVELS, d.level, 342, 75, 240, 'ob-level')}`,
     7: (d) => `${title(`Anything else about your ${sportWord(d.sport).toLowerCase()}?`, 226)}${chatBox('about', d.about)}`,
     15(d) {
@@ -307,32 +308,19 @@
     },
     10: (d) => `${title('What equipment do you have?', 226)}${options(EQUIPMENT, d.equipment, 342, 75, 240, 'ob-equipment')}`,
     12(d) {
-      // same list as the workout overview: number · name on the left, the estimate bold on the right with its unit
-      // under it. Tapping a lift opens it in place to set the number; one lift is open at a time.
-      const st = strengthOf(d); const lifts = liftsFor(d);
-      if (!lifts.some((l) => l.key === strOpen)) strOpen = lifts[0].key;
-      let y = 0;
-      const rows = lifts.map((l, i) => {
-        const v = st[l.key]; const unsure = v == null; const open = l.key === strOpen; const top = y;
-        const val = unsure ? 'Not sure' : `${v}${l.kg ? ' kg' : ''}`;
-        let h = `${i ? `<div class="abs" style="left:24px;top:${top}px;width:342px;height:1px;background:${FIELD}"></div>` : ''}
-          <button class="tap reset abs" data-act="ob-str-open" data-arg="${l.key}" aria-expanded="${open}" aria-label="${esc(l.name)}, ${val}" style="left:16px;top:${top}px;width:358px;height:68px"></button>
-          <span class="abs nowrap" style="left:24px;top:${top + 22}px;font-weight:500;font-size:14px;color:${INK2};pointer-events:none">${i + 1}</span>
-          <span class="abs nowrap" style="left:48px;top:${top + 20}px;font-weight:500;font-size:17px;color:${INK};pointer-events:none">${esc(l.name)}</span>
-          <span class="abs nowrap" data-glide="str-${l.key}w:${unsure ? 'x' : v}" style="right:24px;top:${top + 20}px;font-weight:${unsure ? 500 : 600};font-size:17px;color:${unsure ? INK2 : INK};pointer-events:none">${val}</span>
-          <span class="abs nowrap" style="right:24px;top:${top + 46}px;font-size:14px;color:${INK2};pointer-events:none">${l.kg ? '1 rep max' : 'max reps'}</span>`;
-        y += 70;
-        if (open) {
-          h += `<div class="abs" role="group" aria-label="${esc(l.name)}" style="left:48px;top:${y - 6}px;width:318px;height:52px;display:flex;align-items:center;justify-content:flex-end;gap:12px">
-              <button class="tap reset ob-step" data-act="ob-str" data-arg="${l.key}|-1" aria-label="Less ${esc(l.name)}"${unsure ? ' disabled' : ''} style="position:relative">−</button>
-              <button class="tap reset ob-step" data-act="ob-str" data-arg="${l.key}|1" aria-label="More ${esc(l.name)}" style="position:relative">+</button>
-            </div>`;
-          y += 58;
-        }
-        return h;
+      // an estimate per lift: the number with − and + always beside it, nothing to open first
+      const st = strengthOf(d);
+      const rows = liftsFor(d).map((l, i) => {
+        const v = st[l.key]; const unsure = v == null; const top = i * 72;
+        return `${i ? `<div class="abs" style="left:24px;top:${top}px;width:342px;height:1px;background:${FIELD}"></div>` : ''}
+          <span class="abs nowrap" style="left:24px;top:${top + 16}px;font-weight:500;font-size:17px;color:${INK}">${esc(l.name)}</span>
+          <span class="abs nowrap" style="left:24px;top:${top + 40}px;font-size:13px;color:${INK2}">${l.kg ? '1 rep max' : 'Max reps'}</span>
+          <button class="tap reset abs ob-step" data-act="ob-str" data-arg="${l.key}|-1" aria-label="Less ${esc(l.name)}"${unsure ? ' disabled' : ''} style="left:190px;top:${top + 14}px">−</button>
+          <span class="abs nowrap" data-glide="str-${l.key}w:${unsure ? 'x' : v}" aria-live="polite" style="left:234px;top:${top + 18}px;width:84px;text-align:center;line-height:36px;font-size:${unsure ? 14 : 20}px;font-weight:${unsure ? 400 : 600};color:${unsure ? INK2 : INK}">${unsure ? 'Not sure' : `${v}${l.kg ? `<span style="font-size:13px;font-weight:400;color:${INK2}"> kg</span>` : ''}`}</span>
+          <button class="tap reset abs ob-step" data-act="ob-str" data-arg="${l.key}|1" aria-label="More ${esc(l.name)}" style="left:322px;top:${top + 14}px">+</button>`;
       }).join('');
-      return `${title('How strong are you now?', 150)}
-        <div class="abs" role="group" aria-label="Strength estimates" style="left:0;top:244px;width:390px;height:${y}px">${rows}</div>`;
+      return `${title('Estimate your current strength', 150)}
+        <div class="abs" role="group" aria-label="Strength estimates" style="left:0;top:262px;width:390px;height:${liftsFor(d).length * 72}px">${rows}</div>`;
     },
     13: (d) => `${title('What are your training goals?', 226)}${chatBox('goals', d.goals)}`,
   };
@@ -356,8 +344,6 @@
     if ((st.squat || 0) >= 80 || (st.deadlift || 0) >= 110 || (st.pullups || 0) >= 6 || (st.pushups || 0) >= 25) return 'Intermediate';
     return 'Beginner';
   }
-  let strOpen = 'pushups'; // the lift opened for editing on the strength step
-  App.act('ob-str-open', (key) => { strOpen = key; App.update(); });
   App.act('ob-str', (arg) => {
     const [key, dir] = arg.split('|'); const d = draft(); const st = strengthOf(d); const l = LIFTS.find((x) => x.key === key);
     const v = st[key];
@@ -375,7 +361,7 @@
     const rmList = ['squat', 'bench', 'deadlift'].map((k) => st[k] == null ? null : `${{ squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift' }[k]} ${st[k]}`).filter(Boolean);
     const rm = rmList.length ? `${rmList.join(' · ')} kg` : '';
     const rows = [
-      ['Sport', [d.sport], 5], ['Level', [d.level], 6], ['About your sport', [d.about.trim() || '—'], 7],
+      ['Biological sex', [d.sex || '—'], 16], ['Sport', [d.sport], 5], ['Level', [d.level], 6], ['About your sport', [d.about.trim() || '—'], 7],
       ['Game & practice days', [sortDays(d.sportDays || []).join(' ') || '—'], 15], ['Lifting days', [sortDays(d.days).join(' ')], 8], ['Length', [`${d.minutes} min`], 9], ['Equipment', [d.equipment], 10],
       ['Strength', [reps, rm].filter(Boolean).length ? [reps, rm].filter(Boolean) : ['Not sure'], 12], ['Goals', [d.goals.trim()], 13],
     ];
@@ -388,7 +374,7 @@
           ${lines.map((t, j) => `<span class="abs nowrap" style="left:20px;top:${24 + j * 20}px;width:270px;overflow:hidden;text-overflow:ellipsis;font-size:15px;color:${INK}">${esc(t || '')}</span>`).join('')}
           <span class="abs nowrap" style="left:293px;top:${h / 2 - 9}px;font-weight:500;font-size:15px;color:${INK}">Edit</span></button>`;
     }).join('');
-    return `${progress(9, false)}
+    return `${progress(10, false)}
       ${title('Summary', 128)}
       <div class="abs" style="left:24px;top:190px;width:342px;height:${y}px;border-radius:24px;background:#fff;box-shadow:${SHADOW};overflow:hidden">${body}</div>
       ${UI.stepBar({ act: 'back' }, { act: 'ob-build', label: 'Build my plan' })}`;
@@ -430,7 +416,7 @@
   }
 
   // ---------- onboarding actions ----------
-  App.act('ob-start', () => { draft(); App.save(); App.go('onboarding', { step: 5 }); });
+  App.act('ob-start', () => { draft(); App.save(); App.go('onboarding', { step: 16 }); });
 
   App.act('ob-next', (arg) => {
     const step = +arg; const d = draft();
@@ -449,6 +435,7 @@
 
   const pick = (key) => (v) => { draft()[key] = v; App.update(); };
   App.act('ob-level', pick('level'));
+  App.act('ob-sex', pick('sex'));
   App.act('ob-equipment', pick('equipment'));
   App.act('ob-minutes', (v) => { draft().minutes = +v; App.update(); });
   App.act('ob-sport', (v) => { const w = document.getElementById('ob-wheel'); if (w && w.dataset.dragged) return; draft().sport = v; App.update(); });
@@ -521,6 +508,7 @@
         days: sortDays(d.days),
         minutes: d.minutes,
         equipment: EQUIP_SHORT[d.equipment] || d.equipment,
+        sex: d.sex,
         experience: experienceFrom(strengthOf(d)),
         goals: [d.goals.trim()],
         strength: { ...strengthOf(d) },
@@ -538,6 +526,6 @@
       s.firstWeek = true;
       delete s.onboardingDraft;
     }
-    App.tab('today'); // saves + renders
+    App.save(); App.replace('program', { intro: true }); // the plan explained once, then "Start training" opens Today
   }
 })();
