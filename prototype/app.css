@@ -100,3 +100,21 @@ button.reset.ob-step { background: #f1f0ed; }
 @keyframes blDraw { 0% { clip-path: inset(0 100% 0 0); opacity: 1; } 55% { clip-path: inset(0 0 0 0); opacity: 1; } 80% { clip-path: inset(0 0 0 0); opacity: 1; } 100% { clip-path: inset(0 0 0 0); opacity: 0; } }
 .bl-draw { animation: blDraw 1.6s cubic-bezier(.45,0,.25,1) infinite; }
 @media (prefers-reduced-motion: reduce) { .bl-draw { animation: none; } }
+
+/* ---- glass card strokes: a thin gradient rim (light catching the top-left edge, fading toward the bottom-right) ---- */
+:root {
+  --rim-light: linear-gradient(135deg, rgba(255,255,255,1) 0%, rgba(22,22,22,0.10) 38%, rgba(22,22,22,0.04) 62%, rgba(255,255,255,0.9) 100%);
+  --rim-dark: linear-gradient(135deg, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.06) 40%, rgba(255,255,255,0.02) 62%, rgba(255,255,255,0.22) 100%);
+}
+:is([style*="background:#fff;"][style*="border-radius"][style*="box-shadow"], [data-act="open-sport"]),
+:is([style*="rgb(51,51,51)"], .today-wcard) { isolation: isolate; }
+:is([style*="background:#fff;"][style*="border-radius"][style*="box-shadow"], [data-act="open-sport"])::after,
+:is([style*="rgb(51,51,51)"], .today-wcard)::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 30;
+  background: var(--rim-light);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+:is([style*="rgb(51,51,51)"], .today-wcard)::after { background: var(--rim-dark); }
+/* the photo cards on Today used a flat white border; the rim replaces it */
+.today-wcard, [data-act="open-sport"] { border-color: transparent !important; }
