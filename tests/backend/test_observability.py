@@ -14,7 +14,7 @@ from app.ai.workflows.chat.nodes import evaluate
 from app.api.routers import chat, profile
 from app.config import RuntimeSettings
 from app.contracts import MessageRecord, ReplanDeliveryClaim, ReplanResult
-from app.db.supabase import SupabaseDataError
+from app.db import SupabaseDataError
 from app.jobs import replan_worker, scheduler
 from app.jobs.settings import TaskSettings
 from app.observability import capture_failure, init_sentry

@@ -10,8 +10,8 @@ from pydantic import ValidationError
 
 from app.config import get_billing_settings
 from app.contracts import BillingAccessDecision, BillingEntitlementRecord, BillingEnvironment
-from app.db.supabase import billing
-from app.db.supabase.transport import SupabaseDataError
+from app.db import billing
+from app.db.transport import SupabaseDataError
 from app.integrations.revenuecat import RevenueCatError, RevenueCatUnavailable, fetch_entitlement
 
 

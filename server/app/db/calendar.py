@@ -4,13 +4,13 @@ from datetime import date, timedelta
 from uuid import UUID
 
 from app.contracts import CalendarRecords, CalendarSnapshot, ClaimedReplanJob, ReplanContext
-from app.db.supabase._queries import identifier
-from app.db.supabase.onboarding_responses import get_onboarding_response
-from app.db.supabase.planning_schedules import get_planning_schedule
-from app.db.supabase.profiles import get_profile
-from app.db.supabase.sports_workouts import get_sports_workouts_in_range
-from app.db.supabase.transport import SupabaseDataError, call_rpc
-from app.db.supabase.workouts import get_recent_workouts, get_workouts_in_range
+from app.db._queries import identifier
+from app.db.onboarding_responses import get_onboarding_response
+from app.db.planning_schedules import get_planning_schedule
+from app.db.profiles import get_profile
+from app.db.sports_workouts import get_sports_workouts_in_range
+from app.db.transport import SupabaseDataError, call_rpc
+from app.db.workouts import get_recent_workouts, get_workouts_in_range
 
 
 def get_calendar(user_id: str | UUID, start_date: date, end_date: date, access_token: str | None) -> CalendarRecords:

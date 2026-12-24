@@ -6,8 +6,8 @@ from uuid import UUID
 from pydantic import TypeAdapter
 
 from app.contracts import ClaimedReplanJob, PlannedWorkout, ReplanDeliveryClaim, ReplanJobRecord, WorkoutWriteResult
-from app.db.supabase._queries import date_range, identifier, page_limit, rpc_row
-from app.db.supabase.transport import call_rpc, select_rows
+from app.db._queries import date_range, identifier, page_limit, rpc_row
+from app.db.transport import call_rpc, select_rows
 
 
 def get_replan_job(user_id: str | UUID, job_id: str | UUID) -> ReplanJobRecord | None:

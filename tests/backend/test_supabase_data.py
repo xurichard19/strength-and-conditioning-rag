@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 
 import httpx
 
-from app.db.supabase.transport import (
+from app.db.transport import (
     SupabaseDataError, call_rpc, delete_rows, insert_rows, select_rows, update_rows, upsert_rows,
 )
 
@@ -13,8 +13,8 @@ class TransportTests(unittest.TestCase):
     def setUp(self):
         self.http = Mock(return_value=httpx.Response(200, json=[]))
         client = self.enterContext(httpx.Client(transport=httpx.MockTransport(self.http)))
-        self.enterContext(patch('app.db.supabase.transport.get_http_client', return_value=client))
-        self.settings = self.enterContext(patch('app.db.supabase.transport.settings'))
+        self.enterContext(patch('app.db.transport.get_http_client', return_value=client))
+        self.settings = self.enterContext(patch('app.db.transport.get_database_settings')).return_value
         self.settings.supabase_url = 'https://project.supabase.co/'
         self.settings.supabase_publishable_key = 'publishable-key'
 

@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from app.api.routers import onboarding, profile
 from app.auth.supabase import AuthUser, require_user
 from app.contracts import ProfileRecord, ProfileUpdate
-from app.db.supabase import SupabaseDataError
+from app.db import SupabaseDataError
 
 
 USER = AuthUser(id="11111111-1111-4111-8111-111111111111", email="athlete@example.invalid", access_token="caller-jwt")
@@ -30,7 +30,7 @@ class ProfileRouteTests(unittest.TestCase):
         self.client = api_client()
         self.addCleanup(self.client.close)
 
-    @patch("app.db.supabase.profiles.call_rpc", return_value={"last_active_at": NOW, "refresh_job": {"lease_token": "private"}})
+    @patch("app.db.profiles.call_rpc", return_value={"last_active_at": NOW, "refresh_job": {"lease_token": "private"}})
     def test_activity_uses_verified_owner_and_returns_no_job_data(self, rpc):
         with api_client(authenticated=False) as anonymous:
             self.assertEqual(anonymous.post("/profile/activity").status_code, 401)

@@ -29,9 +29,6 @@ class SupabaseDataError(Exception):
         self.code = code
 
 
-settings = get_database_settings()
-
-
 def _request(
     path: str,
     method: str,
@@ -48,6 +45,7 @@ def _request(
     if not re.fullmatch(r"[a-z_][a-z0-9_]*", path):
         raise ValueError("invalid supabase resource name")
 
+    settings = get_database_settings()
     api_key = settings.supabase_publishable_key
     if access_token is None:
         if settings.supabase_secret_key is None:
@@ -156,24 +154,30 @@ def insert_rows(
 def upsert_rows(
     table: str,
     rows: dict[str, Any] | list[dict[str, Any]],
-    access_token: str,
+    access_token: str | None,
     on_conflict: str,
+    *,
+    select: str | None = None,
 ) -> list[dict[str, Any]]:
     """ merge rows on a unique database key. supplied json columns are replaced in full and a
     late retry can overwrite a newer value
 
     - **table**: supabase table name
     - **rows**: json-compatible row or rows to save
-    - **access_token**: verified user jwt used to enforce rls
+    - **access_token**: verified user jwt for rls, or none for backend service-role writes
     - **on_conflict**: comma-separated unique-key columns used to match existing rows
+    - **select**: columns to return, or none for the full rows
     - **returns**: inserted or updated row dictionaries """
 
+    params = [("on_conflict", on_conflict)]
+    if select:
+        params.append(("select", select))
     return _rows(
         _request(
             table,
             "POST",
             access_token,
-            [("on_conflict", on_conflict)],
+            params,
             rows,
             "resolution=merge-duplicates,return=representation",
         )

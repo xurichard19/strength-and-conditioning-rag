@@ -6,7 +6,7 @@ import sentry_sdk
 from fastapi import HTTPException, Response
 from pydantic import ValidationError
 
-from app.db.supabase import SupabaseDataError
+from app.db import SupabaseDataError
 
 
 logger = logging.getLogger(__name__)

@@ -4,7 +4,7 @@ from unittest.mock import patch
 from fastapi import HTTPException
 
 from app.contracts import OnboardingResponseRecord
-from app.db.supabase import SupabaseDataError
+from app.db import SupabaseDataError
 from tests.backend.test_profile import NOW, USER, api_client
 
 
@@ -103,7 +103,7 @@ class OnboardingRouteTests(unittest.TestCase):
                 self.assertEqual(response.headers['cache-control'], 'private, no-store')
 
     def test_invalid_completion_rpc_response_is_a_sanitized_upstream_failure(self):
-        with patch('app.db.supabase.onboarding_responses.call_rpc', return_value={'private': 'database detail'}), \
+        with patch('app.db.onboarding_responses.call_rpc', return_value={'private': 'database detail'}), \
                 self.assertLogs('app.api.errors'):
             response = self.client.post('/onboarding/complete')
         self.assertEqual(response.status_code, 502)

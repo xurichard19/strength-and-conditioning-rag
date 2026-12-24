@@ -4,7 +4,7 @@ from app.api.errors import PRIVATE_HEADERS, database_errors, private_response
 from app.api.schemas import ProfileResponse, ProfileUpdate
 from app.auth.supabase import AuthUser, require_user
 from app.contracts import ProfileUpdate as ProfileFields
-from app.db.supabase import profiles
+from app.db import profiles
 
 
 router = APIRouter(prefix="/profile", tags=["profile"], dependencies=[Depends(private_response)])

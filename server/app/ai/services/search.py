@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from app.config import get_ai_settings
 from app.contracts import RESEARCH_METADATA_FIELDS, Source, metadata_text
-from app.db.vector.embeddings import MODEL_NAME, embed_research_queries as _research_embeddings
+from app.db.vector_store import MODEL_NAME, embed_research_queries as _research_embeddings
 from app.observability import capture_failure
 
 

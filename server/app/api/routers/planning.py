@@ -9,7 +9,7 @@ from app.api.schemas import (
 )
 from app.auth.supabase import AuthUser, require_user
 from app.auth.billing import require_paid_user
-from app.db.supabase import planning_changes, planning_schedules, replan_jobs
+from app.db import planning_changes, planning_schedules, replan_jobs
 from app.jobs.scheduler import dispatch_after_commit
 from app.contracts import PlanningScheduleRecord
 

@@ -5,8 +5,8 @@ from typing import Any
 from uuid import UUID
 
 from app.contracts import OnboardingResponseRecord
-from app.db.supabase._queries import identifier
-from app.db.supabase.transport import SupabaseDataError, call_rpc, select_rows, upsert_rows
+from app.db._queries import identifier
+from app.db.transport import SupabaseDataError, call_rpc, select_rows, upsert_rows
 
 
 ONBOARDING_COLUMNS = "user_id,answers,completed_at,created_at,updated_at"
