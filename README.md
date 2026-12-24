@@ -1,32 +1,20 @@
 # Arcel: Strength & Conditioning Assistant
 
-**React Native • Expo • FastAPI • LangGraph • OpenAI • Supabase • pgvector • Cloud Run**
+**React Native • Expo • FastAPI • LangGraph • OpenAI • Supabase • pgvector[^chroma] • Cloud Run**
 
 Arcel builds a three-week strength and conditioning plan around your sport. Your onboarding answers and practice schedule shape each workout, down to sets, reps, weight, and rest.
 
 Weekly refreshes add seven days of training. When your goals, equipment, or schedule change, Arcel reviews upcoming workouts and preserves completed sessions. Plan history shows what changed and why.
 
-Ask training questions in Quick chat or Deep research. Answers can draw on your training history, 300 research papers, and live web results.
-
-#### Table of Contents
-
-- [Mobile App Demo](#mobile-app-demo)
-- [App Infrastructure](#app-infrastructure)
-- [Workout Programming Infrastructure](#workout-programming-infrastructure)
-- [Chat LangGraph Workflow](#chat-langgraph-workflow)
-- [Workout Programming LangGraph Workflow](#workout-programming-langgraph-workflow)
-- [Database Infrastructure](#database-infrastructure)
-- [Local Development Services](#local-development-services)
-- [Mobile setup](mobile/README.md)
-- [RevenueCat billing setup](docs/REVENUECAT.md)
+Ask training questions in Quick Chat or Deep Research. Answers can draw on your training history, 300+ research papers, and live web results.
 
 ---
 
-#### Mobile App Demo
+### Mobile App Demo
 
 https://github.com/user-attachments/assets/ab2527a8-cb4b-4c80-9c36-a42bb7afa7e1
 
-#### App Infrastructure
+### App Infrastructure
 
 Chat streams to the app while planning runs in the background.
 
@@ -71,7 +59,7 @@ Monitoring`"]
 Deployment`"] -.- API
 ```
 
-##### Workout Programming Infrastructure
+### Workout Programming Infrastructure
 
 Cloud Tasks delivers schedule changes and weekly refreshes to a private worker.
 
@@ -110,7 +98,7 @@ Publish atomically`"]
     Publish -->|Workouts, history and job status| DB
 ```
 
-#### Chat LangGraph Workflow
+### Chat LangGraph Workflow
 
 Quick chat can refine a search once. Deep research can refine it up to three times.
 
@@ -144,7 +132,7 @@ Quick · low
 Deep · medium`"]
 ```
 
-#### Workout Programming LangGraph Workflow
+### Workout Programming LangGraph Workflow
 
 Planning allows one follow-up search and one revision before publication.
 
@@ -173,9 +161,9 @@ No publication`"]
     Validate -->|Invalid proposal or timeout| Fail
 ```
 
-#### Database Infrastructure
+### Database Infrastructure
 
-Supabase stores training data and powers hybrid search with pgvector and BM25.[^chroma]
+Supabase stores training data and powers hybrid search with pgvector and BM25.
 
 ```mermaid
 erDiagram
