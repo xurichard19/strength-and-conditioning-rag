@@ -4,9 +4,10 @@ import json
 from threading import get_ident
 from types import SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import httpx
+from langsmith import Client, trace, tracing_context
 
 from app.ai.services import conversations, search, user_context
 from app.ai.workflows.chat import models
@@ -50,6 +51,22 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
                 search.hybrid_search_research_docs('boxing'), search.search_research_docs('strength', 1))
         self.assertEqual(hybrid, [Source(source_type='research', chunk_id='boxing', content='boxing', score=-.04)])
         self.assertEqual(dense, [Source(source_type='research', chunk_id='strength', content='strength')])
+
+    async def test_pgvector_and_tavily_are_sibling_runs_under_search(self):
+        client = Mock(spec=Client)
+        rows = [{'id': 'chunk', 'content': 'private passage', 'metadata': {}, 'score': -.04}]
+        with tracing_context(enabled=True, client=client), trace('search') as parent, \
+                patch.object(vector_store, 'search', return_value=rows), \
+                patch.object(search.TavilySearch, '_arun', return_value={'results': []}):
+            await search.search_sources('private query')
+        children = {run['name']: run for _, run in client.create_run.call_args_list
+            if run.get('parent_run_id') == parent.id}
+        self.assertEqual(set(children), {'pgvector_search', 'tavily_search'})
+        run = children['pgvector_search']
+        self.assertEqual(run['run_type'], 'retriever')
+        self.assertEqual(run['inputs'], {'top_k': 5, 'dense_only': False})
+        end = next(update for _, update in client.update_run.call_args_list if update['run_id'] == run['id'])
+        self.assertEqual(end['outputs'], {'result_count': 1})
 
     async def test_hybrid_search_keeps_full_passage_and_chunk_id_without_fabricating_citations(self):
         passage = 'finding ' * 250
