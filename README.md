@@ -6,7 +6,7 @@ Arcel is a full-stack assistant for hybrid athletes building strength and condit
 
 Adaptive workout programming turns onboarding responses, existing workouts, and scheduled sports sessions into a three-week training plan with exercise- and set-level prescriptions. Completing onboarding triggers the initial plan, and weekly refreshes extend its coverage. Changes to onboarding responses or sports commitments adjust upcoming workouts within the existing horizon while preserving completed training. The mobile Plan Manager shows the current plan, background job status, and a history of published changes.
 
-The Expo/React Native mobile client connects to the containerized FastAPI backend running on Google Cloud Run. LangGraph orchestrates separate chat and planning workflows, using OpenAI for model inference, Chroma Cloud for research retrieval, Tavily for web search, and Supabase for authentication and application data. Chat uses deterministic evidence retrieval with bounded search retries; planning evaluates evidence, generates structured workouts, and validates proposed changes before publishing them atomically. Cloud Scheduler discovers due refreshes, and Cloud Tasks delivers durable jobs to a private Cloud Run planning worker so generation can finish independently of the mobile connection. Research retrieval combines dense similarity and BM25 keyword results through reciprocal rank fusion. GitHub Actions runs the tests before building and pushing backend images to Google Artifact Registry, deploying them to Cloud Run, and verifying backend health.
+The Expo/React Native mobile client connects to the containerized FastAPI backend running on Google Cloud Run. LangGraph orchestrates separate chat and planning workflows, using OpenAI for model inference, pgvector for research retrieval[^chroma], Tavily for web search, and Supabase for authentication and application data. Chat uses deterministic evidence retrieval with bounded search retries; planning evaluates evidence, generates structured workouts, and validates proposed changes before publishing them atomically. Cloud Scheduler discovers due refreshes, and Cloud Tasks delivers durable jobs to a private Cloud Run planning worker so generation can finish independently of the mobile connection. Research retrieval combines dense similarity and BM25 keyword results through reciprocal rank fusion. GitHub Actions runs the tests before building and pushing backend images to Google Artifact Registry, deploying them to Cloud Run, and verifying backend health.
 
 #### Table of Contents
 
@@ -57,11 +57,11 @@ flowchart TB
     Worker -->|claim and publish| Supabase
     API --> Sentry["Sentry<br/>monitoring"]
     Workflows --> OpenAI["OpenAI"]
-    Workflows --> Chroma[("Chroma Cloud<br/>research index")]
+    Workflows -->|pgvector search| Supabase
     Workflows --> SearchServices["Tavily<br/>web search"]
     Workflows --> LangSmith["LangSmith<br/>tracing"]
     Docs[("GCS source<br/>documents")] --> Index["Offline<br/>indexing"]
-    Index --> Chroma
+    Index -->|pgvector| Supabase
     API -.- ci["GitHub Actions<br/>deployment"]
 ```
 
@@ -117,7 +117,7 @@ flowchart TB
 
     subgraph Retrieval["Optional retrieval · parallel"]
         Context["User context node<br/>Supabase"]
-        Search["Search node<br/>Chroma Cloud / Tavily"]
+        Search["Search node<br/>pgvector / Tavily"]
     end
 
     Route -->|athlete data needed| Context
@@ -147,7 +147,7 @@ config:
 flowchart TB
     Request["Claimed job + athlete context<br/>Initial plan / weekly extension<br/>or adjustment"] --> Context["Context node<br/>Fixed dates and editable workouts<br/>Athlete inputs"]
     Context --> Prepare["GPT-6 Luna · low reasoning<br/>Choose query and providers"]
-    Prepare --> Search["Search Chroma, Tavily or both<br/>in parallel when both are selected"]
+    Prepare --> Search["Search pgvector, Tavily or both<br/>in parallel when both are selected"]
     Search --> Evaluate["GPT-6 Luna · low reasoning<br/>Sufficient evidence?"]
     Evaluate -->|yes| Generate["GPT-6 Luna · low reasoning<br/>Generate structured proposal"]
     Evaluate -->|one research retry| Search
@@ -189,6 +189,7 @@ erDiagram
     PROFILES ||--o{ CONVERSATIONS : owns
     CONVERSATIONS ||--o{ MESSAGES : contains
     PROFILES ||--o{ MESSAGES : owns
+    RESEARCH_COLLECTIONS ||--o{ RESEARCH_CHUNKS : contains
 
     AUTH_USERS {
         uuid id PK
@@ -374,6 +375,21 @@ erDiagram
         text content
         timestamptz created_at
     }
+
+    RESEARCH_COLLECTIONS {
+        text name PK
+        text embedding_model
+        text embedding_revision
+    }
+
+    RESEARCH_CHUNKS {
+        text collection PK,FK
+        uuid id PK
+        text content
+        jsonb metadata
+        vector(384) embedding
+        jsonb sparse
+    }
 ```
 
 ---
@@ -400,3 +416,5 @@ build and install ios release on a device from /mobile
 
 run web client from /client
 >> npm run dev
+
+[^chroma]: Arcel's Chroma Cloud integration was sunsetted on December 22, 2026.
