@@ -141,21 +141,19 @@ async def _retrieve(provider: str, query: str, top_k: int) -> SearchResponse:
 async def search_sources(
     query: str, *, providers: Literal["none", "research", "web", "both"] = "both", top_k: int = 5,
 ) -> SearchResponse:
-    """ search the selected providers concurrently. return deduplicated evidence and warnings so
-    the workflow can decide whether to retry
+    """ search the selected providers concurrently. workflows deduplicate when merging rounds
 
     - **query**: query
     - **providers**: allow-listed source selection
     - **top_k**: maximum results per provider; 5 for quick, 10 for deep
-    - **returns**: deduplicated evidence plus explicit partial-failure warnings; retry decisions belong to
-      the calling workflow, never this service """
+    - **returns**: results in provider order, including duplicates, and partial-failure warnings """
     if not query.strip() or top_k < 1:
         raise ValueError("invalid search query or result limit")
 
     selected = SEARCH_PROVIDERS[providers]
     responses = await asyncio.gather(*(_retrieve(provider, query, top_k) for provider in selected))
 
-    return SearchResponse(results=merge_sources([], [source for response in responses for source in response.results]),
+    return SearchResponse(results=[source for response in responses for source in response.results],
         warnings=[note for response in responses for note in response.warnings])
 
 

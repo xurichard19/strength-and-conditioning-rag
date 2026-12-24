@@ -1,10 +1,12 @@
 # Arcel: Strength & Conditioning Assistant
 
-Arcel is a full-stack assistant for hybrid athletes building strength and conditioning programs around sport-specific demands. It answers conversational and research-backed training questions using more than 300 CC BY 4.0 research papers, live web search, and streamed LLM generation.
+**React Native • Expo • FastAPI • LangGraph • OpenAI • Supabase • pgvector • Cloud Run**
 
-Adaptive workout programming turns onboarding responses, existing workouts, and scheduled sports sessions into a three-week training plan with exercise- and set-level prescriptions. Completing onboarding triggers the initial plan, and weekly refreshes extend its coverage. Changes to onboarding responses or sports commitments adjust upcoming workouts within the existing horizon while preserving completed training. The mobile Plan Manager shows the current plan, background job status, and a history of published changes.
+Arcel builds a three-week strength and conditioning plan around your sport. Your onboarding answers and practice schedule shape each workout, down to sets, reps, weight, and rest.
 
-The Expo/React Native mobile client connects to the containerized FastAPI backend running on Google Cloud Run. LangGraph orchestrates separate chat and planning workflows, using OpenAI for model inference, pgvector for research retrieval[^chroma], Tavily for web search, and Supabase for authentication and application data. Chat uses deterministic evidence retrieval with bounded search retries; planning evaluates evidence, generates structured workouts, and validates proposed changes before publishing them atomically. Cloud Scheduler discovers due refreshes, and Cloud Tasks delivers durable jobs to a private Cloud Run planning worker so generation can finish independently of the mobile connection. Research retrieval combines dense similarity and BM25 keyword results through reciprocal rank fusion. GitHub Actions runs the tests before building and pushing backend images to Google Artifact Registry, deploying them to Cloud Run, and verifying backend health.
+Weekly refreshes add seven days of training. When your goals, equipment, or schedule change, Arcel reviews upcoming workouts and preserves completed sessions. Plan history shows what changed and why.
+
+Ask training questions in Quick chat or Deep research. Answers can draw on your training history, 300 research papers, and live web results.
 
 #### Table of Contents
 
@@ -24,168 +26,183 @@ The Expo/React Native mobile client connects to the containerized FastAPI backen
 
 https://github.com/user-attachments/assets/ab2527a8-cb4b-4c80-9c36-a42bb7afa7e1
 
-
 #### App Infrastructure
+
+Chat streams to the app while planning runs in the background.
+
 ```mermaid
----
-config:
-  htmlLabels: false
-  flowchart:
-    htmlLabels: false
-    nodeSpacing: 30
-    rankSpacing: 30
-    padding: 10
----
 flowchart TB
-    User(["User"]) --> FE["React Native<br/>mobile client · Expo"]
-    FE --> Edge["Google Cloud edge<br/>Load Balancer and<br/>Cloud Armor"]
-    Edge --> API["FastAPI backend<br/>Cloud Run"]
-    FE -->|sign in| Supabase[("Supabase<br/>Auth and Postgres")]
-    FE -->|purchases and restores| RC["RevenueCat"]
-    RC -->|webhooks| API
-    API -->|verify entitlement| RC
-    API --> Supabase
-    API -->|chat| Workflows["LangGraph workflows<br/>chat and plan"]
-    Clock["Cloud Scheduler"] --> Dispatcher["Planning dispatcher<br/>Cloud Run"]
+    User(["Athlete"]) --> FE["React Native · Expo"]
+    FE --> Edge["`Google Cloud Load Balancer
+Cloud Armor`"]
+    Edge --> API["`FastAPI
+Cloud Run`"]
+    FE -->|Sign in| Supabase[("`Supabase
+Auth and Postgres`")]
+    FE -->|Buy or restore| RC["RevenueCat"]
+    RC -->|Webhooks| API
+    API -->|Verify entitlement| RC
+
+    Clock["Cloud Scheduler"] --> Dispatcher["`Planning dispatcher
+Cloud Run`"]
     Dispatcher --> Queue["Cloud Tasks"]
-    API -.->|after job commit| Queue
-    Queue --> Worker["Planning worker<br/>Cloud Run"]
-    Worker -->|plan| Workflows
-    Worker -->|claim and publish| Supabase
-    API --> Sentry["Sentry<br/>monitoring"]
+    API -.->|After job commit| Queue
+    Queue --> Worker["`Planning worker
+Cloud Run`"]
+
+    API -->|Chat| Workflows["`LangGraph
+Chat and planning`"]
+    Worker -->|Plan| Workflows
     Workflows --> OpenAI["OpenAI"]
+    Workflows --> SearchServices["`Tavily
+Web search`"]
+    Workflows --> LangSmith["`LangSmith
+Tracing`"]
+
+    API --> Supabase
+    Worker -->|Claim and publish| Supabase
     Workflows -->|pgvector search| Supabase
-    Workflows --> SearchServices["Tavily<br/>web search"]
-    Workflows --> LangSmith["LangSmith<br/>tracing"]
-    Docs[("GCS source<br/>documents")] --> Index["Offline<br/>indexing"]
+    Docs[("GCS documents")] --> Index["Offline indexing"]
     Index -->|pgvector| Supabase
-    API -.- ci["GitHub Actions<br/>deployment"]
+
+    API --> Sentry["`Sentry
+Monitoring`"]
+    ci["`GitHub Actions
+Deployment`"] -.- API
 ```
 
 ##### Workout Programming Infrastructure
 
+Cloud Tasks delivers schedule changes and weekly refreshes to a private worker.
+
 ```mermaid
----
-config:
-  htmlLabels: false
-  flowchart:
-    htmlLabels: false
-    nodeSpacing: 30
-    rankSpacing: 30
-    padding: 10
----
 flowchart TB
-    Inputs["Onboarding completion<br/>or edits · Sports changes"] --> API["FastAPI backend<br/>Cloud Run"]
-    API -->|save inputs and schedule| DB[("Supabase<br/>21-day coverage<br/>7-day refreshes<br/>Durable jobs<br/>Calendar and history")]
-    Clock["Cloud Scheduler<br/>Every minute"] -->|OIDC POST /dispatch| Dispatcher["Private dispatcher<br/>Cloud Run"]
-    Dispatcher <-->|due refreshes, billing wakeups<br/>and delivery recovery| DB
-    Dispatcher --> Queue["Cloud Tasks<br/>Deduplicated delivery<br/>and retries"]
-    API -.->|adjust / retry after commit| Queue
+    Inputs["`Onboarding and edits
+Sports schedule changes`"] --> API["`FastAPI
+Cloud Run`"]
+    Clock["`Cloud Scheduler
+Every minute`"] -->|OIDC POST /dispatch| Dispatcher["`Private dispatcher
+Cloud Run`"]
+
+    API -->|Save inputs and schedule| DB[("`Supabase
+21-day plan · 7-day refresh
+Jobs, calendar and history`")]
+    DB -->|Calendar, status and history| API
+    Dispatcher <-->|Refreshes, billing checks and recovery| DB
+
+    API -.->|Adjust or retry after commit| Queue["`Cloud Tasks
+Deduplication and retries`"]
+    Dispatcher --> Queue
     Queue -->|OIDC POST /run| Access
 
     subgraph Worker["Private planning worker"]
-        Access{"Billing enabled<br/>and access deferred?"} -->|no| Claim["Claim delivery lease<br/>Load athlete context"]
-        Access -->|yes| Pause["Pause schedule for billing"]
+        Access{"`Billing enabled and
+access deferred?`"} -->|Yes| Pause["Pause schedule for billing"]
+        Access -->|No| Claim["`Claim lease
+Load athlete context`"]
         Claim --> Graph["Planning LangGraph"]
-        Graph --> Publish["Publish atomically<br/>Check lease and revision"]
+        Graph --> Publish["`Check lease and revision
+Publish atomically`"]
     end
 
-    Pause -->|persist reason and recheck state| DB
-    Claim <-->|job and athlete context| DB
-    Publish -->|workouts, history and job completion| DB
-    DB -->|calendar, job status and history| API
+    Pause -->|Reason and recheck time| DB
+    Claim <-->|Job and athlete context| DB
+    Publish -->|Workouts, history and job status| DB
 ```
 
 #### Chat LangGraph Workflow
 
-```mermaid
----
-config:
-  htmlLabels: false
-  flowchart:
-    htmlLabels: false
-    nodeSpacing: 30
-    rankSpacing: 30
-    padding: 10
----
-flowchart TB
-    Request["Chat request"] --> History["Load history node<br/>Supabase"]
-    History --> Route["GPT-6 Luna router<br/>Reasoning off"]
+Quick chat can refine a search once. Deep research can refine it up to three times.
 
-    subgraph Retrieval["Optional retrieval · parallel"]
-        Context["User context node<br/>Supabase"]
-        Search["Search node<br/>pgvector / Tavily"]
+```mermaid
+flowchart TB
+    Request["Chat request"] --> History["`Load history
+Supabase`"]
+    History --> Route["`GPT-6 Luna router
+Reasoning off`"]
+
+    subgraph Retrieval["Optional parallel retrieval"]
+        Context["`Athlete context
+Supabase`"]
+        Search["`Search
+pgvector or Tavily`"]
     end
 
-    Route -->|athlete data needed| Context
-    Route -->|evidence needed| Search
-    Route -->|neither| Generate
-    Context --> Ready{"Searched and<br/>retries left?"}
-    Search --> Ready
-    Ready -->|yes| Evaluate["GPT-6 Luna evidence review<br/>Low reasoning"]
-    Ready -->|no| Generate
-    Evaluate -->|new search| Search
-    Evaluate -->|finish| Generate
-    Generate["GPT-6 Luna streamed answer<br/>Quick: low · Deep: medium"]
+    Route -->|Evidence| Search
+    Route -->|Athlete data| Context
+    Route -->|Neither| Generate
+    Search --> Ready{"`Searched and
+retries left?`"}
+    Context --> Ready
+    Ready -->|Yes| Evaluate["`GPT-6 Luna evidence review
+Low reasoning`"]
+    Evaluate -->|Refine query| Search
+    Evaluate -->|Finish| Generate
+    Ready -->|No| Generate
+    Generate["`GPT-6 Luna streamed answer
+Quick · low
+Deep · medium`"]
 ```
 
 #### Workout Programming LangGraph Workflow
 
+Planning allows one follow-up search and one revision before publication.
+
 ```mermaid
----
-config:
-  htmlLabels: false
-  flowchart:
-    htmlLabels: false
-    nodeSpacing: 30
-    rankSpacing: 30
-    padding: 10
----
 flowchart TB
-    Request["Claimed job + athlete context<br/>Initial plan / weekly extension<br/>or adjustment"] --> Context["Context node<br/>Fixed dates and editable workouts<br/>Athlete inputs"]
-    Context --> Prepare["GPT-6 Luna · low reasoning<br/>Choose query and providers"]
-    Prepare --> Search["Search pgvector, Tavily or both<br/>in parallel when both are selected"]
-    Search --> Evaluate["GPT-6 Luna · low reasoning<br/>Sufficient evidence?"]
-    Evaluate -->|yes| Generate["GPT-6 Luna · low reasoning<br/>Generate structured proposal"]
-    Evaluate -->|one research retry| Search
-    Evaluate -->|still insufficient / budget exhausted| Fail["Raise error<br/>No publication"]
-    Generate --> Validate["Validate node<br/>Dates, coverage and prescriptions<br/>Protected workouts"]
-    Validate -->|one repair with feedback| Generate
-    Validate -->|still invalid / budget exhausted| Fail
-    Validate -->|valid| Plan["Return validated proposal<br/>Worker publishes<br/>outside the graph"]
+    Request["`Claimed job and athlete context
+Initial plan, extension or adjustment`"] --> Context["`Prepare athlete inputs
+Identify fixed dates and editable workouts`"]
+    Context --> Prepare["`GPT-6 Luna · low reasoning
+Choose query and providers`"]
+    Prepare --> Search["`Search pgvector or Tavily
+Run both in parallel if selected`"]
+    Search --> Evaluate["`GPT-6 Luna · low reasoning
+Enough evidence?`"]
+    Evaluate -->|One search retry| Search
+    Evaluate -->|Yes| Generate["`GPT-6 Luna · low reasoning
+Draft structured proposal`"]
+    Generate --> Validate["`Check dates and coverage
+Validate prescriptions
+Preserve protected workouts`"]
+    Validate -->|One repair with feedback| Generate
+    Validate -->|Valid| Plan["`Return validated proposal
+Worker publishes outside the graph`"]
+    Evaluate -->|Insufficient evidence or timeout| Fail["`Raise error
+No publication`"]
+    Validate -->|Invalid proposal or timeout| Fail
 ```
 
 #### Database Infrastructure
 
+Supabase stores training data and powers hybrid search with pgvector and BM25.[^chroma]
+
 ```mermaid
----
-config:
-  er:
-    nodeSpacing: 80
-    rankSpacing: 80
-    entityPadding: 10
----
 erDiagram
     direction LR
 
     AUTH_USERS ||--|| PROFILES : owns
-    PROFILES ||--o{ BILLING_ENTITLEMENTS : holds
-    PROFILES ||--o| ONBOARDING_RESPONSES : completes
-    PROFILES ||--o| PLANNING_SCHEDULES : configures
+    PROFILES ||--o| ONBOARDING_RESPONSES : fills
+    BILLING_ENTITLEMENTS }o--|| PROFILES : cover
+    PROFILES ||--o| PLANNING_SCHEDULES : sets
+
+    CONVERSATIONS }o--|| PROFILES : "owned by"
+    PROFILES ||--o{ MESSAGES : owns
+    CONVERSATIONS ||--o{ MESSAGES : contains
+
+    REPLAN_JOBS }o--|| PROFILES : "run for"
+    REPLAN_JOBS }o--o| PLANNING_CHANGES : publish
     PROFILES ||--o{ PLANNING_CHANGES : records
-    PLANNING_CHANGES ||--o{ WORKOUTS : creates
+    PLANNING_CHANGES ||--o{ PLANNING_CHANGE_WORKOUTS : lists
+    PROFILES ||--o{ PLANNING_CHANGE_WORKOUTS : owns
+
+    PROFILES ||--o{ SPORTS_WORKOUTS : schedules
+    WORKOUTS }o--|| PROFILES : "planned for"
+    WORKOUTS }o--|| PLANNING_CHANGES : "created by"
+    WORKOUTS ||--o{ PLANNING_CHANGE_WORKOUTS : "appear in"
     WORKOUTS ||--o{ EXERCISES : contains
     EXERCISES ||--o{ EXERCISE_SETS : contains
-    PLANNING_CHANGES ||--o{ PLANNING_CHANGE_WORKOUTS : records
-    WORKOUTS ||--o{ PLANNING_CHANGE_WORKOUTS : participates
-    PROFILES ||--o{ WORKOUTS : schedules
-    PROFILES ||--o{ PLANNING_CHANGE_WORKOUTS : owns
-    PROFILES ||--o{ REPLAN_JOBS : queues
-    PLANNING_CHANGES o|--o{ REPLAN_JOBS : produces
-    PROFILES ||--o{ SPORTS_WORKOUTS : schedules
-    PROFILES ||--o{ CONVERSATIONS : owns
-    CONVERSATIONS ||--o{ MESSAGES : contains
-    PROFILES ||--o{ MESSAGES : owns
+
     RESEARCH_COLLECTIONS ||--o{ RESEARCH_CHUNKS : contains
 
     AUTH_USERS {
@@ -399,7 +416,7 @@ build api image from /
 run api server from /
 >> docker compose up --build api
 
-replace the research index from /
+index new or updated research passages from /
 >> docker compose run --build --rm index
 
 install mobile dependencies from /mobile
