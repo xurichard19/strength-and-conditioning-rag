@@ -98,7 +98,12 @@ async def rerank_research_results(query: str, research_documents: list[str], top
 
     result = await rerank_client().rerank(model="rerank-v4.0-fast", query=query,
         documents=research_documents, top_n=min(top_n, len(research_documents)), request_options={"max_retries": 0})
-    return [research_documents[item.index] for item in result.results]
+    ranked = []
+    for item in result.results:
+        if not 0 <= item.index < len(research_documents):
+            raise ValueError("reranker returned an invalid document index")
+        ranked.append(research_documents[item.index])
+    return ranked
 
 
 async def web_search(query: str, top_k: int) -> list[Source]:
@@ -109,16 +114,17 @@ async def web_search(query: str, top_k: int) -> list[Source]:
     - **returns**: untrimmed provider snippets and titles with provider-supplied citation links; raw page
       content is disabled in the tavily client """
     result = await web_search_client(top_k).ainvoke({"query": query})
-    if not isinstance(result, dict) or "results" not in result:
+    if not isinstance(result, dict) or not isinstance(result.get("results"), list):
         raise ValueError("web search returned no result envelope")
 
     sources = []
     for item in result["results"]:
-        text = item.get("content") or ""
-        if not text.strip():
+        if not isinstance(item, dict):
             continue
-        sources.append(Source(source_type="web", url=item["url"], title=str(item.get("title") or "web source"),
-            content=text.strip()))
+        text, url = metadata_text(item.get("content")), metadata_text(item.get("url"))
+        if text and url:
+            sources.append(Source(source_type="web", url=url, title=metadata_text(item.get("title")) or "web source",
+                content=text))
 
     return sources
 

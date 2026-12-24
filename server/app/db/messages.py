@@ -64,7 +64,10 @@ def get_conversations(user_id: str | UUID, access_token: str | None, *, before: 
             ("user_id", f"eq.{identifier(user_id)}")], access_token)
         if not rows:
             return []
-        stamp = datetime.fromisoformat(rows[0]["created_at"]).isoformat()
+        try:
+            stamp = datetime.fromisoformat(rows[0]["created_at"]).isoformat()
+        except (KeyError, ValueError, TypeError) as exc:
+            raise SupabaseDataError("invalid conversation cursor") from exc
         cursor = [("or", f"(created_at.lt.{stamp},and(created_at.eq.{stamp},id.lt.{identifier(before)}))")]
 
     return [ConversationRecord.model_validate(row) for row in select_rows("conversations",

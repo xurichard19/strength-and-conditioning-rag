@@ -115,7 +115,8 @@ class BillingProviderTests(unittest.TestCase):
             revenuecat.normalize_subscriber(payload, 'production', NOW)
 
     def test_malformed_and_unlimited_subscription_responses_are_unavailable(self):
-        cases = [None, {'subscriber': {}}, customer(is_sandbox='true'), customer(expires_date=None),
+        cases = [None, {'subscriber': {}}, {'subscriber': {'entitlements': {'arcel_pro': None}, 'subscriptions': {}}},
+            customer(is_sandbox='true'), customer(expires_date=None),
             customer(expires_date='2026-09-19T12:00:00'), customer(expires_date='not-a-date'), customer(period_type=None),
             customer(period_type='unexpected'), customer(period_type=[])]
         for payload in cases:

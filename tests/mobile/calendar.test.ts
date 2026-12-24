@@ -93,7 +93,7 @@ function fixture(sessions: TestModule[] = [], state: TestModule = {}, today = '2
       'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-native': { StyleSheet: { create: value => value } },
       '@/components/ui': { AppText: 'text', Card: 'card', SecondaryButton: 'retry' },
     }),
-    '@/state/use-initial-plan': { useInitialPlan: () => ({ schedule: { initial_plan_status: 'ready' },
+    '@/state/use-initial-plan': { useInitialPlan: () => ({ schedule: { initial_plan_status: 'ready', horizon_end: today },
       loading: false, retrying: false, error: null, retry: refresh, refresh, ...state.initialPlan }) },
     '@/components/calendar-day-actions': { CalendarDayActions: 'day-actions' },
     '@/components/sports-workout-details': { SportsWorkoutDetails: 'sport-details' },
@@ -143,7 +143,11 @@ test('Today never labels initial generation or a failed status read as a rest da
     assert.doesNotMatch(f.text(), /No workout today/);
   }
   assert.match(f.text(), /Retry plan/);
-  state.initialPlan = { schedule: { initial_plan_status: 'ready' } };
+  state.initialPlan = { schedule: { initial_plan_status: 'ready', horizon_end: '2026-01-30' } };
+  assert.match(f.text(), /does not cover today/); assert.doesNotMatch(f.text(), /No workout today/);
+  state.initialPlan = { schedule: { initial_plan_status: 'ready', horizon_end: '2026-01-31' }, error: 'Offline' };
+  assert.match(f.text(), /Offline/); assert.doesNotMatch(f.text(), /No workout today/);
+  state.initialPlan.error = null;
   assert.match(f.text(), /No workout today/); f.unmount();
 });
 
@@ -161,7 +165,7 @@ test('Today features only planned workouts and opens real details for every work
   assert.match(screen.text(), /Squat/);
   assert.doesNotMatch(screen.text(), /Tomorrow|Old plan|deleted|Move|No workout today|training preview|Ease this week/);
   assert.match(screen.text(), /Recent progress.*First time squatting 60 kg.*A milestone from .*12 Aug/);
-  screen.click('Start Strength');
+  screen.click('View Strength workout');
   assert.equal(screen.details()?.type, 'workout-details');
   assert.equal(screen.details()?.props.session.exercises[0].prescriptions[0], 'Set 1 · 8 reps');
   screen.details()!.props.onClose(); assert.equal(screen.details(), undefined);
@@ -196,13 +200,13 @@ test('Today distinguishes rest days from loading and failed reads and keeps pull
 test('Today updates at midnight/resume and open details track saved changes, deletions and account switches', () => {
   const entries = calendar.calendarSnapshot({ ...empty(), workouts: [workout('Today', '2026-01-31'), workout('Next day', '2026-02-01')] }).entries;
   const screen = fixture(entries, {}, '2026-01-31', 'today');
-  screen.click('Start Today');
+  screen.click('View Today workout');
   screen.setEntries([{ ...entries[0], title: 'Updated' }, entries[1]]);
   assert.equal(screen.details()?.props.session.title, 'Updated');
   screen.midnight('2026-02-01');
   assert.match(screen.text(), /Next day/); assert.equal(screen.details(), undefined);
   assert.deepEqual(screen.ranges.at(-1), ['2026-02-01', '2026-02-01']);
-  screen.click('Start Next day'); screen.setOwner('other'); assert.equal(screen.details(), undefined);
+  screen.click('View Next day workout'); screen.setOwner('other'); assert.equal(screen.details(), undefined);
   screen.setOwner('owner'); screen.setEntries([]); assert.equal(screen.details(), undefined);
   screen.resume('2026-02-03'); screen.render();
   assert.deepEqual(screen.ranges.at(-1), ['2026-02-03', '2026-02-03']);

@@ -3,7 +3,8 @@ begin;
 insert into auth.users(id, email) values
   ('61616161-6161-4161-8161-616161616161', 'planning-paid@example.invalid'),
   ('62626262-6262-4262-8262-626262626262', 'planning-waiting@example.invalid'),
-  ('63636363-6363-4363-8363-636363636363', 'planning-incomplete@example.invalid');
+  ('63636363-6363-4363-8363-636363636363', 'planning-incomplete@example.invalid'),
+  ('64646464-6464-4464-8464-646464646464', 'changed-schedule@example.invalid');
 set local role service_role;
 insert into public.onboarding_responses(user_id, answers, completed_at) values
   ('61616161-6161-4161-8161-616161616161', '{}', now()),
@@ -145,6 +146,29 @@ begin
   c := public.claim_replan_delivery(j.id, j.delivery_token);
   if c->>'status' <> 'claimed' or (c->'claim'->'job'->>'attempts')::integer <> 1 then
     raise exception 'explicit delayed initial retry failed';
+  end if;
+  perform public.complete_replan_job(j.id, (c->'claim'->'job'->>'lease_token')::uuid, '{}', '[]');
+  if (select next_refresh_at from public.planning_schedules where user_id = u)
+      is distinct from now() + interval '7 days' then
+    raise exception 'late retry left the next refresh in the past';
+  end if;
+end;
+$$;
+
+-- A schedule change cancels the pending first plan. Its retry must honor the new cadence.
+do $$
+declare u uuid := '64646464-6464-4464-8464-646464646464'; j public.replan_jobs; c jsonb;
+begin
+  perform public.configure_planning_schedule(u, now() - interval '2 days');
+  perform public.enqueue_planning_refresh(u);
+  select * into strict j from public.replan_jobs where user_id = u;
+  perform public.configure_planning_schedule(u, now() - interval '1 day', 21, 5);
+  j := public.retry_replan_job(u, j.id);
+  c := public.claim_replan_delivery(j.id, j.delivery_token);
+  perform public.complete_replan_job(j.id, (c->'claim'->'job'->>'lease_token')::uuid, '{}', '[]');
+  if (select next_refresh_at from public.planning_schedules where user_id = u)
+      is distinct from now() + interval '4 days' then
+    raise exception 'retry restored the old schedule';
   end if;
 end;
 $$;

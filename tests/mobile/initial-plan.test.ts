@@ -93,12 +93,19 @@ test('publication while Today is unfocused refreshes an empty calendar before it
   assert.equal(f.invalidations, 1); assert.equal(reads, 2); unsubscribe();
 });
 
-test('first ready read invalidates previously cached coverage once, not on every focus', async () => {
-  const f = fixture(async () => schedule('ready')); await f.flush();
+test('Today invalidates calendar coverage only on first publication or a new revision', async () => {
+  let current = schedule('ready');
+  const f = fixture(async () => current); await f.flush();
   assert.equal(f.invalidations, 1); assert.equal(f.timers, 0);
   f.focus(false); await f.flush(); f.focus(true); await f.flush();
   await f.value.refresh(); await f.flush();
   assert.equal(f.invalidations, 1);
+  f.focus(false); await f.flush();
+  current = { ...current, revision: 2 };
+  f.focus(true); await f.flush();
+  assert.equal(f.invalidations, 2);
+  await f.value.refresh(); await f.flush();
+  assert.equal(f.invalidations, 2);
 });
 
 test('failed generation remains visible, prevents double retry and resumes after retry', async () => {
@@ -109,6 +116,21 @@ test('failed generation remains visible, prevents double retry and resumes after
   await f.value.retry(); assert.equal(retries, 1);
   current = schedule('queued'); response.resolve(job); await pending; await f.flush();
   assert.equal(f.value.retrying, false); assert.equal(f.timers, 1);
+});
+
+test('Today polls an accepted retry even if the next status read fails', async () => {
+  let reads = 0; let retries = 0;
+  const f = fixture(async () => {
+    if (++reads === 2) throw new Error('offline');
+    return schedule(reads === 1 ? 'failed' : 'ready');
+  }, async () => { retries++; return { ...job, status: 'pending' }; });
+  await f.flush(); await f.value.retry(); await f.flush();
+  assert.equal(f.value.schedule?.initial_plan_status, 'queued');
+  assert.equal(f.value.error, 'offline'); assert.equal(f.timers, 1);
+  await f.value.retry(); assert.equal(retries, 1);
+  f.tick(); await f.flush();
+  assert.equal(f.value.schedule?.initial_plan_status, 'ready');
+  assert.equal(f.value.error, null); assert.equal(f.timers, 0);
 });
 
 test('retry errors preserve failed plan and permit a later explicit attempt', async () => {

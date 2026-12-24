@@ -11,7 +11,8 @@ export type QuestionId = typeof QUESTION_IDS[number];
 const BALANCES = ['only-lifting', 'lifting', 'both', 'cardio', 'only-cardio'] as const;
 export type Balance = typeof BALANCES[number];
 export const BALANCE_STEP = 25;
-export type Venue = 'gym' | 'home' | 'dumbbells' | 'none';
+const VENUES = ['gym', 'home', 'dumbbells', 'none'] as const;
+export type Venue = typeof VENUES[number];
 export type OnboardingDraft = {
   sport: string;
   sportGoal: string;
@@ -46,8 +47,8 @@ export function balanceValue(balance: Balance): number {
 export function onboardingDraft(profile: Profile, answers: Answers): OnboardingDraft {
   const balance = BALANCES.find(value => value === answers.balance)
     ?? BALANCES.find(value => GOALS[value] === profile.goal) ?? 'both';
-  const venue = ['gym', 'home', 'dumbbells', 'none'].includes(String(answers.venue))
-    ? answers.venue as Venue : profile.equipment === 'Dumbbells' ? 'dumbbells' : profile.equipment === 'Bodyweight' ? 'none' : profile.equipment === 'Home setup' ? 'home' : 'gym';
+  const venue = VENUES.find(value => value === answers.venue)
+    ?? VENUES.find(value => EQUIPMENT[value] === profile.equipment) ?? 'gym';
   return {
     sport: typeof answers.sport === 'string' ? answers.sport : '',
     sportGoal: typeof answers.sportGoal === 'string' ? answers.sportGoal : '',

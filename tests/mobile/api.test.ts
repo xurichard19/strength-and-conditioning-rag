@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { load, plain, jsx, deferred, type TestValue, type TestModule, type TestNode, type Stubs } from './helpers.ts';
+import { load, nodes, plain, jsx, deferred, type TestValue, type TestModule, type TestNode, type Stubs } from './helpers.ts';
 import type { Profile, ChatSource, ChatStage, Proposal, Session } from '../../mobile/src/domain/types';
 import type { BillingStatus, SavedMessage, Conversation } from '../../mobile/src/services/backend';
 import type { CustomerInfo } from 'react-native-purchases';
@@ -667,7 +667,8 @@ function providerFixture(apiOverrides: Record<string, (...args: TestValue[]) => 
       reportActivity: async (id: string) => { activityReports.push(id); },
       deviceTimezone: () => 'UTC',
       signIn: async () => ({ user: { id: 'user-a' }, access_token: 'token' }),
-      signOut: async () => {},
+      signOut: apiOverrides.signOut ?? (async () => {}),
+      updatePassword: apiOverrides.updatePassword,
       supabase: { auth: { onAuthStateChange: fn => (authListener = fn, { data: { subscription: { unsubscribe() {} } } }) } },
     },
   };
@@ -693,6 +694,40 @@ function providerFixture(apiOverrides: Record<string, (...args: TestValue[]) => 
     unmount() { slots.forEach(slot => slot?.cleanup?.()); },
   };
 }
+
+test('password recovery retries only sign-out after the password was saved', async () => {
+  let writes = 0, attempts = 0, redirects = 0;
+  const f = providerFixture({
+    updatePassword: async () => { writes++; },
+    signOut: async () => { if (++attempts === 1) throw new Error('offline'); },
+  });
+  await f.flush();
+  f.auth('PASSWORD_RECOVERY', { user: { id: 'user-a' }, access_token: 'token' });
+  await f.flush();
+  const slots: TestValue[] = [];
+  let cursor = 0;
+  const { default: Screen } = load('screens/reset-password-screen.tsx', {
+    react: { useState: initial => {
+      const index = cursor++;
+      if (!(index in slots)) slots[index] = initial;
+      return [slots[index], (value: TestValue) => { slots[index] = value; }];
+    } },
+    'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-native-safe-area-context': {}, 'lucide-react-native': {},
+    'react-native': { Platform: { OS: 'ios' }, StyleSheet: { create: value => value } },
+    'expo-router': { router: { replace: () => { redirects++; } } },
+    '@/state/app-context': { useApp: () => f.value }, '@/design/tokens': { fonts: {}, radius: {} },
+    '@/components/ui': { PrimaryButton: 'submit' },
+  });
+  const render = () => { cursor = 0; return nodes(Screen()); };
+  for (const field of render().filter(node => node.props.label)) field.props.onChange('test-password');
+  const button = () => render().find(node => node.type === 'submit')!.props;
+  await button().onPress(); await f.flush();
+  assert.equal(button().children, 'Sign out');
+  assert.equal(redirects, 0);
+  await button().onPress(); await f.flush();
+  assert.deepEqual([writes, attempts, redirects], [1, 2, 1]);
+  assert.equal(f.value.authSession, null);
+});
 
 test('foreground activity follows the signed-in owner across launch, token refresh, and resume', async () => {
   const f = providerFixture();

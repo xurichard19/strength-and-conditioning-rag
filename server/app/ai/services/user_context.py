@@ -1,5 +1,5 @@
 import asyncio
-from datetime import date, timedelta
+from datetime import date
 
 from app.ai.services.context_formatting import compact_training
 from app.ai.workflows.chat.state import ChatRoute, WorkflowContext
@@ -18,15 +18,14 @@ async def load_profile_context(context: WorkflowContext) -> dict:
 
 
 async def load_training_context(context: WorkflowContext, start: date, end: date) -> dict:
-    """ load current workouts and sports with five days of context on each side of the requested
+    """ load current workouts and sports with up to five days of context on each side of the requested
     range
 
     - **context**: user id and access token
     - **start**: first requested date
     - **end**: last requested date
-    - **returns**: calendar data and its coverage range, padded by five days on each side """
-    date_range(start, end)
-    start, end = start - timedelta(days=5), end + timedelta(days=5)
+    - **returns**: calendar data and the dates actually queried """
+    start, end = date_range(start, end, padding=5)
     calendar = await asyncio.to_thread(get_calendar, context.user_id, start, end, None)
     return {"range": {"start": str(start), "end": str(end)},
         "coverage": "current app workouts and non-cancelled sports sessions in this range; not lifetime history",

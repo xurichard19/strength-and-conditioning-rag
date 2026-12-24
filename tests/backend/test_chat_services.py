@@ -125,6 +125,8 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
         title, passage = 'title' * 100, 'text' * 10000
         url = 'https://example.org/paper?edition=2#findings'
         client = SimpleNamespace(ainvoke=AsyncMock(return_value={'results': [
+            None, {'content': 'missing URL'}, {'url': ' ', 'content': 'blank URL'},
+            {'url': url, 'content': ['wrong type']},
             {'url': 'https://example.org/empty', 'content': ' '},
             {'url': url, 'content': passage, 'title': title},
         ]}))
@@ -235,6 +237,13 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
         client.rerank.assert_awaited_once_with(model='rerank-v4.0-fast', query='boxing', documents=documents,
             top_n=2, request_options={'max_retries': 0})
 
+    async def test_rerank_rejects_indexes_outside_the_original_documents(self):
+        for index in (-1, 1):
+            with self.subTest(index=index), patch.object(search, 'rerank_client') as factory:
+                factory.return_value.rerank = AsyncMock(return_value=SimpleNamespace(results=[SimpleNamespace(index=index)]))
+                with self.assertRaises(ValueError):
+                    await search.rerank_research_results('boxing', ['only passage'])
+
     def test_tavily_clients_keep_result_limits_immutable_and_disable_extra_payloads(self):
         search.web_search_client.cache_clear()
         self.addCleanup(search.web_search_client.cache_clear)
@@ -294,6 +303,8 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
             (date(2026, 9, 1), date(2026, 9, 30), date(2026, 8, 27), date(2026, 10, 5)),
             (None, date(2027, 1, 1), date(2026, 12, 27), date(2027, 1, 6)),
             (date(2026, 9, 7), date(2026, 9, 13), date(2026, 9, 2), date(2026, 9, 18)),
+            (date(2026, 1, 1), date(2026, 12, 31), date(2025, 12, 31), date(2027, 1, 1)),
+            (date.min, date.min, date.min, date.min),
         ]
         for start, end, expected_start, expected_end in windows:
             with self.subTest(start=start, end=end), \

@@ -88,7 +88,7 @@ type AppContextValue = {
   signUp: (email: string, password: string) => Promise<AuthActionResult>;
   requestPasswordReset: (email: string) => Promise<AuthActionResult>;
   updatePassword: (password: string) => Promise<AuthActionResult>;
-  signOut: () => Promise<void>;
+  signOut: () => Promise<boolean>;
   refreshLiveData: () => Promise<void>;
   refreshPreview: () => Promise<void>;
   calendarCache: CalendarCache;
@@ -437,11 +437,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     catch (error) { return { ok: false, message: errorMessage(error, 'Could not send reset instructions.') }; }
   };
   const signOut = async () => {
-    try { await apiSignOut(); acceptSession(null); setPasswordRecovery(false); }
-    catch (error) { setNotice(errorMessage(error, 'Could not sign out. Please retry.')); }
+    try { await apiSignOut(); acceptSession(null); setPasswordRecovery(false); return true; }
+    catch (error) { setNotice(errorMessage(error, 'Could not sign out. Please retry.')); return false; }
   };
   const updatePassword = async (password: string): Promise<AuthActionResult> => {
-    try { await apiUpdatePassword(password); await apiSignOut(); acceptSession(null); setPasswordRecovery(false); return { ok: true }; }
+    try { await apiUpdatePassword(password); return { ok: true }; }
     catch (error) { return { ok: false, message: errorMessage(error, 'Could not update password.') }; }
   };
 

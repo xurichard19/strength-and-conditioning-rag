@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from uuid import UUID
 
 from app.contracts import CalendarRecords, CalendarSnapshot, ClaimedReplanJob, ReplanContext
-from app.db._queries import identifier
+from app.db._queries import date_range, identifier
 from app.db.onboarding_responses import get_onboarding_response
 from app.db.planning_schedules import get_planning_schedule
 from app.db.profiles import get_profile
@@ -66,6 +66,7 @@ def get_replan_context(claim: ClaimedReplanJob, history_days: int = 30) -> Repla
     if profile is None:
         raise SupabaseDataError("profile not found", status_code=404)
 
+    sports_start, sports_end = date_range(today, claim.horizon_end, padding=3)
     context = ReplanContext(
         schedule=schedule,
         profile=profile,
@@ -73,8 +74,7 @@ def get_replan_context(claim: ClaimedReplanJob, history_days: int = 30) -> Repla
         recent_workouts=get_recent_workouts(user_id, today - timedelta(days=1), None, history_days),
         calendar=CalendarRecords(
             workouts=get_workouts_in_range(user_id, today, claim.horizon_end, None),
-            sports_workouts=get_sports_workouts_in_range(user_id,
-                today - timedelta(days=3), claim.horizon_end + timedelta(days=3), None),
+            sports_workouts=get_sports_workouts_in_range(user_id, sports_start, sports_end, None),
         ),
     )
 

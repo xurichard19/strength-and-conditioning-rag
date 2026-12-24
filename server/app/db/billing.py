@@ -13,6 +13,14 @@ def _records(payload: object) -> list[BillingEntitlementRecord]:
     return [BillingEntitlementRecord.model_validate(row) for row in payload]
 
 
+def _optional_record(payload: object) -> BillingEntitlementRecord | None:
+    """ verification functions return a set with zero or one record """
+    rows = _records(payload)
+    if len(rows) > 1:
+        raise SupabaseDataError("invalid billing response")
+    return rows[0] if rows else None
+
+
 def get_entitlement(user_id: str | UUID, environment: BillingEnvironment) -> BillingEntitlementRecord | None:
     """ read the stored entitlement for the server-selected environment.
     callers check freshness before granting access
@@ -48,12 +56,9 @@ def claim_verification(user_id: UUID, environment: BillingEnvironment) -> Billin
     - **user_id**: owner of the account being checked
     - **environment**: server-selected store environment
     - **returns**: the claimed verification record, or none when no claim was acquired """
-    rows = _records(call_rpc("claim_billing_verification", {
+    return _optional_record(call_rpc("claim_billing_verification", {
         "p_user_id": identifier(user_id), "p_environment": environment, "p_entitlement_key": "arcel_pro",
     }, None))
-    if len(rows) > 1:
-        raise SupabaseDataError("invalid billing response")
-    return rows[0] if rows else None
 
 
 def defer_verification(user_id: UUID, environment: BillingEnvironment,
@@ -64,13 +69,10 @@ def defer_verification(user_id: UUID, environment: BillingEnvironment,
     - **environment**: server-selected store environment
     - **expected_revision**: verification revision captured before contacting the provider
     - **returns**: updated record, or none if the claim is no longer current """
-    rows = _records(call_rpc("defer_billing_verification", {
+    return _optional_record(call_rpc("defer_billing_verification", {
         "p_user_id": identifier(user_id), "p_environment": environment,
         "p_entitlement_key": "arcel_pro", "p_expected_revision": expected_revision,
     }, None))
-    if len(rows) > 1:
-        raise SupabaseDataError("invalid billing response")
-    return rows[0] if rows else None
 
 
 def commit_entitlement(user_id: UUID, environment: BillingEnvironment, expected_revision: int,
@@ -84,11 +86,8 @@ def commit_entitlement(user_id: UUID, environment: BillingEnvironment, expected_
     - **snapshot**: normalized provider response; never supplied by the mobile client
     - **returns**: saved record or none if another fetch/webhook invalidated this claim """
 
-    rows = _records(call_rpc("commit_billing_entitlement", {
+    return _optional_record(call_rpc("commit_billing_entitlement", {
         "p_user_id": identifier(user_id), "p_environment": environment,
         "p_entitlement_key": "arcel_pro", "p_expected_revision": expected_revision,
         "p_snapshot": snapshot.model_dump(mode="json"),
     }, None))
-    if len(rows) > 1:
-        raise SupabaseDataError("invalid billing response")
-    return rows[0] if rows else None
