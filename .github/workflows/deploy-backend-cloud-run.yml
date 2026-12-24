@@ -149,7 +149,7 @@ jobs:
       - name: set up supabase cli
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.109.1
 
       - name: apply pending database migrations
         env:
