@@ -100,8 +100,7 @@ class BillingDeploymentTests(unittest.TestCase):
                         'SUPABASE_URL': 'https://test.supabase.co', 'SUPABASE_PUBLISHABLE_KEY': 'test',
                         'SUPABASE_SECRET_KEY': 'test', 'REVENUECAT_API_KEY': 'test',
                         'REVENUECAT_WEBHOOK_AUTHORIZATION': 'test', **dict.fromkeys(
-                            ('CHROMA_TENANT', 'CHROMA_DATABASE', 'CHROMA_API_KEY', 'OPENAI_API_KEY',
-                             'COHERE_API_KEY', 'TAVILY_API_KEY'), 'test'), **deployed}
+                            ('OPENAI_API_KEY', 'COHERE_API_KEY', 'TAVILY_API_KEY'), 'test'), **deployed}
                     with patch.dict(os.environ, environment, clear=True):
                         configured = model(_env_file=None)
                     self.assertEqual(configured.billing_enabled, enabled)
