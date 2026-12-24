@@ -137,7 +137,7 @@ def recover_replan_delivery(job_id: UUID, delivery_token: UUID) -> ReplanJobReco
     - **returns**: replacement delivery record, or none if recovery no longer applies """
     row = call_rpc("recover_replan_delivery", {"p_job_id": identifier(job_id),
         "p_delivery_token": identifier(delivery_token)}, None)
-    return ReplanJobRecord.model_validate(row) if row else None
+    return ReplanJobRecord.model_validate(row) if row is not None else None
 
 
 def claim_replan_delivery(
@@ -203,8 +203,8 @@ def cancel_replan_job(user_id: str | UUID, job_id: str | UUID) -> ReplanJobRecor
 
 
 def retry_replan_job(user_id: str | UUID, job_id: str | UUID) -> ReplanJobRecord:
-    """ requeue a failed or cancelled job under its original key. inspect the returned status
-    because live and successful jobs are unchanged
+    """ retry a terminal failure by id. first plans follow the current refresh schedule.
+    live and successful jobs are unchanged
 
     - **user_id**: authenticated owner's user id; backend callers must authorize this user
     - **job_id**: id of the replan job

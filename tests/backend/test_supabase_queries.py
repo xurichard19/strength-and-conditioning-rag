@@ -78,7 +78,7 @@ class HandlerTests(unittest.TestCase):
     def response(self, payload):
         self.http.return_value = httpx.Response(200, json=payload)
 
-    def test_all_rpc_handlers_match_migration_arguments_and_backend_auth(self):
+    def test_planning_rpcs_match_current_migration_signatures_and_backend_auth(self):
         receipt = dict(change_id=str(JOB), workout_ids=[str(WORKOUT)], revision=2)
         claim = dict(job={**job_row(), 'status': 'running', 'expected_revision': 1,
             'lease_token': str(TOKEN), 'lease_expires_at': NOW.isoformat()},
@@ -87,7 +87,9 @@ class HandlerTests(unittest.TestCase):
             (lambda: planning_schedules.configure_planning_schedule(USER, NOW), schedule_row()),
             (lambda: planning_schedules.invalidate_planning_inputs(USER), 2),
             (lambda: replan_jobs.enqueue_adjustment(USER, 'request-1', 'sleep', DAY, DAY), job_row()),
-            (lambda: replan_jobs.enqueue_due_replans(), 1),
+            (lambda: replan_jobs.enqueue_due_replans(include_paused=True), 1),
+            (lambda: replan_jobs.list_replan_deliveries(include_paused=True), [job_row()]),
+            (lambda: planning_schedules.list_billing_work(), [{'user_id': str(USER), 'wake_token': None}]),
             (lambda: replan_jobs.claim_replan_job(), claim),
             (lambda: replan_jobs.renew_replan_lease(JOB, TOKEN), NOW.isoformat()),
             (lambda: replan_jobs.fail_replan_job(JOB, TOKEN, 'temporary'), job_row()),
@@ -99,16 +101,25 @@ class HandlerTests(unittest.TestCase):
             (lambda: planning_changes.redo_planning_change(USER, JOB, 1), receipt),
             (lambda: workouts.record_workout_results(USER, WORKOUT, 1, 'in_progress'), 2),
         ]
-        migration = (Path(__file__).resolve().parents[2] / 'supabase/migrations/20260903000000_workout_rpcs.sql').read_text()
+        migrations = Path(__file__).resolve().parents[2] / 'supabase/migrations'
+        signatures = {}
+        for path in sorted(migrations.glob('*.sql')):
+            for name, args, result in re.findall(
+                    r'create (?:or replace )?function public\.(\w+)\((.*?)\)\s*returns\s+([\w.]+)',
+                    path.read_text(encoding='utf-8'), re.I | re.S):
+                signatures[name] = (set(re.findall(r'\bp_\w+', args)), result.lower())
         for operation, response in calls:
             with self.subTest(operation=operation):
                 self.response(response)
                 operation()
                 request = self.http.call_args.args[0]
                 name = str(request.url).rsplit('/', 1)[1]
-                signature = re.search(r'function public\.' + name + r'\((.*?)\)\s*returns', migration, re.S).group(1)
-                parameters = set(re.findall(r'\bp_\w+', signature))
+                parameters, result = signatures[name]
                 self.assertEqual(set(json.loads(request.content)), parameters)
+                if result.startswith('public.'):
+                    self.assertIsInstance(response, dict, name)
+                elif result in ('table', 'setof'):
+                    self.assertIsInstance(response, list, name)
                 self.assertIsNone(request.headers.get('Authorization'))
                 self.assertEqual(request.headers.get('Apikey'), 'sb_secret_test-key')
 
@@ -336,6 +347,41 @@ class HandlerTests(unittest.TestCase):
                 self.response(payload)
                 with self.assertRaisesRegex(SupabaseDataError, 'exactly one row'):
                     replan_jobs.cancel_replan_job(USER, JOB)
+
+    def test_missing_or_invalid_pagination_fields_are_database_errors(self):
+        for row in ({}, {'created_at': 'invalid', 'revision': -1}):
+            self.response([row])
+            with self.assertRaises(SupabaseDataError):
+                messages.get_conversations(USER, None, before=JOB)
+            self.http.side_effect = [httpx.Response(200, json=rows) for rows in ([row], [], [row])]
+            with self.assertRaises(SupabaseDataError):
+                planning_changes.get_history_page(USER, None)
+            self.http.side_effect = None
+
+    def test_nullable_rpcs_only_treat_null_as_missing(self):
+        for read, missing in ((lambda: replan_jobs.recover_replan_delivery(JOB, TOKEN), None),
+                              (lambda: profiles.record_activity(USER), False)):
+            self.response(None)
+            self.assertIs(read(), missing)
+            for payload in ([], {}, False, 0, [job_row()]):
+                with self.subTest(read=read, payload=payload):
+                    self.response(payload)
+                    with self.assertRaises((SupabaseDataError, ValidationError)):
+                        read()
+
+    def test_worker_can_read_a_full_year_without_exceeding_the_sports_window(self):
+        end = DAY + dt.timedelta(days=365)
+        claim = ClaimedReplanJob(job={**job_row(), 'kind': 'refresh', 'effective_from': None,
+            'effective_through': None, 'claimed_on': DAY, 'expected_revision': 1},
+            effective_from=DAY, effective_through=end, horizon_end=end)
+        schedule = {**schedule_row(), 'horizon_days': 366, 'horizon_end': None}
+        profile = dict(id=str(USER), timezone='UTC', created_at=NOW.isoformat(), updated_at=NOW.isoformat())
+        self.http.side_effect = [httpx.Response(200, json=rows)
+            for rows in ([schedule], [profile], [], [], [], [], [schedule])]
+        calendar.get_replan_context(claim)
+        sports = self.http.call_args_list[-2].args[0].url
+        self.assertEqual(sports.path, '/rest/v1/sports_workouts')
+        self.assertEqual(sports.params.get_list('scheduled_date'), [f'gte.{DAY}', f'lte.{end}'])
 
     def test_onboarding_replaces_answers_without_resetting_completion(self):
         self.response([dict(user_id=str(USER), answers={'goal': 'hybrid'},

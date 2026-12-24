@@ -22,6 +22,8 @@ class HttpPoolTests(unittest.TestCase):
 
     def test_keepalive_reuses_connections_without_sharing_credentials_or_cookies(self):
         requests, connections = [], []
+        users = {'user-a': '11111111-1111-4111-8111-111111111111',
+                 'user-b': '22222222-2222-4222-8222-222222222222'}
 
         class Handler(BaseHTTPRequestHandler):
             protocol_version = 'HTTP/1.1'
@@ -33,7 +35,8 @@ class HttpPoolTests(unittest.TestCase):
             def do_GET(self):
                 self.rfile.read(int(self.headers.get('Content-Length', 0)))
                 requests.append({key.lower(): value for key, value in self.headers.items()})
-                payload = {'id': self.headers.get('Authorization', '').removeprefix('Bearer ')}
+                token = self.headers.get('Authorization', '').removeprefix('Bearer ')
+                payload = {'id': users.get(token)}
                 body = json.dumps(payload if self.path == '/auth/v1/user' else [payload]).encode()
                 self.send_response(302 if self.path == '/redirect' else 200)
                 self.send_header('Content-Length', str(len(body)))
@@ -63,11 +66,11 @@ class HttpPoolTests(unittest.TestCase):
                     patch.dict('os.environ', {'NO_PROXY': '127.0.0.1', 'no_proxy': '127.0.0.1'}), \
                     patch.object(auth, 'get_settings', return_value=settings), \
                     patch.object(transport, 'get_database_settings', return_value=settings):
-                self.assertEqual(auth.verify_supabase_token('user-a').id, 'user-a')
-                transport.insert_rows('profiles', {'id': 'user-a'}, 'user-a')
-                self.assertEqual(transport.select_rows('profiles', [], 'user-a'), [{'id': 'user-a'}])
-                self.assertEqual(auth.verify_supabase_token('user-b').id, 'user-b')
-                self.assertEqual(transport.select_rows('profiles', [], 'user-b'), [{'id': 'user-b'}])
+                self.assertEqual(auth.verify_supabase_token('user-a').id, users['user-a'])
+                transport.insert_rows('profiles', {'id': users['user-a']}, 'user-a')
+                self.assertEqual(transport.select_rows('profiles', [], 'user-a'), [{'id': users['user-a']}])
+                self.assertEqual(auth.verify_supabase_token('user-b').id, users['user-b'])
+                self.assertEqual(transport.select_rows('profiles', [], 'user-b'), [{'id': users['user-b']}])
                 transport.select_rows('profiles', [], None)
                 client = http.get_http_client()
                 self.assertEqual(client.get(f'{settings.supabase_url}/redirect').status_code, 302)

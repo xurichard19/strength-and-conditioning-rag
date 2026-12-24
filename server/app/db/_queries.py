@@ -1,6 +1,6 @@
 # shared query validation and pagination
 
-from datetime import date
+from datetime import date, timedelta
 from collections.abc import Callable
 from typing import TypeVar
 from uuid import UUID
@@ -26,7 +26,10 @@ def read_with_revision(user_id: str | UUID, access_token: str | None, read: Call
     after = select_rows("planning_schedules", filters, access_token)
     if before != after:
         raise SupabaseDataError("planning inputs changed during read", status_code=409)
-    return result, before[0]["revision"] if before else None
+    revision = before[0].get("revision") if before else None
+    if before and (type(revision) is not int or revision < 0):
+        raise SupabaseDataError("invalid planning revision")
+    return result, revision
 
 
 def rpc_row(name: str, payload: dict) -> dict:
@@ -51,15 +54,23 @@ def identifier(value: str | UUID) -> str:
     return str(UUID(str(value)))
 
 
-def date_range(start: date, end: date) -> None:
-    """ validate inclusive dates up to 366 days apart. equal endpoints select one day
+def date_range(start: date, end: date, *, padding: int = 0) -> tuple[date, date]:
+    """ validate inclusive dates and fit optional context within the same query limit
 
     - **start**: inclusive first date
     - **end**: inclusive last date
-    - **returns**: none; raises for reversed ranges or spans exceeding 366 days """
+    - **padding**: requested extra days on each side
+    - **returns**: expanded dates. rejects reversed ranges and spans over 366 days """
 
-    if not 0 <= (end - start).days <= 366:
+    span = (end - start).days
+    if not 0 <= span <= 366:
         raise ValueError("date range must be ordered and no longer than 366 days")
+    if padding < 0:
+        raise ValueError("date padding cannot be negative")
+    if not padding:
+        return start, end
+    margin = min(padding, (366 - span) // 2, (start - date.min).days, (date.max - end).days)
+    return start - timedelta(days=margin), end + timedelta(days=margin)
 
 
 def page_limit(limit: int) -> None:

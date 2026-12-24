@@ -52,9 +52,9 @@ def normalize_subscriber(payload: object, environment: BillingEnvironment, now: 
     subscriptions = subscriber.get("subscriptions")
     if not isinstance(entitlements, dict) or not isinstance(subscriptions, dict):
         raise RevenueCatError("invalid provider response")
-    entitlement = entitlements.get("arcel_pro")
-    if entitlement is None:
+    if "arcel_pro" not in entitlements:
         return BillingSnapshot()
+    entitlement = entitlements["arcel_pro"]
     if not isinstance(entitlement, dict):
         raise RevenueCatError("invalid provider entitlement")
     product_id = entitlement.get("product_identifier")

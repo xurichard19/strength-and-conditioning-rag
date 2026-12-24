@@ -3,6 +3,7 @@ import logging
 import httpx
 import sentry_sdk
 from dataclasses import dataclass
+from uuid import UUID
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -67,14 +68,14 @@ def verify_supabase_token(access_token: str) -> AuthUser:
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise HTTPException(502, "invalid auth service response") from exc
 
-    user_id = payload.get("id") if isinstance(payload, dict) else None
-    if not isinstance(user_id, str) or not user_id:
+    try:
+        user_id = str(UUID(payload["id"]))
+    except (KeyError, ValueError, TypeError, AttributeError) as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="invalid session user",
             headers=AUTH_CHALLENGE,
-        )
+        ) from exc
 
     email = payload.get("email")
-    user = AuthUser(id=user_id, email=email if isinstance(email, str) else None, access_token=access_token)
-    return user
+    return AuthUser(id=user_id, email=email if isinstance(email, str) else None, access_token=access_token)

@@ -17,15 +17,16 @@ class AuthTests(unittest.TestCase):
             supabase_url='https://auth.test/', supabase_publishable_key='publishable-test')))
 
     def test_requests_keep_each_callers_credentials_and_parse_identity(self):
+        user_id = '11111111-1111-4111-8111-111111111111'
         for token in ('first-token', 'second-token'):
             with self.subTest(token=token):
-                self.request.return_value = httpx.Response(200, json={'id': 'user-id', 'email': 'athlete@example.invalid'})
+                self.request.return_value = httpx.Response(200, json={'id': user_id, 'email': 'athlete@example.invalid'})
                 user = verify_supabase_token(token)
                 request = self.request.call_args.args[0]
                 self.assertEqual((request.method, str(request.url)), ('GET', 'https://auth.test/auth/v1/user'))
                 self.assertEqual(request.headers['Authorization'], f'Bearer {token}')
                 self.assertEqual(request.headers['apikey'], 'publishable-test')
-                self.assertEqual((user.id, user.email, user.access_token), ('user-id', 'athlete@example.invalid', token))
+                self.assertEqual((user.id, user.email, user.access_token), (user_id, 'athlete@example.invalid', token))
         self.assertEqual(self.request.call_count, 2)
 
     def test_transient_failures_return_503_without_retry(self):
@@ -59,11 +60,13 @@ class AuthTests(unittest.TestCase):
                 self.assertTrue(self.request.return_value.is_closed)
                 self.request.assert_called_once()
 
-    def test_nonobject_auth_response_does_not_crash(self):
-        self.request.return_value = httpx.Response(200, json=[])
-        with self.assertRaises(HTTPException) as caught:
-            verify_supabase_token('test-jwt')
-        self.assertEqual(caught.exception.status_code, 401)
+    def test_invalid_auth_identity_never_reaches_database_queries(self):
+        for payload in ([], {}, {'id': 1}, {'id': None}, {'id': 'not-a-uuid'}):
+            with self.subTest(payload=payload):
+                self.request.return_value = httpx.Response(200, json=payload)
+                with self.assertRaises(HTTPException) as caught:
+                    verify_supabase_token('test-jwt')
+                self.assertEqual(caught.exception.status_code, 401)
 
     def test_malformed_payload_returns_502(self):
         for content in (b'not-json', b'\xff'):

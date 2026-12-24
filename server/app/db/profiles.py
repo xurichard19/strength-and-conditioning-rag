@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.contracts import ProfileRecord, ProfileUpdate
 from app.db._queries import identifier
-from app.db.transport import call_rpc, select_rows, update_rows
+from app.db.transport import SupabaseDataError, call_rpc, select_rows, update_rows
 
 
 def get_profile(user_id: str | UUID, access_token: str | None) -> ProfileRecord | None:
@@ -22,7 +22,12 @@ def get_profile(user_id: str | UUID, access_token: str | None) -> ProfileRecord 
 
 def record_activity(user_id: str | UUID) -> bool:
     """ **user_id**: verified account reporting foreground activity. **returns**: false if the profile is missing """
-    return call_rpc("record_user_activity", {"p_user_id": identifier(user_id)}, None) is not None
+    result = call_rpc("record_user_activity", {"p_user_id": identifier(user_id)}, None)
+    if result is None:
+        return False
+    if not isinstance(result, dict) or not isinstance(result.get("last_active_at"), str):
+        raise SupabaseDataError("invalid activity response")
+    return True
 
 
 def update_profile(user_id: str | UUID, values: ProfileUpdate, access_token: str) -> ProfileRecord | None:
