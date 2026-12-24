@@ -12,7 +12,7 @@ from pydantic import SecretStr
 
 from app import http
 from app.auth import supabase as auth
-from app.db.supabase import transport
+from app.db import transport
 
 
 class HttpPoolTests(unittest.TestCase):
@@ -61,7 +61,8 @@ class HttpPoolTests(unittest.TestCase):
         try:
             with patch('socket.getaddrinfo', side_effect=loopback), \
                     patch.dict('os.environ', {'NO_PROXY': '127.0.0.1', 'no_proxy': '127.0.0.1'}), \
-                    patch.object(auth, 'get_settings', return_value=settings), patch.object(transport, 'settings', settings):
+                    patch.object(auth, 'get_settings', return_value=settings), \
+                    patch.object(transport, 'get_database_settings', return_value=settings):
                 self.assertEqual(auth.verify_supabase_token('user-a').id, 'user-a')
                 transport.insert_rows('profiles', {'id': 'user-a'}, 'user-a')
                 self.assertEqual(transport.select_rows('profiles', [], 'user-a'), [{'id': 'user-a'}])

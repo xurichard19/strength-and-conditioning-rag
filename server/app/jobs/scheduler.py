@@ -8,7 +8,7 @@ from time import monotonic
 from fastapi import FastAPI, HTTPException
 
 from app.contracts import ReplanJobRecord
-from app.db.supabase import planning_schedules, replan_jobs
+from app.db import planning_schedules, replan_jobs
 from app.http import http_lifespan
 from app.jobs.cloud_tasks import ReplanTask, enqueue_replan, task_exists
 from app.jobs.settings import TaskSettings, get_task_settings

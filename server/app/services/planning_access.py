@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from app.contracts import BillingEnvironment, PlanningPauseReason
-from app.db.supabase import planning_schedules
+from app.db import planning_schedules
 from app.services import billing
 
 
@@ -102,7 +102,7 @@ def after_verification(user_id: str | UUID, permission: PlanningPermission | Non
             return
         if reconcile_user(user_id, wake_token=schedule.billing_wake_token, permission=permission):
             # the scheduler imports this module, so load its best-effort dispatch only here.
-            from app.db.supabase import replan_jobs
+            from app.db import replan_jobs
             from app.jobs.scheduler import dispatch_after_commit
 
             for job in replan_jobs.get_pending_replans(user_id, 20):

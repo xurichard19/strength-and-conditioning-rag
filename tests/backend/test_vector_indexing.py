@@ -1,27 +1,21 @@
-from types import ModuleType, SimpleNamespace
-from pathlib import Path
+import json
 import shutil
 import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from uuid import UUID, uuid4
 
 import fitz
 import google.cloud
-from chromadb.api.models.Collection import Collection
-from chromadb.api.types import SparseVector
-from chromadb.types import Collection as CollectionModel
+import httpx
+from chromadb.utils.embedding_functions import ChromaBm25EmbeddingFunction
 from langchain_core.documents import Document
 from tokenizers import Tokenizer, models, normalizers, pre_tokenizers, processors
 
-try:
-    from google.cloud import storage
-except ImportError:
-    storage = ModuleType("google.cloud.storage")
-
-# These tests replace corpus reads; importing the optional GCS SDK is unnecessary.
-with patch.object(google.cloud, "storage", storage, create=True):
-    from app.db.vector import ingestion, vector_store
+from app.config import ResearchSettings
+from app.db import transport, vector_store
 
 
 def chunk_tokenizer():
@@ -43,12 +37,12 @@ class ChunkTokenizerTests(unittest.TestCase):
         tokenizer.enable_truncation(max_length=512)
         tokenizer.enable_padding(pad_id=0, pad_token="[UNK]", length=512)
         embeddings = SimpleNamespace(tokenizer=SimpleNamespace(backend_tokenizer=tokenizer))
-        ingestion._chunk_tokenizer.cache_clear()
-        self.addCleanup(ingestion._chunk_tokenizer.cache_clear)
+        vector_store._chunk_tokenizer.cache_clear()
+        self.addCleanup(vector_store._chunk_tokenizer.cache_clear)
 
-        with patch.object(ingestion, "research_model", return_value=embeddings) as model:
-            counter = ingestion._chunk_tokenizer()
-            self.assertIs(ingestion._chunk_tokenizer(), counter)
+        with patch.object(vector_store, "research_model", return_value=embeddings) as model:
+            counter = vector_store._chunk_tokenizer()
+            self.assertIs(vector_store._chunk_tokenizer(), counter)
 
         model.assert_called_once_with()
         self.assertEqual(len(counter.encode("training " * 600, add_special_tokens=False).ids), 600)
@@ -57,116 +51,163 @@ class ChunkTokenizerTests(unittest.TestCase):
         self.assertIsNotNone(tokenizer.truncation)
 
 
-class VectorIndexingTests(unittest.TestCase):
+class VectorStoreTests(unittest.TestCase):
     def setUp(self):
-        self.db = vector_store.VectorDB.__new__(vector_store.VectorDB)
-        self.db.settings = SimpleNamespace(index_batch_size=2)
-        self.collection = Mock()
-        self.reset = self.enterContext(patch.object(self.db, "reset_system_docs", return_value=self.collection))
-        self.load = self.enterContext(patch.object(vector_store, "load_system_docs"))
-        self.split = self.enterContext(patch.object(vector_store, "split_docs"))
+        settings = SimpleNamespace(research_collection="research", index_batch_size=2)
+        self.enterContext(patch.object(vector_store, "get_research_settings", return_value=settings))
+        self.split = self.enterContext(patch.object(vector_store, "split_docs", side_effect=lambda docs: docs))
         self.embed = self.enterContext(patch.object(vector_store, "embed_research_documents",
-            side_effect=lambda texts: [[.1, .2] for _ in texts]))
-        self.enterContext(patch.object(vector_store, "tqdm", side_effect=lambda values, **kwargs: values))
+            side_effect=lambda texts: [[1.] + [0.] * 383 for _ in texts]))
+        self.rows = {}
+        self.collection = None
+        self.batches = []
+        self.http = Mock(side_effect=self.respond)
+        client = self.enterContext(httpx.Client(transport=httpx.MockTransport(self.http)))
+        self.enterContext(patch.object(transport, "get_http_client", return_value=client))
+        self.settings = self.enterContext(patch.object(transport, "get_database_settings")).return_value
+        self.settings.supabase_url = "https://test.invalid"
+        self.settings.supabase_secret_key.get_secret_value.return_value = "service-key"
 
-    def test_source_loading_or_splitting_failure_preserves_existing_collection(self):
-        for operation in (self.load, self.split):
-            with self.subTest(operation=operation):
-                operation.side_effect = ValueError("invalid source")
-                with self.assertRaisesRegex(ValueError, "invalid source"):
-                    self.db.index_system_docs()
-                self.reset.assert_not_called()
-                self.collection.add.assert_not_called()
-                operation.side_effect = None
+    def respond(self, request):
+        self.assertEqual(request.headers["apikey"], "service-key")
+        self.assertNotIn("Authorization", request.headers)
+        self.assertIn(request.method, ("GET", "POST"))
+        if request.url.path == "/rest/v1/research_collections":
+            if request.method == "GET":
+                self.assertEqual(request.url.params["name"], "eq.research")
+                return httpx.Response(200, json=[self.collection] if self.collection else [])
+            self.assertIsNone(self.collection)
+            self.collection = json.loads(request.content)
+            self.assertEqual(self.collection.pop("name"), "research")
+            return httpx.Response(201, json=[self.collection])
 
-    def test_empty_or_blank_corpus_preserves_existing_collection(self):
-        for chunks in ([], [Document(page_content="  ")]):
-            with self.subTest(chunks=chunks):
-                self.split.return_value = chunks
-                with self.assertRaisesRegex(ValueError, "nonempty document chunks"):
-                    self.db.index_system_docs()
-                self.reset.assert_not_called()
-                self.collection.add.assert_not_called()
+        self.assertEqual(request.url.path, "/rest/v1/research_chunks")
+        if request.method == "GET":
+            self.assertEqual(request.url.params["select"], "id,metadata")
+            self.assertEqual(request.url.params["collection"], "eq.research")
+            ids = request.url.params["id"].removeprefix("in.(").removesuffix(")").split(",")
+            return httpx.Response(200, json=[{"id": i, "metadata": self.rows[i]["metadata"]}
+                for i in ids if i in self.rows])
 
-    def test_invalid_batch_size_preserves_existing_collection_without_loading(self):
-        for batch_size in (0, -1):
-            with self.subTest(batch_size=batch_size), self.assertRaisesRegex(ValueError, "batch size"):
-                self.db.index_system_docs(batch_size)
-        self.load.assert_not_called()
-        self.reset.assert_not_called()
+        self.assertEqual(request.url.params["on_conflict"], "collection,id")
+        self.assertEqual(request.url.params["select"], "id")
+        self.assertIn("resolution=merge-duplicates", request.headers["Prefer"])
+        batch = json.loads(request.content)
+        self.batches.append(batch)
+        self.rows.update({row["id"]: row for row in batch})
+        return httpx.Response(201, json=[{"id": row["id"]} for row in batch])
 
-    def test_valid_corpus_is_prepared_before_reset_then_indexed_in_batches(self):
-        calls = Mock()
-        for name, mock in (("load", self.load), ("split", self.split), ("reset", self.reset)):
-            calls.attach_mock(mock, name)
-        metadata = {"source": "gs://research/489cd9ad-7d53-4b34-8c56-6953edb2885c.pdf",
-            "document_id": "489cd9ad-7d53-4b34-8c56-6953edb2885c", "title": "Training plans",
-            "author": "A. Author", "doi": "none", "publication_year": "2024", "journal": "Training",
-            "publisher": "Publisher", "license": "CC BY 4.0", "license_url": "https://creativecommons.org/licenses/by/4.0/",
-            "copyright_notice": "Copyright the authors", "page": 1}
-        chunks = [Document(page_content=f"chunk {i}", metadata=metadata) for i in range(3)]
-        self.split.return_value = chunks
-        self.db.index_system_docs()
-        self.assertEqual([call[0] for call in calls.mock_calls], ["load", "split", "reset"])
-        self.split.assert_called_once_with(self.load.return_value)
-        self.assertEqual(self.collection.add.call_count, 2)
-        batch_ids = [call.kwargs["ids"] for call in self.collection.add.call_args_list]
-        self.assertEqual([len(ids) for ids in batch_ids], [2, 1])
-        identifiers = [identifier for ids in batch_ids for identifier in ids]
-        self.assertEqual(len(set(identifiers)), len(chunks))
-        self.assertEqual([UUID(identifier).version for identifier in identifiers], [4] * len(chunks))
-        self.assertNotIn(metadata["document_id"], identifiers)
-        self.assertEqual(self.collection.add.call_args.kwargs["documents"], ["chunk 2"])
-        self.assertEqual(self.collection.add.call_args.kwargs["embeddings"], [[.1, .2]])
-        self.assertEqual([call.args[0] for call in self.embed.call_args_list], [["chunk 0", "chunk 1"], ["chunk 2"]])
-        self.assertEqual([item for call in self.collection.add.call_args_list for item in call.kwargs["metadatas"]],
-            [metadata] * 3)
+    def test_add_batches_preserves_repeated_passages_and_skips_unchanged_chunks(self):
+        metadata = {"source": "gs://research/a.pdf", "page": 1, "title": "Training", "document_id": str(uuid4())}
+        docs = [Document(page_content=text, metadata=metadata)
+            for text in ("squat strength", "squat strength", "endurance\x00training")]
+        self.assertEqual(vector_store.add_documents(docs), 3)
+        self.split.assert_called_once_with(docs)
+        self.assertEqual(self.collection, {"embedding_model": vector_store.MODEL_NAME,
+            "embedding_revision": vector_store.MODEL_REVISION})
+        self.assertEqual([len(batch) for batch in self.batches], [2, 1])
+        self.assertEqual(len(self.rows), 3)
+        for key, row in self.rows.items():
+            self.assertEqual(UUID(key).version, 5)
+            self.assertEqual(row["collection"], "research")
+            self.assertEqual(row["metadata"], metadata)
+            self.assertEqual(len(row["embedding"]), 384)
+            self.assertNotIn("\x00", row["content"])
+            self.assertTrue(row["sparse"])
+        self.assertEqual(self.embed.call_args.args[0], ["endurance\x00training"])
+        self.embed.reset_mock()
+        self.assertEqual(vector_store.add_documents(docs), 0)
+        self.assertEqual(vector_store.add_documents([docs[-1]]), 0)
+        self.embed.assert_not_called()
+        self.assertEqual(len(self.batches), 2)
 
-    def test_reset_keeps_collection_name_and_sdk_generates_keyword_vectors_from_chunk_text(self):
-        self.db.settings.system_collection_name = "research"
-        self.db.client = Mock()
-        vector_store.VectorDB.reset_system_docs(self.db)
-        self.db.client.delete_collection.assert_called_once_with("research")
-        args = self.db.client.create_collection.call_args
-        self.assertEqual(args.args, ("research",))
-        self.assertIsNone(args.kwargs["embedding_function"])
-        self.assertEqual(args.kwargs["metadata"]["embedding_model"], "BAAI/bge-small-en-v1.5")
-        schema = args.kwargs["schema"]
-        index = schema.keys["sparse_embedding"].sparse_vector.sparse_vector_index
-        self.assertTrue(index.enabled)
-        self.assertTrue(index.config.bm25)
-        self.assertEqual(index.config.source_key, "#document")
+        other = Document(page_content="squat strength", metadata={"source": "gs://research/b.pdf"})
+        self.assertEqual(vector_store.add_documents([other]), 1)
+        self.assertEqual(len(self.rows), 4)
+        other.metadata["title"] = "Revised\x00title"
+        self.assertEqual(vector_store.add_documents([other]), 1)
+        self.assertEqual(len(self.rows), 4)
+        self.assertEqual(self.batches[-1][0]["metadata"]["title"], "Revised title")
 
-        client = Mock()
-        model = CollectionModel(id=uuid4(), name="research", configuration_json={},
-            serialized_schema=schema.serialize_to_json(), metadata=None, dimension=2, tenant="test", database="test")
-        collection = Collection(client=client, model=model, embedding_function=None)
-        metadata = {"document_id": str(uuid4()), "title": "Training plans", "author": "A. Author", "doi": "none"}
-        documents = ["weekly undulating periodization improves squat strength", "walking and running recovery for endurance athletes"]
-        collection.add(ids=[str(uuid4()), str(uuid4())], documents=documents,
-            embeddings=[[.1, .2], [.2, .3]], metadatas=[metadata, metadata])
-        submitted = client._add.call_args.kwargs
-        self.assertEqual(submitted["documents"], documents)
-        query = index.config.embedding_function.embed_query(["periodization"])[0]
-        for position, values in enumerate(submitted["metadatas"]):
-            self.assertEqual({field: values[field] for field in metadata}, metadata)
-            vector = values["sparse_embedding"]
-            self.assertIsInstance(vector, SparseVector)
-            self.assertTrue(vector.indices)
-            self.assertEqual(bool(set(query.indices) & set(vector.indices)), position == 0)
-        self.assertNotIn("sparse_embedding", metadata)
+    def test_interrupted_batch_reports_failure_and_retry_skips_completed_batches(self):
+        docs = [Document(page_content=str(i), metadata={"source": "a"}) for i in range(3)]
+        self.http.side_effect = lambda req: httpx.Response(201, json=[]) if len(self.batches) == 1 else self.respond(req)
+        with self.assertRaisesRegex(transport.SupabaseDataError, "incomplete research batch"):
+            vector_store.add_documents(docs)
+        self.http.side_effect = self.respond
+        self.embed.reset_mock()
+        self.assertEqual(vector_store.add_documents(docs), 1)
+        self.embed.assert_called_once_with(["2"])
+        self.assertEqual(len(self.rows), 3)
+
+    def test_empty_or_invalid_inputs_and_incompatible_collection_do_not_write(self):
+        self.assertEqual(vector_store.add_documents([]), 0)
+        with self.assertRaisesRegex(ValueError, "nonempty"):
+            vector_store.add_documents([Document(page_content=" \x00 ")])
+        self.http.assert_not_called()
+        self.collection = {"embedding_model": vector_store.MODEL_NAME, "embedding_revision": "old"}
+        with self.assertRaisesRegex(ValueError, "revision"):
+            vector_store.add_documents([Document(page_content="training")])
+        self.assertEqual(self.batches, [])
+        self.embed.assert_not_called()
+
+    def test_search_preserves_rpc_order_and_uses_original_bm25_query_weights(self):
+        rows = [{"id": str(uuid4()), "content": text, "metadata": {"page": 1}, "score": score}
+            for text, score in (("strength", -.04), ("endurance", -.02))]
+        self.http.side_effect = None
+        self.http.return_value = httpx.Response(200, json=rows)
+        for query in ("squat strength", "the and"):
+            with self.subTest(query=query):
+                self.assertEqual(vector_store.search(query, top_k=2), rows)
+                request = self.http.call_args.args[0]
+                self.assertEqual(request.url.path, "/rest/v1/rpc/hybrid_search")
+                self.assertEqual(request.headers["apikey"], "service-key")
+                self.embed.assert_called_with([vector_store.QUERY_PROMPT + query])
+                vector = ChromaBm25EmbeddingFunction().embed_query([query])[0]
+                weights = {str(i): w for i, w in zip(vector.indices, vector.values, strict=True)}
+                self.assertEqual(json.loads(request.content), {"p_collection": "research", "p_limit": 2,
+                    "p_embedding": [1.] + [0.] * 383, "p_sparse": weights})
+        self.assertEqual(weights, {})
+        self.assertEqual(self.http.call_count, 2)
+
+    def test_invalid_search_skips_model_and_database(self):
+        for query, limit in [(" ", 10), ("strength", 0)]:
+            with self.assertRaises(ValueError):
+                vector_store.search(query, limit)
+        self.embed.assert_not_called()
+        self.http.assert_not_called()
 
 
 class VectorIngestionTests(unittest.TestCase):
     def setUp(self):
+        self.storage = self.enterContext(patch.object(google.cloud, "storage", create=True))
         self.tokenizer = chunk_tokenizer()
-        self.tokenizer_factory = self.enterContext(patch.object(ingestion, "_chunk_tokenizer", return_value=self.tokenizer))
-        self.enterContext(patch.object(ingestion, "tqdm", side_effect=lambda values, **kwargs: values))
+        self.tokenizer_factory = self.enterContext(patch.object(vector_store, "_chunk_tokenizer", return_value=self.tokenizer))
+        self.enterContext(patch.object(vector_store, "tqdm", side_effect=lambda values, **kwargs: values))
+
+    def test_source_selection_does_not_need_chat_credentials(self):
+        with patch.dict("os.environ", {"GCS_BUCKET": "research"}, clear=True):
+            settings = ResearchSettings(_env_file=None)
+        with patch.object(vector_store, "get_research_settings", return_value=settings), \
+                patch.object(vector_store, "load_from_gcs") as cloud, patch.object(vector_store, "load_from_local") as local:
+            self.assertIs(vector_store.load_documents(), cloud.return_value)
+            cloud.assert_called_once_with("research", "raw/system")
+            settings.doc_source = "local"
+            self.assertIs(vector_store.load_documents("papers"), local.return_value)
+            local.assert_called_once_with("papers")
+            settings.doc_source = "unknown"
+            with self.assertRaisesRegex(ValueError, "DOC_SOURCE"):
+                vector_store.load_documents()
+
+    def test_short_documents_without_source_paths_are_not_merged_across_papers(self):
+        docs = [Document(page_content="short passage", metadata={"document_id": key}) for key in ("a", "b")]
+        chunks = vector_store.split_docs(docs)
+        self.assertEqual([chunk.metadata for chunk in chunks], [doc.metadata for doc in docs])
 
     def test_default_chunks_fit_complete_embedding_input_and_retain_the_tail(self):
         text = "training resistance " * 450 + "tailmarker"
         metadata = {"source": "paper.pdf", "page": 4, "document_id": str(uuid4()), "title": "training"}
-        chunks = ingestion.split_docs([Document(page_content=text, metadata=metadata)])
+        chunks = vector_store.split_docs([Document(page_content=text, metadata=metadata)])
 
         self.assertGreater(len(chunks), 1)
         self.assertTrue(chunks[-1].page_content.endswith("tailmarker"))
@@ -180,7 +221,7 @@ class VectorIngestionTests(unittest.TestCase):
         for first, second, expected in cases:
             with self.subTest(first=first, second=second):
                 text = ("training " * first).strip() + "\n\n" + ("resistance " * second).strip()
-                chunks = ingestion.split_docs([Document(page_content=text, metadata={"source": "paper.pdf", "page": 1})],
+                chunks = vector_store.split_docs([Document(page_content=text, metadata={"source": "paper.pdf", "page": 1})],
                     size=100, overlap=0, min_len=30)
                 self.assertEqual([len(self.tokenizer.encode(chunk.page_content, add_special_tokens=False).ids)
                     for chunk in chunks], expected)
@@ -193,7 +234,7 @@ class VectorIngestionTests(unittest.TestCase):
         docs = [Document(page_content=text, metadata=metadata)
             for text in ("training resistance", bibliography, "resistance training")]
 
-        chunks = ingestion.split_docs(docs)
+        chunks = vector_store.split_docs(docs)
 
         self.assertEqual([chunk.page_content for chunk in chunks], ["training resistance", "resistance training"])
         self.assertTrue(all(chunk.metadata == metadata for chunk in chunks))
@@ -214,12 +255,12 @@ class VectorIngestionTests(unittest.TestCase):
         ]
         for text in texts:
             with self.subTest(text=text):
-                chunks = ingestion.split_docs([Document(page_content=text)])
+                chunks = vector_store.split_docs([Document(page_content=text)])
                 self.assertEqual([chunk.page_content for chunk in chunks], [text])
 
     def test_pdf_control_character_cleanup_is_counted_before_splitting(self):
         text = "training\x1fresistance " * 400
-        chunks = ingestion.split_docs([Document(page_content=text)])
+        chunks = vector_store.split_docs([Document(page_content=text)])
 
         self.assertGreater(len(chunks), 1)
         self.assertTrue(all("\x1f" not in chunk.page_content for chunk in chunks))
@@ -228,7 +269,7 @@ class VectorIngestionTests(unittest.TestCase):
 
     def test_wordpiece_splits_preserve_text_without_decoding_tokens(self):
         text = "a" * 600
-        chunks = ingestion.split_docs([Document(page_content=text, metadata={"source": "paper.pdf", "page": 1})],
+        chunks = vector_store.split_docs([Document(page_content=text, metadata={"source": "paper.pdf", "page": 1})],
             overlap=0)
         self.assertGreater(len(chunks), 1)
         self.assertEqual("".join(chunk.page_content for chunk in chunks), text)
@@ -238,7 +279,7 @@ class VectorIngestionTests(unittest.TestCase):
         for values in ({"size": 511}, {"size": 0}, {"overlap": 510}, {"overlap": -1},
                 {"min_len": -1}, {"min_len": 511}):
             with self.subTest(values=values), self.assertRaisesRegex(ValueError, "chunk size"):
-                ingestion.split_docs([], **values)
+                vector_store.split_docs([], **values)
         self.tokenizer_factory.assert_not_called()
 
     def test_gcs_fields_override_embedded_pdf_metadata_and_survive_every_chunk(self):
@@ -259,10 +300,9 @@ class VectorIngestionTests(unittest.TestCase):
             blob = SimpleNamespace(name=f"raw/system/{identifier}.pdf", metadata={**metadata, "extra": "ignored"},
                 download_to_filename=lambda target: shutil.copyfile(path, target))
             client = SimpleNamespace(list_blobs=Mock(return_value=[blob]))
-            with patch.object(ingestion.storage, "Client", return_value=client, create=True), \
-                    patch.object(ingestion, "tqdm", side_effect=lambda values, **kwargs: values):
-                pages = ingestion.load_system_docs_from_gcs("research", "/raw/system/")
-                chunks = ingestion.split_docs(pages, size=100, overlap=10, min_len=30)
+            with patch.object(self.storage, "Client", return_value=client):
+                pages = vector_store.load_from_gcs("research", "/raw/system/")
+                chunks = vector_store.split_docs(pages, size=100, overlap=10, min_len=30)
         expected = {**metadata, "doi": "none", "source": f"gs://research/{blob.name}"}
         self.assertEqual([page.metadata for page in pages], [{**expected, "page": 1}, {**expected, "page": 2}])
         self.assertGreater(len(chunks), len(pages))
@@ -277,16 +317,15 @@ class VectorIngestionTests(unittest.TestCase):
         client = SimpleNamespace(list_blobs=Mock(return_value=blobs))
         for failure in (ValueError("parse failed"), [], [Document(page_content=" ")]):
             with self.subTest(failure=failure), \
-                    patch.object(ingestion.storage, "Client", return_value=client, create=True), \
-                    patch.object(ingestion, "load_single_doc", side_effect=[[Document(page_content="good text")], failure]), \
-                    patch.object(ingestion, "tqdm", side_effect=lambda values, **kwargs: values):
+                    patch.object(self.storage, "Client", return_value=client), \
+                    patch.object(vector_store, "load_single_doc", side_effect=[[Document(page_content="good text")], failure]):
                 with self.assertRaisesRegex(RuntimeError, "failed to load gs://research/bad.pdf"):
-                    ingestion.load_system_docs_from_gcs("research", "")
+                    vector_store.load_from_gcs("research", "")
 
     def test_short_chunks_from_different_pages_keep_their_page_numbers(self):
         pages = [Document(page_content=text, metadata={"source": "paper.pdf", "page": page})
             for page, text in enumerate(("short first page", "long second page " * 20, "short third page"), 1)]
-        chunks = ingestion.split_docs(pages)
+        chunks = vector_store.split_docs(pages)
         self.assertEqual([chunk.metadata["page"] for chunk in chunks], [1, 2, 3])
         self.assertEqual([chunk.page_content for chunk in chunks], [page.page_content.strip() for page in pages])
 
@@ -295,11 +334,10 @@ class VectorIngestionTests(unittest.TestCase):
         texts = ["first study conclusion", "second study conclusion"]
         blobs = [SimpleNamespace(name=name, metadata=None, download_to_filename=Mock()) for name in names]
         client = SimpleNamespace(list_blobs=Mock(return_value=blobs))
-        with patch.object(ingestion.storage, "Client", return_value=client, create=True), \
-                patch.object(ingestion, "load_single_doc", side_effect=[
-                    [Document(page_content=text)] for text in texts]), \
-                patch.object(ingestion, "tqdm", side_effect=lambda values, **kwargs: values):
-            chunks = ingestion.split_docs(ingestion.load_system_docs_from_gcs("research", ""))
+        with patch.object(self.storage, "Client", return_value=client), \
+                patch.object(vector_store, "load_single_doc", side_effect=[
+                    [Document(page_content=text)] for text in texts]):
+            chunks = vector_store.split_docs(vector_store.load_from_gcs("research", ""))
         self.assertEqual([chunk.page_content for chunk in chunks], texts)
         self.assertEqual([chunk.metadata["source"] for chunk in chunks],
             [f"gs://research/{name}" for name in names])

@@ -6,8 +6,8 @@ from uuid import UUID
 from pydantic import TypeAdapter
 
 from app.contracts import PlanningBillingWork, PlanningScheduleRecord
-from app.db.supabase._queries import identifier, rpc_row
-from app.db.supabase.transport import call_rpc, select_rows
+from app.db._queries import identifier, rpc_row
+from app.db.transport import call_rpc, select_rows
 
 
 def get_planning_schedule(user_id: str | UUID, access_token: str | None) -> PlanningScheduleRecord | None:

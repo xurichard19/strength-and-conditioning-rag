@@ -7,7 +7,7 @@ from app.api.schemas import SportsCreateRequest, SportsStatusRequest, SportsUpda
 from app.auth.supabase import AuthUser
 from app.auth.billing import require_paid_user
 from app.contracts import SportsWorkoutInput, SportsWorkoutRecord, SportsWorkoutUpdate
-from app.db.supabase import sports_workouts
+from app.db import sports_workouts
 
 
 router = APIRouter(prefix="/sports-workouts", tags=["sports workouts"], dependencies=[Depends(private_response)])

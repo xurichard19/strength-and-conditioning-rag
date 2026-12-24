@@ -5,7 +5,7 @@ from collections.abc import Callable
 from typing import TypeVar
 from uuid import UUID
 
-from app.db.supabase.transport import SupabaseDataError, call_rpc, select_rows
+from app.db.transport import SupabaseDataError, call_rpc, select_rows
 
 
 T = TypeVar("T")

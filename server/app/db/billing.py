@@ -1,8 +1,8 @@
 from uuid import UUID
 
 from app.contracts import BillingEntitlementRecord, BillingEnvironment, BillingSnapshot
-from app.db.supabase._queries import identifier
-from app.db.supabase.transport import SupabaseDataError, call_rpc, select_rows
+from app.db._queries import identifier
+from app.db.transport import SupabaseDataError, call_rpc, select_rows
 
 
 def _records(payload: object) -> list[BillingEntitlementRecord]:

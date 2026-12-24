@@ -13,7 +13,7 @@ from app.auth.billing import require_paid_user
 from app.contracts import BillingSnapshot
 from app.integrations import revenuecat
 from app.services import billing, planning_access
-from app.db.supabase import billing as database
+from app.db import billing as database
 from tests.backend.test_billing import NOW, OWNER, SECOND, record, settings
 from tests.backend.test_profile import USER
 

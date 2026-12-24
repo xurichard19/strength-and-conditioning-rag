@@ -4,8 +4,8 @@ from datetime import datetime
 from uuid import UUID
 
 from app.contracts import ConversationRecord, MessageRecord, MessageRole
-from app.db.supabase._queries import identifier, page_limit
-from app.db.supabase.transport import SupabaseDataError, insert_rows, select_rows, update_rows, delete_rows
+from app.db._queries import identifier, page_limit
+from app.db.transport import SupabaseDataError, insert_rows, select_rows, update_rows, delete_rows
 
 
 MESSAGE_COLUMNS = "conversation_id,id,user_id,role,content,created_at"

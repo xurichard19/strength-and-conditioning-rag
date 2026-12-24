@@ -14,7 +14,7 @@ from app.api.parameters import message_cursor
 from app.api.schemas import ConversationUpdate, ConversationResponse, ChatSavedEvent, ChatDoneEvent, ChatErrorEvent, ChatRequest, ChatSourcesEvent, ChatStatusEvent, ChatTextEvent, MessageResponse
 from app.auth.supabase import AuthUser
 from app.auth.billing import require_paid_user
-from app.db.supabase import messages
+from app.db import messages
 from app.observability import capture_failure
 
 

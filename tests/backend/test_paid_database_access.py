@@ -8,8 +8,8 @@ import httpx
 from pydantic import SecretStr
 
 from app.contracts import SportsWorkoutInput, SportsWorkoutUpdate
-from app.db.supabase import messages, planning_changes, sports_workouts, workouts
-from app.db.supabase.transport import SupabaseDataError
+from app.db import messages, planning_changes, sports_workouts, workouts
+from app.db.transport import SupabaseDataError
 from tests.backend.test_supabase_queries import DAY, JOB, USER, WORKOUT, duplicate_sport_error
 
 
@@ -17,8 +17,8 @@ class PaidDatabaseAccessTests(unittest.TestCase):
     def setUp(self):
         self.http = Mock(return_value=httpx.Response(200, json=[]))
         client = self.enterContext(httpx.Client(transport=httpx.MockTransport(self.http)))
-        self.enterContext(patch('app.db.supabase.transport.get_http_client', return_value=client))
-        settings = self.enterContext(patch('app.db.supabase.transport.settings'))
+        self.enterContext(patch('app.db.transport.get_http_client', return_value=client))
+        settings = self.enterContext(patch('app.db.transport.get_database_settings')).return_value
         settings.supabase_url = 'https://test.invalid'
         settings.supabase_publishable_key = 'public-key'
         settings.supabase_secret_key = SecretStr('sb_secret_test-key')

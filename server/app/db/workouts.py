@@ -6,8 +6,8 @@ from uuid import UUID
 from pydantic import TypeAdapter
 
 from app.contracts import ExerciseSetResult, WorkoutRecord, WorkoutSnapshot, WorkoutStatus
-from app.db.supabase._queries import all_rows, date_range, identifier, read_with_revision
-from app.db.supabase.transport import call_rpc, select_rows
+from app.db._queries import all_rows, date_range, identifier, read_with_revision
+from app.db.transport import call_rpc, select_rows
 
 
 WORKOUT_COLUMNS = (

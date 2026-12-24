@@ -68,7 +68,7 @@ class ApiSchemaTests(unittest.TestCase):
 
     def test_handlers_and_business_models_do_not_import_api_schemas(self):
         app_dir = Path(__file__).resolve().parents[2] / 'server/app'
-        for path in [app_dir / 'contracts.py', *app_dir.glob('db/supabase/*.py')]:
+        for path in [app_dir / 'contracts.py', *app_dir.glob('db/*.py')]:
             tree = ast.parse(path.read_text(encoding='utf-8'))
             for node in ast.walk(tree):
                 if isinstance(node, ast.ImportFrom):

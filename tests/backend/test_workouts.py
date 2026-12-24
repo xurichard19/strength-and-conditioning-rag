@@ -4,7 +4,7 @@ from uuid import UUID
 
 from app.api.routers import calendar, workouts
 from app.contracts import CalendarSnapshot, ExerciseSetResult, WorkoutRecord, WorkoutSnapshot
-from app.db.supabase import SupabaseDataError
+from app.db import SupabaseDataError
 from tests.backend.test_profile import USER, NOW, api_client
 
 

@@ -4,8 +4,8 @@ from datetime import date, datetime, UTC
 from uuid import UUID
 
 from app.contracts import SportsWorkoutInput, SportsWorkoutRecord, SportsWorkoutStatus, SportsWorkoutUpdate
-from app.db.supabase._queries import all_rows, date_range, identifier
-from app.db.supabase.transport import SupabaseDataError, delete_rows, insert_rows, select_rows, update_rows
+from app.db._queries import all_rows, date_range, identifier
+from app.db.transport import SupabaseDataError, delete_rows, insert_rows, select_rows, update_rows
 
 
 SPORTS_COLUMNS = "id,user_id,sport,scheduled_date,start_time,planned_duration_minutes,intensity,status,notes,completed_at,cancelled_at,created_at,updated_at"

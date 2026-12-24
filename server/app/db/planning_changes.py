@@ -3,9 +3,9 @@
 from uuid import UUID
 
 from app.contracts import PlanningChangePreview, PlanningChangeRecord, PlanningChangeWorkoutRecord, PlanningHistoryPage, WorkoutWriteResult
-from app.db.supabase._queries import all_rows, identifier, page_limit, read_with_revision
-from app.db.supabase.workouts import get_workouts_by_ids
-from app.db.supabase.transport import call_rpc, select_rows
+from app.db._queries import all_rows, identifier, page_limit, read_with_revision
+from app.db.workouts import get_workouts_by_ids
+from app.db.transport import call_rpc, select_rows
 
 
 CHANGE_COLUMNS = "id,user_id,revision,kind,status,reason,effective_from,effective_through,horizon_end_before,horizon_end_after,created_at"

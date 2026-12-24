@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from fastapi import FastAPI, HTTPException
 
 from app.contracts import ClaimedReplanJob, ReplanResult
-from app.db.supabase import SupabaseDataError, calendar, replan_jobs
+from app.db import SupabaseDataError, calendar, replan_jobs
 from app.http import http_lifespan
 from app.jobs.cloud_tasks import ReplanTask
 from app.observability import capture_failure

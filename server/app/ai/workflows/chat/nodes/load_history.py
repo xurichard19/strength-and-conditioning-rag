@@ -6,7 +6,7 @@ from langgraph.runtime import Runtime
 
 from app.ai.services.conversations import load_history
 from app.ai.workflows.chat.state import CHAT_POLICIES, ChatState, WorkflowContext
-from app.db.supabase.profiles import get_profile
+from app.db.profiles import get_profile
 
 async def history_node(state: ChatState, runtime: Runtime[WorkflowContext]) -> dict:
     """ load recent messages and resolve the user's local date concurrently

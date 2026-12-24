@@ -12,7 +12,7 @@ from app.ai.workflows.chat import models
 from app.ai.workflows.chat.state import ChatRoute, EvidenceReview
 from app.api.schemas import ChatSourcesEvent
 from app.contracts import CalendarRecords, MessageRecord, Source
-from app.db.supabase import calendar
+from app.db import calendar
 from tests.backend.test_chat_workflow import CONTEXT, ID, TODAY, route
 from tests.backend.test_supabase_queries import workout_row
 

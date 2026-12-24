@@ -19,8 +19,8 @@ from app.api.routers import calendar, chat, planning, sports_workouts, workouts
 from app.auth.supabase import require_user
 from app.config import BillingSettings
 from app.contracts import BillingAccessDecision, BillingEntitlementRecord, BillingSnapshot
-from app.db.supabase import billing as database
-from app.db.supabase.transport import SupabaseDataError
+from app.db import billing as database
+from app.db.transport import SupabaseDataError
 from app.integrations import revenuecat
 from app.services import billing
 from tests.backend import test_config

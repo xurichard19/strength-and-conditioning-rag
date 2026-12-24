@@ -3,7 +3,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from app.api.errors import PRIVATE_HEADERS, database_errors, private_response
 from app.api.schemas import OnboardingResponse, OnboardingSaveRequest
 from app.auth.supabase import AuthUser, require_user
-from app.db.supabase import onboarding_responses
+from app.db import onboarding_responses
 from app.services import planning_access
 
 

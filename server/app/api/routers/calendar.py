@@ -7,7 +7,7 @@ from app.api.parameters import calendar_range
 from app.auth.supabase import AuthUser
 from app.auth.billing import require_paid_user
 from app.api.schemas import CalendarResponse
-from app.db.supabase import calendar
+from app.db import calendar
 
 
 router = APIRouter(prefix="/calendar", tags=["calendar"], dependencies=[Depends(private_response)])

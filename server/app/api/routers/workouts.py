@@ -7,7 +7,7 @@ from app.api.schemas import RevisionResponse, WorkoutDetailResponse, WorkoutResu
 from app.auth.supabase import AuthUser
 from app.auth.billing import require_paid_user
 from app.contracts import ExerciseSetResult
-from app.db.supabase import workouts
+from app.db import workouts
 
 
 router = APIRouter(prefix="/workouts", tags=["workouts"], dependencies=[Depends(private_response)])

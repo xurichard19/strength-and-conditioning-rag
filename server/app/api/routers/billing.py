@@ -9,7 +9,7 @@ from app.auth.supabase import AuthUser, require_user
 from app.config import get_settings
 from app.integrations.revenuecat import MAX_RESPONSE_BYTES, authorized_webhook
 from app.services import billing, planning_access
-from app.db.supabase import SupabaseDataError, planning_schedules
+from app.db import SupabaseDataError, planning_schedules
 
 
 router = APIRouter(prefix="/billing", tags=["billing"], dependencies=[Depends(private_response)])

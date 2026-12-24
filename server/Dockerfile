@@ -26,7 +26,7 @@ RUN addgroup --system arcel \
 
 USER arcel
 
-RUN python -c "from app.db.vector.embeddings import research_model; research_model()"
+RUN python -c "from app.db.vector_store import research_model; research_model()"
 
 ENV HF_HUB_OFFLINE=1
 

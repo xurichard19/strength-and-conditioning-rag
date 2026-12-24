@@ -13,7 +13,7 @@ Billing is implemented behind independent backend and mobile flags, both **off b
 | `server/app/api/schemas.py` and `api/routers/billing.py` | Public HTTP requests/responses, authenticated ownership, and webhook delivery |
 | `server/app/contracts.py` and `services/billing.py` | Internal snapshots, freshness policy, environment selection, and access decisions |
 | `server/app/integrations/revenuecat.py` | Bounded provider requests, payload normalization, and webhook authentication |
-| `server/app/db/supabase/billing.py` | Typed database reads and revision-guarded RPC calls |
+| `server/app/db/billing.py` | Typed database reads and revision-guarded RPC calls |
 | `server/app/auth/billing.py` | Paid-access dependency on all chat, calendar, workout, sports-workout, and planning routes |
 | `server/app/services/planning_access.py` | Shared payment verification, durable planning pause/resume, and best-effort post-purchase activation |
 | `server/app/jobs/scheduler.py` and `replan_worker.py` | Verify before task delivery and revalidate the entitlement revision atomically before a generation attempt |

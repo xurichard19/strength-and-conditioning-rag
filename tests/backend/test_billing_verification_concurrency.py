@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from app.contracts import BillingSnapshot
-from app.db.supabase import billing as database
+from app.db import billing as database
 from app.integrations.revenuecat import RevenueCatUnavailable
 from app.services import billing
 from tests.backend.test_billing import NOW, OWNER, record, settings

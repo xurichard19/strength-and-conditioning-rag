@@ -14,9 +14,9 @@ from app.contracts import (
     PlannedWorkout, PlanningChangeRecord, PlanningChangeWorkoutRecord,
     ProfileUpdate, SportsWorkoutInput, SportsWorkoutUpdate, WorkoutRecord,
 )
-from app.db.supabase import calendar, messages, onboarding_responses, planning_changes
-from app.db.supabase import planning_schedules, profiles, replan_jobs, sports_workouts, workouts
-from app.db.supabase.transport import SupabaseDataError
+from app.db import calendar, messages, onboarding_responses, planning_changes
+from app.db import planning_schedules, profiles, replan_jobs, sports_workouts, workouts
+from app.db.transport import SupabaseDataError
 
 
 USER = UUID('11111111-1111-4111-8111-111111111111')
@@ -69,8 +69,8 @@ class HandlerTests(unittest.TestCase):
     def setUp(self):
         self.http = Mock()
         client = self.enterContext(httpx.Client(transport=httpx.MockTransport(self.http)))
-        self.enterContext(patch('app.db.supabase.transport.get_http_client', return_value=client))
-        self.settings = self.enterContext(patch('app.db.supabase.transport.settings'))
+        self.enterContext(patch('app.db.transport.get_http_client', return_value=client))
+        self.settings = self.enterContext(patch('app.db.transport.get_database_settings')).return_value
         self.settings.supabase_url = 'https://test.invalid'
         self.settings.supabase_publishable_key = 'public-key'
         self.settings.supabase_secret_key = SecretStr('sb_secret_test-key')

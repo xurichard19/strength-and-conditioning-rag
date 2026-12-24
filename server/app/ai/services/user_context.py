@@ -3,9 +3,9 @@ from datetime import date, timedelta
 
 from app.ai.services.context_formatting import compact_training
 from app.ai.workflows.chat.state import ChatRoute, WorkflowContext
-from app.db.supabase.calendar import get_calendar
-from app.db.supabase._queries import date_range
-from app.db.supabase.onboarding_responses import get_onboarding_response
+from app.db.calendar import get_calendar
+from app.db._queries import date_range
+from app.db.onboarding_responses import get_onboarding_response
 
 
 async def load_profile_context(context: WorkflowContext) -> dict:

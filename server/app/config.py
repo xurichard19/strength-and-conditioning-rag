@@ -77,13 +77,19 @@ class BillingSettings(DatabaseSettings):
         return self
 
 
+class ResearchSettings(RuntimeSettings):
+    """ research ingestion and pgvector settings independent of chat credentials """
+
+    doc_source: str = "gcs"
+    gcs_bucket: str | None = None
+    gcs_prefix_raw: str = "raw/system"
+    research_collection: str = Field(default="research", pattern=r"\S")
+    index_batch_size: int = Field(default=100, gt=0)
+
+
 class AISettings(BillingSettings):
     """ model and retrieval configuration shared by chat and planning generation """
 
-    doc_source: str = "local"
-    gcs_bucket: str | None = None
-    gcs_prefix_raw: str = "raw/system"
-    google_application_credentials: str | None = None
     chroma_tenant: str
     chroma_database: str
     chroma_api_key: str
@@ -91,7 +97,6 @@ class AISettings(BillingSettings):
     cohere_api_key: str
     tavily_api_key: str
     system_collection_name: str = "system-docs"
-    index_batch_size: int = 300
 
 
 class Settings(AISettings):
@@ -155,6 +160,12 @@ def get_billing_settings() -> BillingSettings:
     - **inputs**: none
     - **returns**: cached billing verification settings """
     return BillingSettings()
+
+
+@lru_cache
+def get_research_settings() -> ResearchSettings:
+    """ **inputs**: none. **returns**: cached ingestion and research store settings """
+    return ResearchSettings()
 
 
 @lru_cache

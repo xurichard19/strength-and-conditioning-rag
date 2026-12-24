@@ -4,8 +4,8 @@ from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.contracts import ProfileRecord, ProfileUpdate
-from app.db.supabase._queries import identifier
-from app.db.supabase.transport import call_rpc, select_rows, update_rows
+from app.db._queries import identifier
+from app.db.transport import call_rpc, select_rows, update_rows
 
 
 def get_profile(user_id: str | UUID, access_token: str | None) -> ProfileRecord | None:

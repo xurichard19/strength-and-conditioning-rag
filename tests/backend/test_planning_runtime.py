@@ -12,7 +12,7 @@ from google.api_core.exceptions import DeadlineExceeded
 from pydantic import ValidationError
 
 from app.contracts import ClaimedReplanJob, PlanningProposal, ReplanDeliveryClaim, ReplanResult
-from app.db.supabase import SupabaseDataError, calendar, replan_jobs
+from app.db import SupabaseDataError, calendar, replan_jobs
 from app.jobs import replan_worker, scheduler
 from app.jobs.cloud_tasks import ReplanTask
 from app.jobs.settings import TaskSettings
@@ -245,7 +245,7 @@ class RuntimeBoundaryTests(unittest.TestCase):
     def test_new_rpc_wrappers_use_backend_credentials_and_expected_shapes(self):
         http = Mock()
         with httpx.Client(transport=httpx.MockTransport(http)) as client, \
-                patch("app.db.supabase.transport.get_http_client", return_value=client):
+                patch("app.db.transport.get_http_client", return_value=client):
             http.return_value = httpx.Response(200, json=[JOB.model_dump(mode="json")])
             self.assertEqual(replan_jobs.list_replan_deliveries()[0].delivery_token, TOKEN)
             http.return_value = httpx.Response(200, json={"status": "terminal"})

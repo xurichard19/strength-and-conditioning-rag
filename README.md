@@ -1,7 +1,5 @@
 # Arcel: Strength & Conditioning Assistant
 
-note: web client depreciated, mobile client currently in development
-
 Arcel is a full-stack assistant for hybrid athletes building strength and conditioning programs around sport-specific demands. It answers conversational and research-backed training questions using more than 300 CC BY 4.0 research papers, live web search, and streamed LLM generation.
 
 Adaptive workout programming turns onboarding responses, existing workouts, and scheduled sports sessions into a three-week training plan with exercise- and set-level prescriptions. Completing onboarding triggers the initial plan, and weekly refreshes extend its coverage. Changes to onboarding responses or sports commitments adjust upcoming workouts within the existing horizon while preserving completed training. The mobile Plan Manager shows the current plan, background job status, and a history of published changes.
@@ -26,7 +24,6 @@ The Expo/React Native mobile client connects to the containerized FastAPI backen
 
 https://github.com/user-attachments/assets/ab2527a8-cb4b-4c80-9c36-a42bb7afa7e1
 
-A boxer adds Tuesday practice, sees a lift move to Wednesday, and opens the paper behind a training answer. This dark-mode demo uses sample plan and chat data. [Download the MP4](docs/media/arcel-app-demo.mp4?raw=true).
 
 #### App Infrastructure
 ```mermaid

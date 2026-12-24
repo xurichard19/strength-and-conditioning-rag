@@ -6,7 +6,7 @@ from uuid import UUID
 
 from app.api.routers import calendar, chat, health, onboarding, planning, profile, sports_workouts, workouts
 from app.contracts import MessageRecord, PlanningHistoryPage, PlanningScheduleRecord, ReplanJobRecord, SportsWorkoutInput, SportsWorkoutRecord, SportsWorkoutUpdate, WorkoutWriteResult
-from app.db.supabase import SupabaseDataError
+from app.db import SupabaseDataError
 from tests.backend.test_profile import NOW, USER, api_client
 
 

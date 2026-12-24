@@ -3,7 +3,7 @@ import asyncio
 from langchain_core.messages import AIMessage, HumanMessage
 
 from app.ai.workflows.chat.state import WorkflowContext
-from app.db.supabase.messages import get_recent_messages
+from app.db.messages import get_recent_messages
 
 
 async def load_history(context: WorkflowContext, limit: int = 10) -> list[HumanMessage | AIMessage]:
