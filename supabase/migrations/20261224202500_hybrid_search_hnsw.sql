@@ -1,3 +1,4 @@
+select extensions.vector_dims('[1]'::extensions.vector);
 create or replace function public.hybrid_search(
   p_collection text,
   p_embedding extensions.vector,
