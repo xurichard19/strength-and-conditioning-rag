@@ -1,6 +1,6 @@
 # Arcel: Strength & Conditioning Assistant
 
-**React Native • Expo • FastAPI • LangGraph • OpenAI • Supabase • pgvector[^chroma] • Cloud Run**
+**React Native • Expo • FastAPI • LangGraph • OpenAI • Supabase • pgvector (HNSW)[^chroma] • Cloud Run**
 
 Arcel builds a three-week strength and conditioning plan around your sport. Your onboarding answers and practice schedule shape each workout, down to sets, reps, weight, and rest.
 
@@ -419,4 +419,4 @@ build and install ios release on a device from /mobile
 run web client from /client
 >> npm run dev
 
-[^chroma]: Arcel's Chroma Cloud integration was sunsetted on December 22, 2026.
+[^chroma]: Arcel's Chroma Cloud integration was sunsetted on December 22, 2026 (100% top-10 ranking parity, median retrieval latency 704 ms on Chroma Cloud → ~490 ms pgvector + HNSW).
