@@ -1,27 +1,21 @@
 import asyncio
 from datetime import date
 import json
+from threading import get_ident
 from types import SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, patch
 
-from chromadb.api.types import SearchResult, SparseVector
+import httpx
 
 from app.ai.services import conversations, search, user_context
 from app.ai.workflows.chat import models
 from app.ai.workflows.chat.state import ChatRoute, EvidenceReview
 from app.api.schemas import ChatSourcesEvent
 from app.contracts import CalendarRecords, MessageRecord, Source
-from app.db import calendar
+from app.db import SupabaseDataError, calendar, transport, vector_store
 from tests.backend.test_chat_workflow import CONTEXT, ID, TODAY, route
 from tests.backend.test_supabase_queries import workout_row
-
-
-def hybrid_collection(result):
-    sparse = SimpleNamespace(embed_query=Mock(return_value=[SparseVector(indices=[1], values=[.3])]))
-    index = SimpleNamespace(enabled=True, config=SimpleNamespace(embedding_function=sparse))
-    schema = SimpleNamespace(keys={'sparse_embedding': SimpleNamespace(sparse_vector=SimpleNamespace(sparse_vector_index=index))})
-    return SimpleNamespace(schema=schema, query=AsyncMock(), search=AsyncMock(return_value=result))
 
 
 class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
@@ -44,63 +38,44 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
                     ['human' if row.role == 'user' else 'ai' for row in rows[:limit]])
         self.assertNotIn(CONTEXT.access_token, repr(CONTEXT))
 
-    async def test_concurrent_cold_requests_initialize_only_one_collection(self):
-        collection = SimpleNamespace(metadata={'embedding_model': search.MODEL_NAME})
-        async def get_collection(name):
-            await asyncio.sleep(0)
-            return collection
-        client = SimpleNamespace(get_collection=AsyncMock(side_effect=get_collection))
-        settings = SimpleNamespace(chroma_api_key='test', chroma_tenant='test', chroma_database='test', system_collection_name='research')
-        with patch.object(search, '_collection', None), patch.object(search, '_collection_lock', asyncio.Lock()), \
-             patch.object(search, 'get_ai_settings', return_value=settings), \
-             patch.object(search.chromadb, 'AsyncHttpClient', new=AsyncMock(return_value=client)) as factory:
-            results = await asyncio.gather(search.research_collection(), search.research_collection())
-        self.assertEqual(results, [collection, collection])
-        factory.assert_awaited_once()
-        client.get_collection.assert_awaited_once_with('research')
+    async def test_concurrent_research_queries_run_off_the_event_loop_and_keep_their_results(self):
+        loop_thread = get_ident()
 
-    async def test_collection_rejects_mismatched_model_without_caching_it(self):
-        collection = SimpleNamespace(metadata={'embedding_model': 'other-model'})
-        client = SimpleNamespace(get_collection=AsyncMock(return_value=collection))
-        settings = SimpleNamespace(chroma_api_key='test', chroma_tenant='test', chroma_database='test', system_collection_name='research')
-        with patch.object(search, '_collection', None), patch.object(search, '_collection_lock', asyncio.Lock()), \
-             patch.object(search, 'get_ai_settings', return_value=settings), \
-             patch.object(search.chromadb, 'AsyncHttpClient', new=AsyncMock(return_value=client)):
-            with self.assertRaisesRegex(RuntimeError, 'reindexed'):
-                await search.research_collection()
-            self.assertIsNone(search._collection)
-            collection.metadata['embedding_model'] = search.MODEL_NAME
-            self.assertIs(await search.research_collection(), collection)
+        def read(query, top_k, *, dense_only):
+            self.assertNotEqual(get_ident(), loop_thread)
+            return [{'id': query, 'content': query, 'metadata': {}, 'score': 0 if dense_only else -.04}]
 
-    async def test_research_uses_async_queries_with_original_chunk_ids_without_fabricated_doi(self):
+        with patch.object(vector_store, 'search', side_effect=read):
+            hybrid, dense = await asyncio.gather(
+                search.hybrid_search_research_docs('boxing'), search.search_research_docs('strength', 1))
+        self.assertEqual(hybrid, [Source(source_type='research', chunk_id='boxing', content='boxing', score=-.04)])
+        self.assertEqual(dense, [Source(source_type='research', chunk_id='strength', content='strength')])
+
+    async def test_hybrid_search_keeps_full_passage_and_chunk_id_without_fabricating_citations(self):
         passage = 'finding ' * 250
-        result = SearchResult(ids=[['chunk-1', 'chunk-2']], documents=[[passage, '']],
-            metadatas=[[{'source': r'C:\private\paper.pdf'}, None]], scores=[[-.04, 0]])
-        collection = hybrid_collection(result)
-        with patch.object(search, 'research_collection', new=AsyncMock(return_value=collection)), \
-             patch.object(search, '_research_embeddings', return_value=[[.1, .2]]):
+        rows = [
+            {'id': 'chunk-1', 'content': passage, 'metadata': {'source': r'C:\private\paper.pdf'}, 'score': -.04},
+            {'id': 'empty', 'content': '  ', 'metadata': None, 'score': 0},
+        ]
+        with patch.object(vector_store, 'search', return_value=rows) as read:
             sources = await search.hybrid_search_research_docs('public question', 3)
-        self.assertEqual(sources[0].chunk_id, 'chunk-1')
-        self.assertIsNone(sources[0].document_id)
-        self.assertIsNone(sources[0].doi)
-        self.assertIsNone(sources[0].title)
-        self.assertEqual(sources[0].content, passage.strip())
-        collection.query.assert_not_awaited()
-        collection.search.assert_awaited_once()
-        self.assertEqual(collection.search.call_args.args[0].to_dict()['limit']['limit'], 3)
+        read.assert_called_once_with('public question', 3, dense_only=False)
+        self.assertEqual(sources, [Source(source_type='research', chunk_id='chunk-1',
+            content=passage.strip(), score=-.04)])
 
-    async def test_deprecated_dense_helper_remains_callable_with_citation_metadata(self):
+    async def test_dense_search_keeps_citations_and_omits_rank_scores(self):
         metadata = {'document_id': '489cd9ad-7d53-4b34-8c56-6953edb2885c',
             'title': 'Training plans', 'author': 'A. Author', 'doi': 'none', 'page': 2}
         identifier = '50a3d460-c74b-4fe1-971c-dfa32567ddfd'
-        collection = SimpleNamespace(query=AsyncMock(return_value={
-            'ids': [[identifier, 'empty']], 'documents': [[' full excerpt ', '']], 'metadatas': [[metadata, None]]}))
-        with patch.object(search, 'research_collection', new=AsyncMock(return_value=collection)), \
-             patch.object(search, '_research_embeddings', return_value=[[.1, .2]]):
+        rows = [
+            {'id': identifier, 'content': ' full excerpt ', 'metadata': metadata, 'score': 0},
+            {'id': 'empty', 'content': '', 'metadata': None, 'score': 1},
+        ]
+        with patch.object(vector_store, 'search', return_value=rows) as read:
             sources = await search.search_research_docs('training', 2)
+        read.assert_called_once_with('training', 2, dense_only=True)
         self.assertEqual(sources, [Source(source_type='research', chunk_id=identifier,
             document_id=metadata['document_id'], title='Training plans', author='A. Author', page=2, content='full excerpt')])
-        collection.query.assert_awaited_once_with(query_embeddings=[[.1, .2]], n_results=2, include=['documents', 'metadatas'])
 
     async def test_research_uses_only_explicit_citations_and_treats_none_as_missing(self):
         metadata = [
@@ -110,11 +85,9 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
             {'source': 'notes:recovery.pdf'},
             None,
         ]
-        result = SearchResult(ids=[[str(i) for i in range(5)]],
-            documents=[['full excerpt'] * 5], metadatas=[metadata], scores=[[-.04] * 5])
-        collection = hybrid_collection(result)
-        with patch.object(search, 'research_collection', new=AsyncMock(return_value=collection)), \
-             patch.object(search, '_research_embeddings', return_value=[[.1, .2]]):
+        rows = [{'id': str(i), 'content': 'full excerpt', 'metadata': meta, 'score': -.04}
+            for i, meta in enumerate(metadata)]
+        with patch.object(vector_store, 'search', return_value=rows):
             sources = await search.hybrid_search_research_docs('recovery', 5)
         self.assertEqual([source.doi for source in sources],
             [None, None, '10.9999/explicit', None, None])
@@ -129,16 +102,16 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
             'journal': 'Training', 'publisher': 'Publisher', 'license': 'CC BY 4.0',
             'license_url': 'https://creativecommons.org/licenses/by/4.0/', 'copyright_notice': 'Copyright the authors'}
         chunk_ids = ['50a3d460-c74b-4fe1-971c-dfa32567ddfd', 'c1965c92-1fe9-45ec-bdfc-41c69dd3d6e4']
-        result = SearchResult(ids=[chunk_ids], documents=[['first passage', 'second passage']],
-            metadatas=[[{**metadata, 'page': 1}, {**metadata, 'page': 2}]], scores=[[-.04, -.03]])
-        collection = hybrid_collection(result)
-        with patch.object(search, 'research_collection', new=AsyncMock(return_value=collection)), \
-             patch.object(search, '_research_embeddings', return_value=[[.1, .2]]):
+        rows = [
+            {'id': chunk_ids[0], 'content': 'first passage', 'metadata': {**metadata, 'page': 1}, 'score': -.04},
+            {'id': chunk_ids[1], 'content': 'second passage', 'metadata': {**metadata, 'page': 2}, 'score': -.03},
+        ]
+        with patch.object(vector_store, 'search', return_value=rows) as read:
             response = await search.search_sources('training', providers='research', top_k=2)
+        read.assert_called_once_with('training', 2, dense_only=False)
         sources = response.results
         self.assertEqual(response.warnings, [])
-        collection.query.assert_not_awaited()
-        collection.search.assert_awaited_once()
+        self.assertEqual([source.chunk_id for source in sources], chunk_ids)
         event = ChatSourcesEvent.model_validate({'sources': [source.model_dump() for source in sources]})
         payload = json.loads(event.model_dump_json())['sources']
         for index, source in enumerate(payload):
@@ -147,12 +120,6 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(source['page'], index + 1)
             self.assertEqual(source['score'], [-.04, -.03][index])
         self.assertIn('10.1234/training', search.format_sources_for_prompt(sources))
-
-    async def test_cached_collection_does_not_acquire_initialization_lock(self):
-        collection, lock = object(), AsyncMock()
-        with patch.object(search, '_collection', collection), patch.object(search, '_collection_lock', lock):
-            self.assertIs(await search.research_collection(), collection)
-        lock.__aenter__.assert_not_awaited()
 
     async def test_web_preserves_provider_urls_and_text_without_clipping_results(self):
         title, passage = 'title' * 100, 'text' * 10000
@@ -188,6 +155,11 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(asyncio.CancelledError):
                 await search.search_sources('test', providers='web')
 
+    async def test_research_cancellation_propagates_through_the_vector_store(self):
+        with patch.object(vector_store, 'search', side_effect=asyncio.CancelledError):
+            with self.assertRaises(asyncio.CancelledError):
+                await search.search_sources('test', providers='research')
+
     def test_dedup_normalizes_duplicates_but_preserves_distinct_passages_and_shared_prefixes(self):
         one = Source(source_type='research', doi='10.1/a', document_id='a', content='First finding')
         duplicate = Source(source_type='web', url='https://example.org', content='first   finding')
@@ -205,72 +177,52 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
         read.assert_awaited_once_with(query, 10)
         dense.assert_not_awaited()
 
-    async def test_hybrid_search_keeps_rrf_weights_identifiers_and_original_text(self):
-        sparse = SimpleNamespace(embed_query=Mock(return_value=[SparseVector(indices=[1], values=[.3])]))
-        index = SimpleNamespace(enabled=True, config=SimpleNamespace(embedding_function=sparse))
-        schema = SimpleNamespace(keys={'sparse_embedding': SimpleNamespace(sparse_vector=SimpleNamespace(sparse_vector_index=index))})
-        metadata = {'doi': '10.1/a', 'document_id': 'paper-uuid', 'author': 'A. Author',
-            'license_url': 'https://creativecommons.org/licenses/by/4.0/', 'page': 2}
-        result = SearchResult(ids=[['chunk-1', 'empty']], documents=[['full passage', ' ']],
-            metadatas=[[metadata, None]], scores=[[-.04, 0]])
-        collection = SimpleNamespace(schema=schema, search=AsyncMock(return_value=result))
-        with patch.object(search, 'research_collection', new=AsyncMock(return_value=collection)), \
-             patch.object(search, '_research_embeddings', return_value=[[.1, .2]]), \
-             patch.object(search, 'Rrf', wraps=search.Rrf) as rank:
-            sources = await search.hybrid_search_research_docs('boxing', top_k=7)
-        sparse.embed_query.assert_called_once_with(['boxing'])
-        self.assertEqual(rank.call_args.kwargs['weights'], [2.0, 1.0])
-        self.assertTrue(all(knn.return_rank and knn.limit == 75 and knn.default == 1000 for knn in rank.call_args.kwargs['ranks']))
-        payload = collection.search.call_args.args[0].to_dict()
-        self.assertEqual(payload['limit']['limit'], 7)
-        self.assertIn('sparse_embedding', json.dumps(payload))
-        for field in search.RESEARCH_METADATA_FIELDS:
-            self.assertIn(field, json.dumps(payload['select']))
-        self.assertEqual(len(sources), 1)
-        self.assertEqual(sources[0].chunk_id, 'chunk-1')
-        self.assertEqual(sources[0].content, 'full passage')
-        self.assertEqual({field: getattr(sources[0], field) for field in metadata}, metadata)
-        self.assertEqual(sources[0].score, -.04)
+    async def test_hybrid_search_preserves_rpc_scores_with_and_without_keyword_tokens(self):
+        embedding = [1.] + [0.] * 383
+        for query, score in [('boxing', -.04), ('the and of', 0)]:
+            rows = [{'id': 'chunk-1', 'content': 'full passage', 'metadata': {}, 'score': score}]
+            with self.subTest(query=query), \
+                    patch.object(vector_store, 'embed_research_queries', return_value=[embedding]) as embed, \
+                    patch.object(transport, 'call_rpc', return_value=rows) as rpc:
+                sources = await search.hybrid_search_research_docs(query, 7)
+                embed.assert_called_once_with([query])
+                rpc.assert_called_once()
+                name, payload, token = rpc.call_args.args
+                self.assertEqual(name, 'hybrid_search')
+                self.assertIsNone(token)
+                self.assertEqual(payload['p_limit'], 7)
+                self.assertEqual(bool(payload['p_sparse']), query == 'boxing')
+                self.assertEqual(sources, [Source(source_type='research', chunk_id='chunk-1',
+                    content='full passage', score=score)])
 
-    async def test_hybrid_uses_dense_results_when_query_has_no_keyword_tokens(self):
-        sparse = SimpleNamespace(embed_query=Mock(return_value=[SparseVector(indices=[], values=[])]))
-        index = SimpleNamespace(enabled=True, config=SimpleNamespace(embedding_function=sparse))
-        schema = SimpleNamespace(keys={'sparse_embedding': SimpleNamespace(sparse_vector=SimpleNamespace(sparse_vector_index=index))})
-        result = SearchResult(ids=[['chunk-1']], documents=[['full passage']], metadatas=[[None]], scores=[[.2]])
-        collection = SimpleNamespace(schema=schema, search=AsyncMock(return_value=result))
-        with patch.object(search, 'research_collection', new=AsyncMock(return_value=collection)), \
-             patch.object(search, '_research_embeddings', return_value=[[.1, .2]]) as dense, \
-             patch.object(search, 'Rrf', wraps=search.Rrf) as fusion:
-            sources = await search.hybrid_search_research_docs('the and of', 5)
-        self.assertEqual(sources, [Source(source_type='research', chunk_id='chunk-1', content='full passage', score=.2)])
-        dense.assert_called_once_with(['the and of'])
-        fusion.assert_not_called()
-        collection.search.assert_awaited_once()
-        payload = collection.search.call_args.args[0].to_dict()
-        self.assertEqual(payload['limit']['limit'], 5)
-        self.assertNotIn('sparse_embedding', json.dumps(payload))
-
-    async def test_research_does_not_retry_dense_queries_for_zero_results_or_provider_failures(self):
-        result = SearchResult(ids=[[]], documents=[[]], metadatas=[[]], scores=[[]])
-        for failure in ('none', 'schema', 'embedding', 'retrieval'):
-            with self.subTest(failure=failure):
-                collection = hybrid_collection(result)
-                if failure == 'schema':
-                    collection.schema = None
-                elif failure == 'embedding':
-                    index = collection.schema.keys['sparse_embedding'].sparse_vector.sparse_vector_index
-                    index.config.embedding_function.embed_query.side_effect = RuntimeError('provider error')
-                elif failure == 'retrieval':
-                    collection.search.side_effect = RuntimeError('provider error')
-                with patch.object(search, 'research_collection', new=AsyncMock(return_value=collection)), \
-                     patch.object(search, '_research_embeddings', return_value=[[.1, .2]]), \
-                     patch.object(search, 'search_research_docs', new=AsyncMock()) as dense:
-                    response = await search.search_sources('boxing', providers='research')
+    async def test_research_does_not_retry_empty_results_or_failures_as_dense_queries(self):
+        for error in (None, RuntimeError('embedding failed'), SupabaseDataError('query failed')):
+            with self.subTest(error=error), \
+                    patch.object(vector_store, 'search', return_value=[], side_effect=error) as read, \
+                    patch.object(search, 'capture_failure') as report:
+                response = await search.search_sources('boxing', providers='research')
+                read.assert_called_once_with('boxing', 5, dense_only=False)
                 self.assertEqual(response.results, [])
-                self.assertEqual(response.warnings, [] if failure == 'none' else ['research search unavailable; no evidence from this attempt'])
-                self.assertEqual(collection.search.await_count, int(failure in ('none', 'retrieval')))
-                collection.query.assert_not_awaited()
-                dense.assert_not_awaited()
+                if error is None:
+                    self.assertEqual(response.warnings, [])
+                    report.assert_not_called()
+                else:
+                    self.assertEqual(response.warnings, ['research search unavailable; no evidence from this attempt'])
+                    report.assert_called_once_with(error, 'retrieval.research')
+
+    async def test_database_timeout_keeps_web_evidence_without_reporting_an_issue(self):
+        def timeout(*args, **kwargs):
+            raise SupabaseDataError('database unavailable') from httpx.ReadTimeout('deadline')
+
+        web = Source(source_type='web', url='https://example.org', content='usable result')
+        with patch.object(vector_store, 'search', side_effect=timeout) as read, \
+                patch.object(search, 'web_search', new=AsyncMock(return_value=[web])), \
+                patch.object(search, 'capture_failure') as report:
+            response = await search.search_sources('boxing', providers='both')
+        read.assert_called_once_with('boxing', 5, dense_only=False)
+        report.assert_not_called()
+        self.assertEqual(response.results, [web])
+        self.assertEqual(response.warnings, ['research search unavailable; no evidence from this attempt'])
 
     async def test_optional_rerank_preserves_original_text_and_does_not_retry(self):
         client = SimpleNamespace(rerank=AsyncMock(return_value=SimpleNamespace(results=[SimpleNamespace(index=1), SimpleNamespace(index=0)])))

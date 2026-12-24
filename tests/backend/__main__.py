@@ -22,7 +22,7 @@ def local_connect(connection, address):
 def main() -> int:
     sys.path.insert(0, str(ROOT / "server"))
     os.environ.update({
-        "CHROMA_TENANT": "test", "CHROMA_DATABASE": "test", "CHROMA_API_KEY": "test",
+        "RESEARCH_COLLECTION": "research",
         "OPENAI_API_KEY": "test", "COHERE_API_KEY": "test", "TAVILY_API_KEY": "test",
         "SUPABASE_URL": "https://test.invalid", "SUPABASE_PUBLISHABLE_KEY": "test",
         "SUPABASE_SECRET_KEY": "test", "ENVIRONMENT": "test", "PLANNING_ENABLED": "false",

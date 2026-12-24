@@ -1,10 +1,11 @@
 """Background generation must not depend on public API webhook credentials."""
 
-import asyncio
-from types import SimpleNamespace
+import json
+from time import monotonic
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import Mock, patch
 
+import httpx
 from pydantic import ValidationError
 
 from app import config, http
@@ -12,7 +13,9 @@ from app.ai.services import search
 from app.ai.workflows.chat import models as chat_models
 from app.ai.workflows.chat.state import ChatRoute
 from app.ai.workflows.plan import models as plan_models
+from app.ai.workflows.plan.nodes.search import search_node
 from app.ai.workflows.plan.state import SearchQuery
+from app.db import transport, vector_store
 from app.jobs import replan_worker, scheduler
 
 
@@ -20,7 +23,6 @@ WORKER_ENV = {
     'ENVIRONMENT': 'test', 'BILLING_ENABLED': 'true',
     'SUPABASE_URL': 'https://test.invalid', 'SUPABASE_PUBLISHABLE_KEY': 'public',
     'SUPABASE_SECRET_KEY': 'db-secret', 'REVENUECAT_API_KEY': 'revenuecat-server-key',
-    'CHROMA_TENANT': 'tenant', 'CHROMA_DATABASE': 'database', 'CHROMA_API_KEY': 'chroma-key',
     'OPENAI_API_KEY': 'openai-key', 'COHERE_API_KEY': 'cohere-key', 'TAVILY_API_KEY': 'tavily-key',
 }
 
@@ -30,6 +32,7 @@ class WorkerSettingsTests(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.dict('os.environ', WORKER_ENV, clear=True))
         self.enterContext(patch.object(http, 'close_http_client'))
         for cached in (config.get_settings, config.get_ai_settings, config.get_billing_settings,
+                       config.get_database_settings, config.get_research_settings,
                        plan_models.decision_model, plan_models.generation_model,
                        chat_models.decision_model, chat_models.answer_model,
                        search.web_search_client, search.rerank_client):
@@ -56,13 +59,26 @@ class WorkerSettingsTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(web_factory.call_args.kwargs['tavily_api_key'], 'tavily-key')
             self.assertEqual(rerank_factory.call_args.kwargs['api_key'], 'cohere-key')
 
-            collection = SimpleNamespace(metadata={'embedding_model': search.MODEL_NAME})
-            client = SimpleNamespace(get_collection=AsyncMock(return_value=collection))
-            with patch.object(search, '_collection', None), \
-                    patch.object(search, '_collection_lock', asyncio.Lock()), \
-                    patch.object(search.chromadb, 'AsyncHttpClient', new=AsyncMock(return_value=client)) as chroma:
-                self.assertIs(await search.research_collection(), collection)
-            self.assertEqual(chroma.call_args.kwargs['headers'], {'x-chroma-token': 'chroma-key'})
+    async def test_planning_research_uses_worker_credentials_and_returns_ranked_evidence(self):
+        query = SearchQuery(query='strength', providers='research')
+        rows = [{'id': 'chunk-1', 'content': 'excerpt', 'metadata': {'page': 4}, 'score': -.04}]
+        respond = Mock(return_value=httpx.Response(200, json=rows))
+        with httpx.Client(transport=httpx.MockTransport(respond)) as client, \
+                patch.object(transport, 'get_http_client', return_value=client), \
+                patch.object(vector_store, 'embed_research_queries', return_value=[[1.] + [0.] * 383]):
+            result = await search_node({'search': query, 'research_deadline': monotonic() + 120,
+                'searches': [], 'sources': [], 'warnings': []})
+        respond.assert_called_once()
+        request = respond.call_args.args[0]
+        self.assertEqual(str(request.url), 'https://test.invalid/rest/v1/rpc/hybrid_search')
+        self.assertEqual(request.headers['apikey'], 'db-secret')
+        self.assertNotIn('Authorization', request.headers)
+        payload = json.loads(request.content)
+        self.assertEqual(payload['p_collection'], 'research')
+        self.assertEqual(payload['p_limit'], 10)
+        self.assertTrue(payload['p_sparse'])
+        self.assertEqual(result['warnings'], [])
+        self.assertEqual([(s.chunk_id, s.page, s.score) for s in result['sources']], [('chunk-1', 4, -.04)])
 
     async def test_missing_payment_provider_credentials_reject_both_job_services_at_startup(self):
         with patch.dict('os.environ', {key: value for key, value in WORKER_ENV.items()
@@ -74,7 +90,7 @@ class WorkerSettingsTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_dispatcher_needs_no_ai_credentials_but_worker_rejects_them_at_startup(self):
         with patch.dict('os.environ', {key: value for key, value in WORKER_ENV.items()
-                if key not in {'OPENAI_API_KEY', 'COHERE_API_KEY', 'TAVILY_API_KEY', 'CHROMA_API_KEY'}}, clear=True):
+                if key not in {'OPENAI_API_KEY', 'COHERE_API_KEY', 'TAVILY_API_KEY'}}, clear=True):
             async with scheduler.app.router.lifespan_context(scheduler.app):
                 self.assertTrue(config.get_billing_settings().billing_enabled)
             with self.assertRaisesRegex(ValidationError, 'openai_api_key'):

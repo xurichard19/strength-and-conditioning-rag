@@ -11,7 +11,6 @@ class SupabaseURLTests(unittest.TestCase):
         with patch.dict('os.environ', {}, clear=True):
             return Settings(_env_file=None, supabase_url=url,
                 SUPABASE_PUBLISHABLE_KEY='sb_publishable_test',
-                chroma_tenant='test', chroma_database='test', chroma_api_key='test',
                 openai_api_key='test', cohere_api_key='test', tavily_api_key='test', **options)
 
     def test_sentry_sample_rate_is_bounded(self):

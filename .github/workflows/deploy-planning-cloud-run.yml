@@ -29,9 +29,6 @@ jobs:
       - name: validate worker configuration
         env:
           IMAGE: ${{ inputs.image }}
-          CHROMA_TENANT: ${{ secrets.CHROMA_TENANT }}
-          CHROMA_DATABASE: ${{ secrets.CHROMA_DATABASE }}
-          CHROMA_API_KEY: ${{ secrets.CHROMA_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
@@ -39,7 +36,7 @@ jobs:
           set -euo pipefail
           test -n "$IMAGE"
           [[ "$PLANNING_ENABLED" == "true" || "$PLANNING_ENABLED" == "false" ]]
-          for name in CHROMA_TENANT CHROMA_DATABASE CHROMA_API_KEY OPENAI_API_KEY COHERE_API_KEY TAVILY_API_KEY; do
+          for name in OPENAI_API_KEY COHERE_API_KEY TAVILY_API_KEY; do
             if [[ -z "${!name}" ]]; then
               echo "::error::missing ${name}"
               exit 1
@@ -99,9 +96,6 @@ jobs:
             SENTRY_DSN=${{ secrets.SENTRY_DSN }}
             SENTRY_TRACES_SAMPLE_RATE=0
             SENTRY_RELEASE=${{ github.sha }}
-            CHROMA_TENANT=${{ secrets.CHROMA_TENANT }}
-            CHROMA_DATABASE=${{ secrets.CHROMA_DATABASE }}
-            CHROMA_API_KEY=${{ secrets.CHROMA_API_KEY }}
             OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }}
             COHERE_API_KEY=${{ secrets.COHERE_API_KEY }}
             TAVILY_API_KEY=${{ secrets.TAVILY_API_KEY }}

@@ -90,13 +90,9 @@ class ResearchSettings(RuntimeSettings):
 class AISettings(BillingSettings):
     """ model and retrieval configuration shared by chat and planning generation """
 
-    chroma_tenant: str
-    chroma_database: str
-    chroma_api_key: str
     openai_api_key: str
     cohere_api_key: str
     tavily_api_key: str
-    system_collection_name: str = "system-docs"
 
 
 class Settings(AISettings):

@@ -22,7 +22,7 @@ class ApiSchemaTests(unittest.TestCase):
                     Source(source_type=kind, content='evidence')
                 with self.assertRaises(ValidationError):
                     Source(source_type=kind, content='evidence', **{required: 'identifier', excluded: 'other'})
-        source = Source(source_type='research', chunk_id='real-chroma-id', content='evidence')
+        source = Source(source_type='research', chunk_id=str(ID), content='evidence')
         self.assertIsNone(source.doi)
         self.assertIsNone(source.document_id)
         with self.assertRaises(ValidationError):
