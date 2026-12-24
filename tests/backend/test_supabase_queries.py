@@ -84,15 +84,15 @@ class HandlerTests(unittest.TestCase):
             'lease_token': str(TOKEN), 'lease_expires_at': NOW.isoformat()},
             effective_from=str(DAY), effective_through=str(DAY), horizon_end=str(DAY))
         calls = [
-            (lambda: planning_schedules.configure_planning_schedule(USER, NOW), [schedule_row()]),
+            (lambda: planning_schedules.configure_planning_schedule(USER, NOW), schedule_row()),
             (lambda: planning_schedules.invalidate_planning_inputs(USER), 2),
-            (lambda: replan_jobs.enqueue_adjustment(USER, 'request-1', 'sleep', DAY, DAY), [job_row()]),
+            (lambda: replan_jobs.enqueue_adjustment(USER, 'request-1', 'sleep', DAY, DAY), job_row()),
             (lambda: replan_jobs.enqueue_due_replans(), 1),
             (lambda: replan_jobs.claim_replan_job(), claim),
             (lambda: replan_jobs.renew_replan_lease(JOB, TOKEN), NOW.isoformat()),
-            (lambda: replan_jobs.fail_replan_job(JOB, TOKEN, 'temporary'), [job_row()]),
-            (lambda: replan_jobs.cancel_replan_job(USER, JOB), [job_row()]),
-            (lambda: replan_jobs.retry_replan_job(USER, JOB), [job_row()]),
+            (lambda: replan_jobs.fail_replan_job(JOB, TOKEN, 'temporary'), job_row()),
+            (lambda: replan_jobs.cancel_replan_job(USER, JOB), job_row()),
+            (lambda: replan_jobs.retry_replan_job(USER, JOB), job_row()),
             (lambda: replan_jobs.purge_replan_jobs(NOW), 3),
             (lambda: replan_jobs.complete_replan_job(JOB, TOKEN, [], []), receipt),
             (lambda: planning_changes.undo_planning_change(USER, JOB, 1), receipt),
@@ -330,8 +330,8 @@ class HandlerTests(unittest.TestCase):
                 self.assertIn('scheduled_date=gte.' + str(DAY - dt.timedelta(days=3)), urls[6])
                 self.assertIn('scheduled_date=lte.' + str(end + dt.timedelta(days=3)), urls[6])
 
-    def test_table_valued_rpc_rejects_wrong_cardinality(self):
-        for payload in ([], [job_row(), job_row()], job_row()):
+    def test_single_row_rpc_rejects_non_objects(self):
+        for payload in (None, 1, [], [job_row()], [job_row(), job_row()]):
             with self.subTest(payload=payload):
                 self.response(payload)
                 with self.assertRaisesRegex(SupabaseDataError, 'exactly one row'):

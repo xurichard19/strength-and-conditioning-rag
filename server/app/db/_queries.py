@@ -30,17 +30,16 @@ def read_with_revision(user_id: str | UUID, access_token: str | None, read: Call
 
 
 def rpc_row(name: str, payload: dict) -> dict:
-    """ unwrap a service-role rpc that must return exactly one row. unexpected shapes raise
-    SupabaseDataError
+    """ PostgREST returns a single composite row as a JSON object.
 
-    - **name**: name of the table-valued postgres function
+    - **name**: name of the single-row postgres function
     - **payload**: named function arguments encoded as json-compatible values
     - **returns**: the single result row; raises if the rpc returns any other shape """
 
-    rows = call_rpc(name, payload, None)
-    if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+    row = call_rpc(name, payload, None)
+    if not isinstance(row, dict):
         raise SupabaseDataError("rpc did not return exactly one row")
-    return rows[0]
+    return row
 
 
 def identifier(value: str | UUID) -> str:

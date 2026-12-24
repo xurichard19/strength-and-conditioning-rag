@@ -1,5 +1,6 @@
 """ shared, bounded http connections for synchronous backend requests """
 
+import asyncio
 from contextlib import asynccontextmanager
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 import logging
@@ -55,9 +56,11 @@ async def http_lifespan(app, *, service: str | None = None):
         if service in ("planning-dispatcher", "planning-worker"):
             from app.config import get_billing_settings
             get_billing_settings()  # reject enabled-but-incomplete billing before accepting jobs
-        if service == "planning-worker":
+        if service in (None, "planning-worker"):  # the API uses the default lifespan
             from app.config import get_ai_settings
-            get_ai_settings()  # missing generation credentials must not consume job attempts
+            if get_ai_settings().environment != "test":
+                from app.db.vector_store import preload_research_models
+                await asyncio.to_thread(preload_research_models)
         yield
     finally:
         close_http_client()
