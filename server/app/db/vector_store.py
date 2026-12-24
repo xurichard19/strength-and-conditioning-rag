@@ -75,13 +75,23 @@ def embed_research_queries(texts: list[str]) -> list[list[float]]:
     return embed_research_documents([QUERY_PROMPT + text for text in texts])
 
 
-def sparse_weights(texts: list[str]) -> list[dict[str, float]]:
-    """ **texts**: passages or queries. **returns**: ordered bm25 feature weights for jsonb """
-    # keep the original local tokenizer and term weights for hybrid search
+@lru_cache(maxsize=1)
+def _bm25_model():
     from chromadb.utils.embedding_functions import ChromaBm25EmbeddingFunction
 
-    vectors = ChromaBm25EmbeddingFunction()(texts)
+    return ChromaBm25EmbeddingFunction()
+
+
+def sparse_weights(texts: list[str]) -> list[dict[str, float]]:
+    """ **texts**: passages or queries. **returns**: ordered bm25 feature weights for jsonb """
+    vectors = _bm25_model()(texts)
     return [{str(i): weight for i, weight in zip(v.indices, v.values, strict=True)} for v in vectors]
+
+
+def preload_research_models() -> None:
+    """ warm both query encoders before accepting requests """
+    embed_research_queries(["training"])
+    sparse_weights(["training"])
 
 
 # document loading
