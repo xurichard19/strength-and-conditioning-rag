@@ -22,7 +22,7 @@ def main() -> None:
         container = subprocess.run([
             "docker", "create", "--name", container,
             "--env", "POSTGRES_PASSWORD=local-test-only", "--env", "TZ=UTC", "--env", "PGTZ=UTC",
-            f"postgres:{version}",
+            f"pgvector/pgvector:pg{version}",
         ], text=True, stdout=subprocess.PIPE, check=True, timeout=300).stdout.strip()
         subprocess.run(["docker", "start", container], stdout=subprocess.DEVNULL, check=True, timeout=30)
         deadline = time.monotonic() + 60

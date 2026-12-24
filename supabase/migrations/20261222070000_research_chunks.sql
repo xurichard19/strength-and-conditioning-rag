@@ -35,7 +35,16 @@ alter table public.research_collections enable row level security;
 alter table public.research_chunks enable row level security;
 revoke all on public.research_collections, public.research_chunks from public, anon, authenticated, service_role;
 grant usage on schema extensions to service_role;
-grant select, insert, update, delete on public.research_collections, public.research_chunks to service_role;
+grant select, insert on public.research_collections to service_role;
+grant select, insert, update on public.research_chunks to service_role;
+
+-- Reuse the same collection size for indexing checks and BM25 document frequency.
+create function public.research_chunk_count(p_collection text)
+returns bigint language sql stable security invoker set search_path = pg_catalog as $$
+  select count(*) from public.research_chunks c where c.collection = p_collection;
+$$;
+revoke all on function public.research_chunk_count(text) from public, anon, authenticated;
+grant execute on function public.research_chunk_count(text) to service_role;
 
 -- Supply the normalized BGE query and the same BM25 feature ID -> weight map
 -- used for the passages. An empty map means the query had no keyword tokens.
@@ -47,11 +56,11 @@ create function public.hybrid_search(
 ) returns table (id uuid, content text, metadata jsonb, score real)
 language plpgsql stable security invoker set search_path = pg_catalog as $$
 declare
-  candidate_limit integer := greatest(75, p_limit);
+  candidate_limit integer := p_limit;
   chunk_count double precision;
 begin
-  if p_limit is null or p_limit < 1 then
-    raise exception 'research result limit must be positive';
+  if p_limit is null or p_limit not between 1 and 1000 then
+    raise exception 'research result limit must be between 1 and 1000';
   end if;
   if p_embedding is null or extensions.vector_dims(p_embedding) <> 384
       or extensions.vector_norm(p_embedding) = 0 then
@@ -62,12 +71,14 @@ begin
     raise exception 'expected a map of positive BM25 weights';
   end if;
   if not exists (select 1 from public.research_collections rc
-      where rc.name = p_collection and rc.embedding_model = 'BAAI/bge-small-en-v1.5') then
-    raise exception 'unknown research collection or incompatible embedding model';
+      where rc.name = p_collection and rc.embedding_model = 'BAAI/bge-small-en-v1.5'
+        and rc.embedding_revision = '5c38ec7c405ec4b44b94cc5a9bb96e735b38267a') then
+    raise exception 'unknown research collection or incompatible embedding model or revision';
   end if;
 
   if p_sparse <> '{}'::jsonb then
-    select count(*) into chunk_count from public.research_chunks c where c.collection = p_collection;
+    candidate_limit := greatest(75, p_limit);
+    chunk_count := public.research_chunk_count(p_collection);
   end if;
 
   return query

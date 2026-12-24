@@ -22,6 +22,7 @@ from tqdm import tqdm
 from app.config import get_research_settings
 from app.contracts import RESEARCH_METADATA_FIELDS, metadata_text
 from app.db import transport
+from app.db._queries import identifier
 
 if TYPE_CHECKING:
     from langchain_community.document_loaders import PyMuPDFLoader
@@ -403,17 +404,41 @@ def add_documents(documents: list[Document]) -> int:
     return written
 
 
-def search(query: str, top_k: int = 10) -> list[dict]:
-    """ **query**: research question. **top_k**: maximum results.
-    **returns**: chunk ids, content, metadata and scores in hybrid rank order """
-    if not query.strip() or top_k < 1:
-        raise ValueError("expected a nonempty query and positive result limit")
+def chunk_count() -> int:
+    """ **inputs**: none. **returns**: indexed chunk count, zero for a missing or empty collection """
+    count = transport.call_rpc("research_chunk_count",
+        {"p_collection": get_research_settings().research_collection}, None)
+    if type(count) is not int or count < 0:
+        raise transport.SupabaseDataError("invalid research chunk count")
+    return count
+
+
+def get_chunk(chunk_id: str) -> dict | None:
+    """ **chunk_id**: chunk uuid. **returns**: id, text and metadata, or none if missing """
+    rows = transport.select_rows("research_chunks", [
+        ("select", "id,content,metadata"),
+        ("collection", f"eq.{get_research_settings().research_collection}"),
+        ("id", f"eq.{identifier(chunk_id)}"),
+    ], None)
+    return rows[0] if rows else None
+
+
+def search(query: str, top_k: int = 10, *, dense_only: bool = False) -> list[dict]:
+    """ retrieve research passages in rank order
+
+    - **query**: research question
+    - **top_k**: maximum results within the data api row limit
+    - **dense_only**: skip keyword encoding and rank by cosine distance alone
+    - **returns**: chunk ids, content, metadata and scores in rank order """
+    if not query.strip() or type(top_k) is not int or not 1 <= top_k <= 1000:
+        raise ValueError("expected a nonempty query and a result limit between 1 and 1000")
     rows = transport.call_rpc("hybrid_search", {
         "p_collection": get_research_settings().research_collection,
         "p_embedding": embed_research_queries([query])[0],
-        "p_sparse": sparse_weights([query])[0],
+        "p_sparse": {} if dense_only else sparse_weights([query])[0],
         "p_limit": top_k,
     }, None)
-    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+    if not isinstance(rows, list) or any(not isinstance(row, dict)
+            or not {"id", "content", "metadata", "score"} <= row.keys() for row in rows):
         raise transport.SupabaseDataError("invalid hybrid search response")
     return rows

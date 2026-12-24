@@ -171,11 +171,53 @@ class VectorStoreTests(unittest.TestCase):
         self.assertEqual(self.http.call_count, 2)
 
     def test_invalid_search_skips_model_and_database(self):
-        for query, limit in [(" ", 10), ("strength", 0)]:
+        for query, limit in [(" ", 10), ("strength", 0), ("strength", 1001), ("strength", 1.5)]:
             with self.assertRaises(ValueError):
                 vector_store.search(query, limit)
         self.embed.assert_not_called()
         self.http.assert_not_called()
+
+    def test_dense_search_skips_keyword_encoding_and_uses_one_rpc(self):
+        self.http.side_effect = None
+        self.http.return_value = httpx.Response(200, json=[])
+        with patch.object(vector_store, "sparse_weights") as sparse:
+            self.assertEqual(vector_store.search("strength", dense_only=True), [])
+        sparse.assert_not_called()
+        self.http.assert_called_once()
+        request = self.http.call_args.args[0]
+        self.assertEqual(request.url.path, "/rest/v1/rpc/hybrid_search")
+        self.assertEqual(json.loads(request.content)["p_sparse"], {})
+
+    def test_missing_search_fields_cannot_be_silently_returned_as_evidence(self):
+        self.http.side_effect = None
+        self.http.return_value = httpx.Response(200, json=[{"id": str(uuid4())}])
+        with self.assertRaises(transport.SupabaseDataError):
+            vector_store.search("strength")
+
+    def test_chunk_lookup_is_scoped_and_never_downloads_vectors(self):
+        chunk = {"id": str(uuid4()), "content": "strength", "metadata": {"page": 2}}
+        self.http.side_effect = [httpx.Response(200, json=[chunk]), httpx.Response(200, json=[])]
+        self.assertEqual(vector_store.get_chunk(chunk["id"]), chunk)
+        request = self.http.call_args.args[0]
+        self.assertEqual(request.method, "GET")
+        self.assertEqual(request.url.path, "/rest/v1/research_chunks")
+        self.assertEqual(dict(request.url.params), {"select": "id,content,metadata",
+            "collection": "eq.research", "id": f"eq.{chunk['id']}"})
+        self.assertIsNone(vector_store.get_chunk(str(uuid4())))
+        with self.assertRaises(ValueError):
+            vector_store.get_chunk("invalid")
+        self.assertEqual(self.http.call_count, 2)
+        self.embed.assert_not_called()
+
+    def test_chunk_count_is_exact_above_the_page_limit_and_handles_missing_collections(self):
+        self.http.side_effect = [httpx.Response(200, json=n) for n in (12345, 0, False)]
+        self.assertEqual(vector_store.chunk_count(), 12345)
+        request = self.http.call_args.args[0]
+        self.assertEqual(request.url.path, "/rest/v1/rpc/research_chunk_count")
+        self.assertEqual(json.loads(request.content), {"p_collection": "research"})
+        self.assertEqual(vector_store.chunk_count(), 0)
+        with self.assertRaises(transport.SupabaseDataError):
+            vector_store.chunk_count()
 
 
 class VectorIngestionTests(unittest.TestCase):
