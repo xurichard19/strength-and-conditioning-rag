@@ -33,7 +33,7 @@ begin
   if public.research_chunk_count('absent') <> 0 then raise exception 'missing collection count'; end if;
   insert into public.research_chunks (collection, content, metadata, embedding, sparse) values
     ('papers', 'nearest', '{}', query_vector, '{"8":1}'),
-    ('papers', 'both', '{"page":2}', (array[1,1]::real[] || zeros)::extensions.vector, '{"7":1}'),
+    ('papers', 'both', '{"page":2}', (array[1,1]::real[] || zeros)::extensions.vector, '{"7":1,"12":0.3,"123":0.3,"999":100}'),
     ('papers', 'keyword', '{}', (array[0,1]::real[] || zeros)::extensions.vector, '{"7":2}'),
     ('other', 'outside', '{}', query_vector, '{"7":99}');
   if public.research_chunk_count('papers') <> 3 then raise exception 'incorrect collection count'; end if;
@@ -68,6 +68,13 @@ begin
   if hit.content <> 'nearest' or abs(hit.score + 2.0 / 60 + 1.0 / 1060) > 0.000001 then
     raise exception 'unmatched keywords incorrectly used dense-only scoring';
   end if;
+
+  -- Both rare terms together outweigh the common term. Ignore unrelated weights.
+  select * into strict hit from public.hybrid_search('papers', query_vector, '{"7":1,"12":1,"123":1,"404":1}', 1);
+  if hit.content <> 'both' or abs(hit.score + 2.0 / 61 + 1.0 / 60) > 0.000001 then
+    raise exception 'incorrect multi-term keyword score: %', hit;
+  end if;
+
   begin
     perform public.hybrid_search('stale', query_vector, '{}');
     raise exception 'stale embedding revision accepted';

@@ -9,6 +9,7 @@ from typing import Literal
 import cohere
 import httpx
 from langchain_tavily import TavilySearch
+from langsmith import traceable
 from pydantic import BaseModel, Field
 
 from app.config import get_ai_settings
@@ -59,6 +60,9 @@ def _research_source(identifier: str, text: str, metadata: dict | None, score: f
         content=text.strip(), **citation)
 
 
+@traceable(name="pgvector_search", run_type="retriever",
+    process_inputs=lambda args: {"top_k": args.get("top_k"), "dense_only": args.get("dense_only")},
+    process_outputs=lambda sources: {"result_count": len(sources)} if sources is not None else {})
 async def _research_sources(query: str, top_k: int, *, dense_only: bool = False) -> list[Source]:
     """ keep embedding and database calls off the event loop. legacy dense results omit scores """
     rows = await asyncio.to_thread(vector_store.search, query, top_k, dense_only=dense_only)
