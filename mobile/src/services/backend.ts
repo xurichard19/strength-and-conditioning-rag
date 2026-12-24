@@ -91,11 +91,12 @@ export function profileFromApi(profile: ApiProfile, onboarding: Onboarding | nul
   for (const key of ['daysPerWeek', 'sessionMinutes'] as const) {
     if (typeof answers[key] === 'number' && Number.isFinite(answers[key])) result[key] = answers[key];
   }
-  if (['new', 'intermediate', 'experienced'].includes(String(answers.experienceLevel))) {
-    result.experienceLevel = answers.experienceLevel as Profile['experienceLevel'];
+  const { experienceLevel } = answers;
+  if (experienceLevel === 'new' || experienceLevel === 'intermediate' || experienceLevel === 'experienced') {
+    result.experienceLevel = experienceLevel;
   }
   if (Array.isArray(answers.trainingDays) && answers.trainingDays.every(day => typeof day === 'string')) {
-    result.trainingDays = answers.trainingDays as string[];
+    result.trainingDays = answers.trainingDays;
   }
   return result;
 }

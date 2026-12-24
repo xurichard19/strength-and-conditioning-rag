@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { errorMessage } from '@/lib/errors';
-import { initialPlanPending } from '@/lib/initial-plan';
+import { afterInitialPlanRetry, initialPlanPending } from '@/lib/initial-plan';
 import { backendFor } from '@/services/api';
 import type { PlanningSchedule } from '@/services/backend';
 import { useApp } from '@/state/app-context';
@@ -31,23 +31,29 @@ export function useInitialPlan() {
 
     async function load(retry = false) {
       if (!active || !foreground || pending) return;
-      if (retry && (snapshot.schedule?.initial_plan_status !== 'failed' || !snapshot.schedule.initial_plan_job)) return;
+      const failed = retry ? snapshot.schedule : null;
+      if (retry && (failed?.initial_plan_status !== 'failed' || !failed.initial_plan_job)) return;
       clearTimeout(timer);
       pending = true;
       snapshot = { ...snapshot, loading: !snapshot.schedule, retrying: retry, error: null }; publish();
       try {
-        if (retry) await api.retryPlanningJob(snapshot.schedule!.initial_plan_job!.id);
-        if (!active) return;
+        if (failed?.initial_plan_job) {
+          const job = await api.retryPlanningJob(failed.initial_plan_job.id);
+          if (!active) return;
+          snapshot = { ...snapshot, schedule: afterInitialPlanRetry(failed, job) };
+          publish();
+        }
         const schedule = await api.getPlanningSchedule();
         if (!active) return;
-        // Also refresh an empty calendar loaded elsewhere before Today's first status read.
-        if (schedule?.initial_plan_status === 'ready' && snapshot.schedule?.initial_plan_status !== 'ready') {
+        if (schedule?.initial_plan_status === 'ready' && (snapshot.schedule?.initial_plan_status !== 'ready'
+          || snapshot.schedule.revision !== schedule.revision)) {
           calendarCache.invalidate();
         }
         snapshot = { ...snapshot, schedule };
       } catch (error) {
         if (!active) return;
-        snapshot = { ...snapshot, error: errorMessage(error, retry ? 'Could not retry your plan.' : 'Could not check your plan.') };
+        const retryFailed = retry && snapshot.schedule?.initial_plan_status === 'failed';
+        snapshot = { ...snapshot, error: errorMessage(error, retryFailed ? 'Could not retry your plan.' : 'Could not check your plan.') };
       } finally {
         pending = false;
         if (active) {

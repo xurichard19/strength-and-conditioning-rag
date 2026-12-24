@@ -19,7 +19,7 @@ const message = (error: unknown, fallback: string) => error && typeof error === 
 
 /** Access always comes from the server and belongs to one authenticated account. */
 export function subscriptionAllowsAccess(enabled: boolean, userId: string | null, state: SubscriptionState) {
-  return !enabled || Boolean(userId && state.owner === userId && state.status?.has_access);
+  return !enabled || Boolean(userId && state.owner === userId && grantedStatus(state.status));
 }
 
 const grantedStatus = (status: BillingStatus | null) => status?.has_access === true;
@@ -88,8 +88,9 @@ export function createSubscriptionStore(options: {
     options.onAccessLost?.(state.owner);
   };
   const acceptStatus = (status: BillingStatus, fallbackMessage: string | null = null) => {
-    if (status.has_access === true) hadAccess = true;
-    else if (status.has_access === false) revoke();
+    if (typeof status?.has_access !== 'boolean') throw new Error('Invalid billing status.');
+    if (status.has_access) hadAccess = true;
+    else revoke();
     restoredAccess = restoredAccess && status.has_access;
     const recovery = subscriptionRecoveryMessage(status);
     pendingSync = pendingSync && !status.has_access && !recovery;

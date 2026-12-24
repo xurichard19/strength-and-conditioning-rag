@@ -29,6 +29,18 @@ test('legacy completion remains valid without a version or a database write', ()
   assert.equal('onboardingVersion' in answers, false);
 });
 
+test('malformed saved choices fall back to the profile without coercing JSON to strings', () => {
+  for (const answers of [
+    { experienceLevel: ['new'], venue: ['gym'] },
+    { experienceLevel: { toString: false }, venue: { toString: false } },
+  ]) {
+    const restored = backend.profileFromApi({ id: 'athlete', display_name: 'Ada', timezone: 'UTC' },
+      { answers, completed_at: null }, profile);
+    assert.equal(restored.experienceLevel, profile.experienceLevel);
+    assert.equal(onboarding.onboardingDraft(restored, answers).venue, 'dumbbells');
+  }
+});
+
 test('v2 saves the actual questions, typed notes, and a consistent profile that round trips', () => {
   const draft = { ...onboarding.onboardingDraft(profile, {}), sport: '  Tennis  ', sportGoal: ' Last the whole match ',
     balance: 'cardio' as const, venue: 'home' as const, lifts14: 0,

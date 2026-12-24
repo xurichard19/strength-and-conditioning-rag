@@ -33,22 +33,30 @@ function ResetFeedback({ recovery, error }: { recovery: boolean; error: string |
 }
 
 export default function ResetPasswordScreen() {
-  const { colors, passwordRecovery, updatePassword } = useApp();
+  const { colors, passwordRecovery, updatePassword, signOut } = useApp();
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const valid = password.length >= 8 && password === confirmation && passwordRecovery;
+  const valid = passwordRecovery && (saved || (password.length >= 8 && password === confirmation));
 
   const submit = async () => {
     if (!valid || busy) return;
     setBusy(true);
     setError(null);
-    const result = await updatePassword(password);
+    if (!saved) {
+      const result = await updatePassword(password);
+      if (!result.ok) { setError(result.message); setBusy(false); return; }
+      setSaved(true);
+      setPassword('');
+      setConfirmation('');
+    }
+    const signedOut = await signOut();
     setBusy(false);
-    if (!result.ok) setError(result.message);
-    else router.replace({ pathname: '/auth', params: { reset: 'success' } });
+    if (signedOut) router.replace({ pathname: '/auth', params: { reset: 'success' } });
+    else setError('Your password was updated, but you are still signed in. Please retry sign-out.');
   };
 
   return (
@@ -56,14 +64,16 @@ export default function ResetPasswordScreen() {
       <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           <AppText weight="medium" style={styles.brand}>Arcel</AppText>
-          <AppText style={styles.title}>Choose a new password</AppText>
-          <AppText tone="secondary" style={styles.copy}>Use something unique that you don’t use for another account.</AppText>
+          <AppText style={styles.title}>{saved ? 'Password updated' : 'Choose a new password'}</AppText>
+          <AppText tone="secondary" style={styles.copy}>{saved ? 'Sign out to finish resetting your password.' : "Use something unique that you don't use for another account."}</AppText>
           <View style={styles.card}>
-            <PasswordField label="New password" value={password} onChange={setPassword} visible={showPassword} onToggle={() => setShowPassword((current) => !current)} />
-            <PasswordField label="Confirm password" value={confirmation} onChange={setConfirmation} visible={showPassword} onToggle={() => setShowPassword((current) => !current)} />
-            <PasswordRequirements password={password} confirmation={confirmation} />
+            {!saved ? <>
+              <PasswordField label="New password" value={password} onChange={setPassword} visible={showPassword} onToggle={() => setShowPassword((current) => !current)} />
+              <PasswordField label="Confirm password" value={confirmation} onChange={setConfirmation} visible={showPassword} onToggle={() => setShowPassword((current) => !current)} />
+              <PasswordRequirements password={password} confirmation={confirmation} />
+            </> : null}
             <ResetFeedback recovery={passwordRecovery} error={error} />
-            <PrimaryButton disabled={!valid} loading={busy} onPress={() => void submit()}>Update password</PrimaryButton>
+            <PrimaryButton disabled={!valid} loading={busy} onPress={submit}>{saved ? 'Sign out' : 'Update password'}</PrimaryButton>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

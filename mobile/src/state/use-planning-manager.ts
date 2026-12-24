@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 
 import { shiftDays, type CalendarSnapshot } from '@/lib/calendar';
 import { errorMessage } from '@/lib/errors';
-import { initialPlanPending } from '@/lib/initial-plan';
+import { afterInitialPlanRetry, initialPlanPending } from '@/lib/initial-plan';
 import { backendFor } from '@/services/api';
 import type { PlanningChange, PlanningJob, PlanningSchedule } from '@/services/backend';
 import { useApp } from '@/state/app-context';
@@ -76,7 +76,7 @@ export function usePlanningManager() {
           const cached = calendarCache.peek(start, end);
           const calendar = await calendarCache.load(api, start, end, force || Boolean(cached && cached.data.revision !== schedule.revision));
           if (!visible) return;
-          if (!calendar) throw new Error('Your plan changed while loading. Refresh to try again.');
+          if (calendar?.revision !== schedule.revision) throw new Error('Your plan changed while loading. Refresh to try again.');
           snapshot = { ...snapshot, calendar };
         }
         snapshot = { ...snapshot, overviewLoaded: true };
@@ -89,7 +89,8 @@ export function usePlanningManager() {
 
     async function load(action: Action) {
       if (!visible || !foreground || pending || (action === 'more' && !snapshot.hasMore)) return;
-      if (action === 'retry' && (snapshot.schedule?.initial_plan_status !== 'failed' || !snapshot.schedule.initial_plan_job)) return;
+      const failed = action === 'retry' ? snapshot.schedule : null;
+      if (action === 'retry' && (failed?.initial_plan_status !== 'failed' || !failed.initial_plan_job)) return;
       if (action === 'focus' && snapshot.loaded && snapshot.overviewLoaded && !snapshot.error && !snapshot.overviewError
           && !snapshot.jobs.some(job => job.status === 'pending' || job.status === 'running')
           && !initialPlanPending(snapshot.schedule)
@@ -102,8 +103,12 @@ export function usePlanningManager() {
         ...(action !== 'more' ? { fetchedAt: -Infinity } : {}) };
       publish();
       try {
-        if (action === 'retry') await api.retryPlanningJob(snapshot.schedule!.initial_plan_job!.id);
-        if (!visible) return;
+        if (failed?.initial_plan_job) {
+          const job = await api.retryPlanningJob(failed.initial_plan_job.id);
+          if (!visible) return;
+          snapshot = { ...snapshot, schedule: afterInitialPlanRetry(failed, job) };
+          publish();
+        }
         // Read history and coverage after jobs so a completed job's publication cannot be missed.
         const jobs = action === 'more' ? snapshot.jobs : await api.getPlanningJobs();
         if (!visible) return;

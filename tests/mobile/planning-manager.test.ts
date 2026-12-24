@@ -262,6 +262,38 @@ test('planning pages by revision without overlapping requests and preserves olde
   f.focus(false); await f.flush();
 });
 
+test('Plans keeps polling after an accepted retry if the next jobs read fails', async () => {
+  let reads = 0; let retries = 0;
+  const f = fixture({
+    getPlanningJobs: async () => { if (++reads === 2) throw new Error('offline'); return []; },
+    getPlanningHistory: async () => history(),
+    getPlanningSchedule: async () => reads === 1 ? { ...schedule(0), horizon_end: null,
+      initial_plan_status: 'failed', initial_plan_job: { ...job, status: 'failed' } } : schedule(),
+    retryPlanningJob: async () => { retries++; return job; },
+    getCalendarRange: async () => ({ revision: 1, workouts: [], sports_workouts: [] }),
+  });
+  await f.flush(); await f.value.retryInitialPlan(); await f.flush();
+  assert.equal(f.value.schedule?.initial_plan_status, 'running');
+  assert.equal(f.value.error, 'offline'); assert.equal(f.timerCount, 1);
+  await f.value.retryInitialPlan(); assert.equal(retries, 1);
+  f.tick(); await f.flush();
+  assert.equal(f.value.schedule?.initial_plan_status, 'ready');
+  assert.equal(f.value.error, null); assert.equal(f.timerCount, 0);
+});
+
+test('Plans rejects a calendar from a different revision and recovers on refresh', async () => {
+  let revision = 1;
+  const f = fixture({ getPlanningJobs: async () => [], getPlanningHistory: async () => history(),
+    getPlanningSchedule: async () => schedule(revision),
+    getCalendarRange: async () => ({ revision: 2, workouts: [], sports_workouts: [] }) });
+  await f.flush();
+  assert.equal(f.value.overviewLoaded, false); assert.equal(f.value.calendar, null);
+  assert.match(f.value.overviewError ?? '', /plan changed/);
+  revision = 2; await f.value.refresh(); await f.flush();
+  assert.equal(f.value.overviewLoaded, true); assert.equal(f.render().calendar?.revision, 2);
+  assert.equal(f.value.overviewError, null); assert.equal(f.timerCount, 0);
+});
+
 test('overview loads independently, avoids calendar reads on unchanged polls, and refreshes changed coverage', async () => {
   const jobs = deferred<PlanningJob[]>(); let current = schedule(); let overviewReads = 0;
   let calendarRead = deferred<CalendarResponse>();

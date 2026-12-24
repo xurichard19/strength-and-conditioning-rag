@@ -53,8 +53,8 @@ function DailyWorkout({ session, onOpen }: { session: CalendarEntry; onOpen: () 
         <AppText style={[styles.body, styles.copy]}>{exercise.name}</AppText>
       </View>)}
     </View> : null}
-    <PrimaryButton accessibilityLabel={`Start ${session.title}`} accessibilityHint="Opens the saved exercises and set targets" onPress={onOpen}>
-      Start session
+    <PrimaryButton accessibilityLabel={`View ${session.title} workout`} accessibilityHint="Opens the saved exercises and set targets" onPress={onOpen}>
+      View workout
     </PrimaryButton>
   </Card>;
 }
@@ -65,6 +65,8 @@ export default function TodayScreen() {
   const [opened, setOpened] = useState<{ id: string; kind: CalendarEntry['kind']; userId: string } | null>(null);
   const { data, loading, error, refresh } = useCalendarRange(today, today);
   const initialPlan = useInitialPlan();
+  const ready = initialPlan.schedule?.initial_plan_status === 'ready';
+  const covered = initialPlan.schedule?.horizon_end && initialPlan.schedule.horizon_end >= today;
   const refreshToday = async () => { await Promise.all([refresh(), initialPlan.refresh()]); };
   const sessions = data?.entries.filter(session => session.date === today && session.status !== 'cancelled') ?? [];
   const selected = opened?.userId === authSession?.user.id
@@ -89,7 +91,11 @@ export default function TodayScreen() {
       <SecondaryButton onPress={() => void refresh()}>Retry workouts</SecondaryButton>
     </Card> : null}
     {sessions.map(session => <DailyWorkout key={`${session.kind}:${session.id}`} session={session} onOpen={() => open(session)} />)}
-    {initialPlan.schedule?.initial_plan_status === 'ready' && data && !loading && !error && !sessions.length ? <Card style={styles.rest}>
+    {ready && (initialPlan.error || !covered) ? <Card style={styles.session}>
+      <AppText tone="secondary">{initialPlan.error || 'Your current plan does not cover today yet.'}</AppText>
+      <SecondaryButton onPress={() => void refreshToday()}>Check again</SecondaryButton>
+    </Card> : null}
+    {ready && covered && !initialPlan.error && data && !loading && !error && !sessions.length ? <Card style={styles.rest}>
       <View aria-hidden style={[styles.milestoneIcon, { backgroundColor: colors.tintSoft }]}>
         <Moon size={20} color={colors.tintText} strokeWidth={1.5} />
       </View>

@@ -100,6 +100,19 @@ test('network, timeout, rate-limit and service failures preserve a previously pa
   }
 });
 
+test('malformed billing responses preserve only previously verified access', async () => {
+  const f = fixture();
+  f.setRead(async () => ({ ...status(), has_access: 'false' } as unknown as BillingStatus));
+  f.store.setUser('a'); await flush();
+  assert.equal(logic.subscriptionAllowsAccess(true, 'a', f.store.getSnapshot()), false);
+  assert.match(f.store.getSnapshot().error!, /Could not verify/);
+  f.setRead(async () => status(true)); await f.store.refresh();
+  f.setSync(async () => [] as unknown as BillingStatus); await f.store.manage();
+  assert.equal(f.store.getSnapshot().status?.has_access, true);
+  assert.match(f.store.getSnapshot().error!, /Could not verify/);
+  assert.deepEqual(f.lostAccess, []);
+});
+
 test('SDK and unpaid statuses cannot become an outage grant', async () => {
   for (const previous of [null, status()]) {
     const f = fixture({ customerInfo: async () => info(true) });
