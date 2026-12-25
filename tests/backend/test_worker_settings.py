@@ -61,7 +61,7 @@ class WorkerSettingsTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_planning_research_uses_worker_credentials_and_returns_ranked_evidence(self):
         query = SearchQuery(query='strength', providers='research')
-        rows = [{'id': 'chunk-1', 'content': 'excerpt', 'metadata': {'page': 4}, 'score': -.04}]
+        rows = [{'id': 'chunk-1', 'content': 'excerpt', 'metadata': {'page': 4}, 'score': 0}]
         respond = Mock(return_value=httpx.Response(200, json=rows))
         with httpx.Client(transport=httpx.MockTransport(respond)) as client, \
                 patch.object(transport, 'get_http_client', return_value=client), \
@@ -76,9 +76,9 @@ class WorkerSettingsTests(unittest.IsolatedAsyncioTestCase):
         payload = json.loads(request.content)
         self.assertEqual(payload['p_collection'], 'research')
         self.assertEqual(payload['p_limit'], 10)
-        self.assertTrue(payload['p_sparse'])
+        self.assertEqual(payload['p_sparse'], {})
         self.assertEqual(result['warnings'], [])
-        self.assertEqual([(s.chunk_id, s.page, s.score) for s in result['sources']], [('chunk-1', 4, -.04)])
+        self.assertEqual([(s.chunk_id, s.page, s.score) for s in result['sources']], [('chunk-1', 4, None)])
 
     async def test_missing_payment_provider_credentials_reject_both_job_services_at_startup(self):
         with patch.dict('os.environ', {key: value for key, value in WORKER_ENV.items()

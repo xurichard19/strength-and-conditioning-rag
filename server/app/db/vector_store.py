@@ -89,9 +89,9 @@ def sparse_weights(texts: list[str]) -> list[dict[str, float]]:
 
 
 def preload_research_models() -> None:
-    """ warm both query encoders before accepting requests """
+    """ warm the dense query encoder before accepting requests """
     embed_research_queries(["training"])
-    sparse_weights(["training"])
+    # sparse_weights(["training"])
 
 
 # document loading

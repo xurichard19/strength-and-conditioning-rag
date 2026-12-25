@@ -64,14 +64,14 @@ def _research_source(identifier: str, text: str, metadata: dict | None, score: f
     process_inputs=lambda args: {"top_k": args.get("top_k"), "dense_only": args.get("dense_only")},
     process_outputs=lambda sources: {"result_count": len(sources)} if sources is not None else {})
 async def _research_sources(query: str, top_k: int, *, dense_only: bool = False) -> list[Source]:
-    """ keep embedding and database calls off the event loop. legacy dense results omit scores """
+    """ keep embedding and database calls off the event loop. omit dense rank positions from scores """
     rows = await asyncio.to_thread(vector_store.search, query, top_k, dense_only=dense_only)
     return [_research_source(row["id"], row["content"], row["metadata"], None if dense_only else row["score"])
         for row in rows if row["content"] and row["content"].strip()]
 
 
 async def search_research_docs(query: str, top_k: int) -> list[Source]:
-    """ legacy dense retrieval. workflows use hybrid_search_research_docs for research excerpts
+    """ rank research excerpts by cosine distance
 
     - **query**: standalone retrieval question
     - **top_k**: bounded number of chunks
@@ -137,8 +137,11 @@ async def _retrieve(provider: str, query: str, top_k: int) -> SearchResponse:
     """ search wrapper, isolate provider failures """
     try:
         async with asyncio.timeout(SEARCH_TIMEOUT_SECONDS):
-            sources = await (hybrid_search_research_docs(query, top_k)
-                if provider == "research" else web_search(query, top_k))
+            if provider == "research":
+                # sources = await hybrid_search_research_docs(query, top_k)
+                sources = await search_research_docs(query, top_k)
+            else:
+                sources = await web_search(query, top_k)
         return SearchResponse(results=sources)
     except Exception as exc:
         cause = exc.__cause__ if isinstance(exc, SupabaseDataError) else exc

@@ -32,9 +32,9 @@ class ChatPolicy:
 
 
 CHAT_POLICIES: dict[ChatMode, ChatPolicy] = {
-    "quick": ChatPolicy(retries=1, results_per_provider=5, deadline_seconds=150,
+    "quick": ChatPolicy(retries=0, results_per_provider=5, deadline_seconds=150,
         history_messages=5),
-    "deep": ChatPolicy(retries=3, results_per_provider=10, deadline_seconds=240,
+    "deep": ChatPolicy(retries=2, results_per_provider=10, deadline_seconds=240,
         history_messages=10),
 }
 

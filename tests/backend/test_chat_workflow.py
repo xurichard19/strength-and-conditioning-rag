@@ -67,11 +67,11 @@ class ChatWorkflowTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_user_context_is_optional_and_read_once_not_on_each_search_retry(self):
         self.router.return_value = route(user_context='training')
-        self.evaluator.return_value = review('boxing strength intervention')
-        await self.run_chat()
+        self.evaluator.side_effect = [review('boxing strength intervention'), review(sufficient=True)]
+        await self.run_chat('deep')
         self.user_context.assert_awaited_once_with(CONTEXT, self.router.return_value, TODAY)
         self.assertEqual(self.search.await_count, 2)
-        self.assertEqual(self.evaluator.await_count, 1)
+        self.assertEqual(self.evaluator.await_count, 2)
         self.assertIn('training', str(self.generator.call_args.args[0]))
 
     async def test_profile_only_request_loads_context_without_research(self):
@@ -92,7 +92,7 @@ class ChatWorkflowTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.wait_for(context_started.wait(), 1)
             return SearchResponse(results=[Source(source_type='research', document_id='one', content='finding')])
         self.user_context.side_effect, self.search.side_effect = context_read, research
-        await self.run_chat()
+        await self.run_chat('deep')
         self.evaluator.assert_awaited_once()
         self.generator.assert_awaited_once()
         evaluated = json.loads(self.evaluator.call_args.args[0][-1].content)
@@ -153,10 +153,10 @@ class ChatWorkflowTests(unittest.IsolatedAsyncioTestCase):
                 self.generator.assert_not_awaited()
 
     async def test_quick_and_deep_stop_at_exact_budget_without_final_evaluator(self):
-        for mode, rounds in [('quick', 2), ('deep', 4)]:
+        for mode, rounds in [('quick', 1), ('deep', 3)]:
             with self.subTest(mode=mode):
                 self.search.reset_mock(); self.evaluator.reset_mock()
-                self.evaluator.side_effect = [review(f'boxing study {index}') for index in range(3)]
+                self.evaluator.side_effect = [review(f'boxing study {index}') for index in range(rounds - 1)]
                 await self.run_chat(mode)
                 self.assertEqual(self.search.await_count, rounds)
                 self.assertEqual(self.evaluator.await_count, rounds - 1)
@@ -168,9 +168,9 @@ class ChatWorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.evaluator.await_count, 1)
 
     async def test_slow_retrieval_skips_evaluation_to_preserve_answer_time(self):
-        with patch('app.ai.workflows.chat.graph.monotonic', return_value=100), \
+        with patch('app.ai.workflows.chat.graph.monotonic', return_value=10), \
              patch('app.ai.workflows.chat.nodes.evaluate.monotonic', return_value=140):
-            await self.run_chat()
+            await self.run_chat('deep')
         self.search.assert_awaited_once()
         self.evaluator.assert_not_awaited()
         self.generator.assert_awaited_once()
@@ -178,9 +178,9 @@ class ChatWorkflowTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_retry_is_skipped_if_evaluation_used_the_remaining_research_time(self):
         self.evaluator.return_value = review('new evidence')
-        with patch('app.ai.workflows.chat.graph.monotonic', return_value=100), \
+        with patch('app.ai.workflows.chat.graph.monotonic', return_value=10), \
              patch('app.ai.workflows.chat.nodes.evaluate.monotonic', side_effect=[129, 151]):
-            await self.run_chat()
+            await self.run_chat('deep')
         self.evaluator.assert_awaited_once()
         self.search.assert_awaited_once()
         self.generator.assert_awaited_once()
@@ -205,7 +205,7 @@ class ChatWorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.router.return_value = route('research').model_copy(update={
             'search': SearchQuery(query='running before lifting', providers='research')})
         self.evaluator.return_value = review('lifting before running')
-        await self.run_chat()
+        await self.run_chat('deep')
         self.assertEqual([call.args[0] for call in self.search.call_args_list],
             ['running before lifting', 'lifting before running'])
 
@@ -214,7 +214,7 @@ class ChatWorkflowTests(unittest.IsolatedAsyncioTestCase):
         second = Source(source_type='research', document_id='chunk-b', content='new finding')
         self.search.side_effect = [SearchResponse(results=[first]), SearchResponse(results=[first, second])]
         self.evaluator.return_value = review('boxing strength study')
-        events = await self.run_chat()
+        events = await self.run_chat('deep')
         sources = next(event['sources'] for event in events if event['type'] == 'sources')
         self.assertEqual([source['document_id'] for source in sources], ['chunk-a', 'chunk-b'])
         self.assertIn(first.content, str(self.generator.call_args.args[0]))
@@ -223,13 +223,13 @@ class ChatWorkflowTests(unittest.IsolatedAsyncioTestCase):
     async def test_search_warnings_reach_evaluation_and_generation(self):
         warning = 'web search unavailable; no evidence from this attempt'
         self.search.return_value = SearchResponse(warnings=[warning])
-        await self.run_chat()
+        await self.run_chat('deep')
         self.assertIn(warning, str(self.evaluator.call_args.args[0]))
         self.assertIn(warning, str(self.generator.call_args.args[0]))
 
     async def test_evaluator_failure_generates_with_explicit_warnings(self):
         self.evaluator.side_effect = TimeoutError('private provider error')
-        await self.run_chat()
+        await self.run_chat('deep')
         self.assertEqual(self.search.await_count, 1)
         prompt = str(self.generator.call_args.args[0])
         self.assertIn('warnings', prompt)
@@ -238,7 +238,8 @@ class ChatWorkflowTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_invalid_evaluation_response_does_not_break_generation(self):
         self.evaluator.return_value = None
-        await self.run_chat()
+        await self.run_chat('deep')
+        self.evaluator.assert_awaited_once()
         self.assertEqual(self.search.await_count, 1)
         self.generator.assert_awaited_once()
 
@@ -319,6 +320,6 @@ class ChatWorkflowTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_simultaneous_turns_have_independent_retry_state(self):
         self.evaluator.return_value = review('new boxing evidence')
-        runs = await asyncio.gather(self.run_chat(), self.run_chat())
-        self.assertEqual(self.search.await_count, 4)
+        runs = await asyncio.gather(self.run_chat('quick'), self.run_chat('deep'))
+        self.assertEqual(self.search.await_count, 3)
         self.assertTrue(all(events[-1] == {'type': 'done'} for events in runs))
