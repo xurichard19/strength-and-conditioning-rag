@@ -54,7 +54,7 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_pgvector_and_tavily_are_sibling_runs_under_search(self):
         client = Mock(spec=Client)
-        rows = [{'id': 'chunk', 'content': 'private passage', 'metadata': {}, 'score': -.04}]
+        rows = [{'id': 'chunk', 'content': 'private passage', 'metadata': {}, 'score': 0}]
         with tracing_context(enabled=True, client=client), trace('search') as parent, \
                 patch.object(vector_store, 'search', return_value=rows), \
                 patch.object(search.TavilySearch, '_arun', return_value={'results': []}):
@@ -64,7 +64,7 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(set(children), {'pgvector_search', 'tavily_search'})
         run = children['pgvector_search']
         self.assertEqual(run['run_type'], 'retriever')
-        self.assertEqual(run['inputs'], {'top_k': 5, 'dense_only': False})
+        self.assertEqual(run['inputs'], {'top_k': 5, 'dense_only': True})
         end = next(update for _, update in client.update_run.call_args_list if update['run_id'] == run['id'])
         self.assertEqual(end['outputs'], {'result_count': 1})
 
@@ -120,12 +120,12 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
             'license_url': 'https://creativecommons.org/licenses/by/4.0/', 'copyright_notice': 'Copyright the authors'}
         chunk_ids = ['50a3d460-c74b-4fe1-971c-dfa32567ddfd', 'c1965c92-1fe9-45ec-bdfc-41c69dd3d6e4']
         rows = [
-            {'id': chunk_ids[0], 'content': 'first passage', 'metadata': {**metadata, 'page': 1}, 'score': -.04},
-            {'id': chunk_ids[1], 'content': 'second passage', 'metadata': {**metadata, 'page': 2}, 'score': -.03},
+            {'id': chunk_ids[0], 'content': 'first passage', 'metadata': {**metadata, 'page': 1}, 'score': 0},
+            {'id': chunk_ids[1], 'content': 'second passage', 'metadata': {**metadata, 'page': 2}, 'score': 1},
         ]
         with patch.object(vector_store, 'search', return_value=rows) as read:
             response = await search.search_sources('training', providers='research', top_k=2)
-        read.assert_called_once_with('training', 2, dense_only=False)
+        read.assert_called_once_with('training', 2, dense_only=True)
         sources = response.results
         self.assertEqual(response.warnings, [])
         self.assertEqual([source.chunk_id for source in sources], chunk_ids)
@@ -135,7 +135,7 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual({field: source[field] for field in metadata}, metadata)
             self.assertEqual(source['chunk_id'], chunk_ids[index])
             self.assertEqual(source['page'], index + 1)
-            self.assertEqual(source['score'], [-.04, -.03][index])
+            self.assertIsNone(source['score'])
         self.assertIn('10.1234/training', search.format_sources_for_prompt(sources))
 
     async def test_web_preserves_provider_urls_and_text_without_clipping_results(self):
@@ -163,7 +163,7 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
         async def web(*args):
             started.set()
             return [Source(source_type='web', url='https://example.org', content='usable result')]
-        with patch.object(search, 'hybrid_search_research_docs', side_effect=research), patch.object(search, 'web_search', side_effect=web):
+        with patch.object(search, 'search_research_docs', side_effect=research), patch.object(search, 'web_search', side_effect=web):
             response = await search.search_sources('test', top_k=3)
         self.assertEqual(len(response.results), 1)
         self.assertIn('research search unavailable', response.warnings[0])
@@ -190,11 +190,9 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_search_accepts_long_queries_and_forwards_provider_result_count(self):
         query = 'training ' * 100
-        with patch.object(search, 'hybrid_search_research_docs', new=AsyncMock(return_value=[])) as read, \
-             patch.object(search, 'search_research_docs', new=AsyncMock()) as dense:
+        with patch.object(search, 'search_research_docs', return_value=[]) as read:
             await search.search_sources(query, providers='research', top_k=10)
         read.assert_awaited_once_with(query, 10)
-        dense.assert_not_awaited()
 
     async def test_hybrid_search_preserves_rpc_scores_with_and_without_keyword_tokens(self):
         embedding = [1.] + [0.] * 383
@@ -214,13 +212,13 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(sources, [Source(source_type='research', chunk_id='chunk-1',
                     content='full passage', score=score)])
 
-    async def test_research_does_not_retry_empty_results_or_failures_as_dense_queries(self):
+    async def test_research_does_not_retry_empty_results_or_failures(self):
         for error in (None, RuntimeError('embedding failed'), SupabaseDataError('query failed')):
             with self.subTest(error=error), \
                     patch.object(vector_store, 'search', return_value=[], side_effect=error) as read, \
                     patch.object(search, 'capture_failure') as report:
                 response = await search.search_sources('boxing', providers='research')
-                read.assert_called_once_with('boxing', 5, dense_only=False)
+                read.assert_called_once_with('boxing', 5, dense_only=True)
                 self.assertEqual(response.results, [])
                 if error is None:
                     self.assertEqual(response.warnings, [])
@@ -238,7 +236,7 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
                 patch.object(search, 'web_search', new=AsyncMock(return_value=[web])), \
                 patch.object(search, 'capture_failure') as report:
             response = await search.search_sources('boxing', providers='both')
-        read.assert_called_once_with('boxing', 5, dense_only=False)
+        read.assert_called_once_with('boxing', 5, dense_only=True)
         report.assert_not_called()
         self.assertEqual(response.results, [web])
         self.assertEqual(response.warnings, ['research search unavailable; no evidence from this attempt'])

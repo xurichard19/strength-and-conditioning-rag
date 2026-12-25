@@ -100,7 +100,7 @@ Publish atomically`"]
 
 ### Chat LangGraph Workflow
 
-Quick chat can refine a search once. Deep research can refine it up to three times.
+Quick Chat searches at most once. Deep Research can refine the search up to twice.
 
 ```mermaid
 flowchart TB
@@ -163,7 +163,7 @@ No publication`"]
 
 ### Database Infrastructure
 
-Supabase stores training data and powers hybrid search with pgvector and BM25.
+Supabase stores training data and retrieves research by cosine similarity with pgvector.
 
 ```mermaid
 erDiagram
@@ -419,4 +419,4 @@ build and install ios release on a device from /mobile
 run web client from /client
 >> npm run dev
 
-[^chroma]: Arcel's Chroma Cloud integration was sunsetted on December 22, 2026 (100% top-10 ranking parity, median retrieval latency 704 ms on Chroma Cloud → ~490 ms pgvector + HNSW).
+[^chroma]: Arcel's Chroma Cloud integration was sunsetted on December 22, 2026. The hybrid search benchmark showed 100% top-10 ranking parity and median retrieval latency of 704 ms on Chroma Cloud versus ~490 ms on pgvector + HNSW.

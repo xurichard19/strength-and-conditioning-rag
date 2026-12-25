@@ -242,7 +242,7 @@ class RetrievalObservabilityTests(unittest.IsolatedAsyncioTestCase):
         return [item.payload.json for item in self.transport.items if item.headers['type'] == 'event']
 
     async def test_swallowed_retrieval_failure_reports_without_attaching_the_query(self):
-        with patch.object(search, 'hybrid_search_research_docs', new=AsyncMock(side_effect=RuntimeError('invalid index'))):
+        with patch.object(search, 'search_research_docs', side_effect=RuntimeError('invalid index')):
             response = await search.search_sources('private athlete question', providers='research')
         self.assertEqual(response.results, [])
         self.assertEqual(len(self.errors()), 1)
@@ -251,7 +251,7 @@ class RetrievalObservabilityTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_bounded_retrieval_timeouts_do_not_create_issues(self):
         for error in (TimeoutError(), httpx.ReadTimeout('deadline')):
-            with patch.object(search, 'hybrid_search_research_docs', new=AsyncMock(side_effect=error)):
+            with patch.object(search, 'search_research_docs', side_effect=error):
                 await search.search_sources('training', providers='research')
         self.assertEqual(self.errors(), [])
 

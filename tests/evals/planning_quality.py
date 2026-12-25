@@ -75,7 +75,7 @@ def instrument():
     for module, name in ((prepare, "decision_model"), (evaluate, "decision_model"), (generate, "generation_model")):
         factory = getattr(module, name)
         setattr(module, name, lambda *args, factory=factory: factory(*args).with_config(callbacks=[Usage()]))
-    for name, provider in (("hybrid_search_research_docs", "research"), ("web_search", "web")):
+    for name, provider in (("search_research_docs", "research"), ("web_search", "web")):
         original = getattr(search, name)
 
         def observe_provider(operation, label):
