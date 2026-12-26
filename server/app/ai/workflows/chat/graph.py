@@ -19,12 +19,12 @@ from app.contracts import ChatMode
 def retrieval_nodes(state: ChatState) -> list[str]:
     """ select independent reads to run together, or generate when neither is needed
 
-    - **state**: chat route, selected context and search providers
+    - **state**: chat route, selected context and optional query
     - **returns**: context and/or search nodes, or the generation node when neither is needed """
     nodes = []
     if state["route"].user_context != "none":
         nodes.append("context")
-    if state["search"].providers != "none":
+    if state["search"]:
         nodes.append("search")
     return nodes or ["generate"]
 
@@ -32,9 +32,9 @@ def retrieval_nodes(state: ChatState) -> list[str]:
 def after_retrieval(state: ChatState) -> str:
     """ evaluate only after a search and while another search round is available
 
-    - **state**: selected search providers and remaining retries
+    - **state**: current query and remaining retries
     - **returns**: evaluation when another search is possible, otherwise generation """
-    return "evaluate" if state["search"].providers != "none" and state["retries_left"] > 0 else "generate"
+    return "evaluate" if state["search"] and state["retries_left"] > 0 else "generate"
 
 
 def build_chat_workflow():

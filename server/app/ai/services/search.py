@@ -1,25 +1,23 @@
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from functools import lru_cache
-from hashlib import sha256
 from itertools import chain
 import logging
-from typing import Literal
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 import cohere
 import httpx
-from langchain_tavily import TavilySearch
 from langsmith import traceable
 from pydantic import BaseModel, Field
 
 from app.config import get_ai_settings
 from app.contracts import RESEARCH_METADATA_FIELDS, Source, metadata_text
 from app.db import SupabaseDataError, vector_store
+from app.http import get_async_http_client
 from app.observability import capture_failure
 
 
 logger = logging.getLogger(__name__)
-SEARCH_PROVIDERS = {"none": (), "research": ("research",), "web": ("web",), "both": ("research", "web")}
 SEARCH_TIMEOUT_SECONDS = 25
 
 
@@ -28,20 +26,15 @@ class SearchResponse(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
-def search_key(query: str) -> str:
-    """ **query**: search text to normalize. **returns**: normalized key for comparing search queries """
-    return " ".join("".join(char if char.isalnum() else " " for char in query.casefold()).split())
+def new_search_query(query: str | None, attempted: Iterable[str] = ()) -> str:
+    """ **query**: proposed search. **attempted**: earlier queries in this run.
+    **returns**: trimmed query or an empty string for missing, punctuation-only or repeated queries """
+    def key(text: str) -> str:
+        return " ".join("".join(char if char.isalnum() else " " for char in text.casefold()).split())
 
-
-@lru_cache(maxsize=2)
-def web_search_client(top_k: int):
-    """ initialize tavily client, cache limit of two for quick chat and deep research
-
-    - **top_k**: maximum search results
-    - **returns**: cached tavily client configured for the requested result limit """
-    return TavilySearch(tavily_api_key=get_ai_settings().tavily_api_key,
-        max_results=top_k, search_depth="fast", include_answer=False,
-        include_raw_content=False, include_images=False, auto_parameters=False)
+    query = (query or "").strip()
+    candidate = key(query)
+    return query if candidate and candidate not in map(key, attempted) else ""
 
 
 @lru_cache(maxsize=1)
@@ -63,31 +56,16 @@ def _research_source(identifier: str, text: str, metadata: dict | None, score: f
 @traceable(name="pgvector_search", run_type="retriever",
     process_inputs=lambda args: {"top_k": args.get("top_k"), "dense_only": args.get("dense_only")},
     process_outputs=lambda sources: {"result_count": len(sources)} if sources is not None else {})
-async def _research_sources(query: str, top_k: int, *, dense_only: bool = False) -> list[Source]:
-    """ keep embedding and database calls off the event loop. omit dense rank positions from scores """
+async def search_research_docs(query: str, top_k: int, *, dense_only: bool = True) -> list[Source]:
+    """ embed and search off the event loop
+
+    - **query**: standalone research question
+    - **top_k**: maximum number of chunks
+    - **dense_only**: use cosine distance alone. set to false to restore sparse bm25 fusion
+    - **returns**: ranked excerpts with citations and chunk ids. only hybrid scores are exposed """
     rows = await asyncio.to_thread(vector_store.search, query, top_k, dense_only=dense_only)
     return [_research_source(row["id"], row["content"], row["metadata"], None if dense_only else row["score"])
         for row in rows if row["content"] and row["content"].strip()]
-
-
-async def search_research_docs(query: str, top_k: int) -> list[Source]:
-    """ rank research excerpts by cosine distance
-
-    - **query**: standalone retrieval question
-    - **top_k**: bounded number of chunks
-    - **returns**: original excerpts with citation metadata and chunk identifiers """
-    return await _research_sources(query, top_k, dense_only=True)
-
-
-async def hybrid_search_research_docs(query: str, top_k: int = 10) -> list[Source]:
-    """ rank research excerpts with 2:1 dense-to-sparse reciprocal rank fusion. use dense
-    ranking alone for queries without keyword tokens
-
-    - **query**: research question
-    - **top_k**: result count
-    - **returns**: research sources in fused rank order, retaining chunk ids, available citation metadata
-      and rrf scores """
-    return await _research_sources(query, top_k)
 
 
 async def rerank_research_results(query: str, research_documents: list[str], top_n: int = 5) -> list[str]:
@@ -110,14 +88,22 @@ async def rerank_research_results(query: str, research_documents: list[str], top
     return ranked
 
 
+@traceable(name="tavily_search", run_type="tool",
+    process_inputs=lambda args: {"top_k": args["top_k"]},
+    process_outputs=lambda sources: {"result_count": len(sources)} if sources is not None else {})
 async def web_search(query: str, top_k: int) -> list[Source]:
     """ return tavily titles, snippets and citation links without fetching raw page content
 
     - **query**: research question
     - **top_k**: configured maximum web results
-    - **returns**: untrimmed provider snippets and titles with provider-supplied citation links; raw page
-      content is disabled in the tavily client """
-    result = await web_search_client(top_k).ainvoke({"query": query})
+    - **returns**: web snippets with titles and citation links in tavily rank order """
+    response = await get_async_http_client().post("https://api.tavily.com/search",
+        headers={"Authorization": f"Bearer {get_ai_settings().tavily_api_key}"},
+        json={"query": query, "max_results": top_k, "search_depth": "fast", "include_answer": False,
+            "include_raw_content": False, "include_images": False, "auto_parameters": False},
+        timeout=SEARCH_TIMEOUT_SECONDS)
+    response.raise_for_status()
+    result = response.json()
     if not isinstance(result, dict) or not isinstance(result.get("results"), list):
         raise ValueError("web search returned no result envelope")
 
@@ -133,54 +119,68 @@ async def web_search(query: str, top_k: int) -> list[Source]:
     return sources
 
 
-async def _retrieve(provider: str, query: str, top_k: int) -> SearchResponse:
-    """ search wrapper, isolate provider failures """
-    try:
-        async with asyncio.timeout(SEARCH_TIMEOUT_SECONDS):
-            if provider == "research":
-                # sources = await hybrid_search_research_docs(query, top_k)
-                sources = await search_research_docs(query, top_k)
-            else:
-                sources = await web_search(query, top_k)
-        return SearchResponse(results=sources)
-    except Exception as exc:
-        cause = exc.__cause__ if isinstance(exc, SupabaseDataError) else exc
-        if not isinstance(cause, (TimeoutError, httpx.TimeoutException)):
-            await asyncio.to_thread(capture_failure, exc, f"retrieval.{provider}")
-        logger.warning("retrieval failed provider=%s error_type=%s", provider, type(exc).__name__)
-        return SearchResponse(warnings=[f"{provider} search unavailable; no evidence from this attempt"])
+async def search_sources(query: str, *, top_k: int = 5, web_top_k: int | None = None) -> SearchResponse:
+    """ search pgvector and tavily concurrently. workflows deduplicate when merging rounds
 
-
-async def search_sources(
-    query: str, *, providers: Literal["none", "research", "web", "both"] = "both", top_k: int = 5,
-) -> SearchResponse:
-    """ search the selected providers concurrently. workflows deduplicate when merging rounds
-
-    - **query**: query
-    - **providers**: allow-listed source selection
-    - **top_k**: maximum results per provider; 5 for quick, 10 for deep
+    - **query**: public search query
+    - **top_k**: maximum results per provider, 5 for quick and 10 for deep
+    - **web_top_k**: optional separate web result limit for planning
     - **returns**: results in provider order, including duplicates, and partial-failure warnings """
-    if not query.strip() or top_k < 1:
+    if web_top_k is None:
+        web_top_k = top_k
+    if not query.strip() or min(top_k, web_top_k) < 1:
         raise ValueError("invalid search query or result limit")
 
-    selected = SEARCH_PROVIDERS[providers]
-    responses = await asyncio.gather(*(_retrieve(provider, query, top_k) for provider in selected))
+    warnings = []
 
-    return SearchResponse(results=[source for response in responses for source in response.results],
-        warnings=[note for response in responses for note in response.warnings])
+    async def retrieve(provider: str, fetch: Callable[[str, int], Awaitable[list[Source]]], limit: int) -> list[Source]:
+        try:
+            async with asyncio.timeout(SEARCH_TIMEOUT_SECONDS):
+                return await fetch(query, limit)
+        except Exception as exc:
+            cause = exc.__cause__ if isinstance(exc, SupabaseDataError) else exc
+            if not isinstance(cause, (TimeoutError, httpx.TimeoutException)):
+                await asyncio.to_thread(capture_failure, exc, f"retrieval.{provider}")
+            logger.warning("retrieval failed provider=%s error_type=%s", provider, type(exc).__name__)
+            warnings.append(f"{provider} search unavailable; no evidence from this attempt")
+            return []
+
+    research, web = await asyncio.gather(
+        retrieve("research", search_research_docs, top_k),
+        retrieve("web", web_search, web_top_k),
+    )
+    return SearchResponse(results=research + web, warnings=warnings)
+
+
+def _web_key(url: str) -> str:
+    """ ignore page anchors and tracking parameters while preserving resource identifiers """
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return url
+    params = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
+        if not k.casefold().startswith("utm_") and k.casefold() not in ("gclid", "fbclid")]
+    return parts._replace(netloc=parts.netloc.casefold(), path=parts.path.rstrip("/"),
+        query=urlencode(params), fragment="").geturl()
 
 
 def merge_sources(previous: Sequence[Source], incoming: Sequence[Source]) -> list[Source]:
-    """ keep the first occurrence of each passage, ignoring case and whitespace
+    """ keep the first occurrence of each chunk, web page or normalized passage
 
     - **previous**: sources from earlier searches
     - **incoming**: sources from the latest search
     - **returns**: distinct passages in first-seen order """
-    unique = {}
+    identities = set()
+    passages = {}
     for source in chain(previous, incoming):
-        key = sha256(" ".join(source.content.casefold().split()).encode()).digest()
-        unique.setdefault(key, source)
-    return list(unique.values())
+        identifier = _web_key(source.url) if source.url else source.chunk_id
+        if identifier:
+            key = (source.source_type, identifier)
+            if key in identities:
+                continue
+            identities.add(key)
+        passages.setdefault(" ".join(source.content.casefold().split()), source)
+    return list(passages.values())
 
 
 def format_sources_for_prompt(sources: Sequence[Source]) -> str:

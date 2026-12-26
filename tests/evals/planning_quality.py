@@ -182,6 +182,7 @@ async def main():
             parser.error(f"unknown scenarios: {', '.join(sorted(unknown))}")
         cases = {name: cases[name] for name in args.cases}
     from app.config import get_settings
+    from app.http import get_async_http_client
     from app.ai.workflows.plan.state import RESULTS_PER_PROVIDER
 
     get_settings()  # Load configured providers internally; never print credentials or settings.
@@ -193,7 +194,7 @@ async def main():
         parser.error("output already contains these cases; choose a fresh directory")
     (args.output / "prompts.py").write_text((ROOT / "server/app/ai/workflows/plan/prompts.py").read_text(encoding="utf-8"), encoding="utf-8")
     configuration = {"limits": limits, "concurrency": args.concurrency,
-        "versions": {name: version(name) for name in ("langgraph", "langchain-openai", "chromadb", "langchain-tavily")},
+        "versions": {name: version(name) for name in ("langgraph", "langchain-openai", "chromadb", "httpx")},
         "sha256": {path: sha256((ROOT / path).read_bytes()).hexdigest() for path in (
             "server/app/ai/workflows/plan/prompts.py", "server/app/ai/workflows/plan/models.py",
             "server/app/ai/workflows/plan/nodes/prepare.py", "server/app/ai/workflows/plan/nodes/evaluate.py",
@@ -205,8 +206,9 @@ async def main():
     (args.output / "configuration.json").write_text(json.dumps(configuration, indent=2), encoding="utf-8")
     generate_plan = instrument()
     semaphore = asyncio.Semaphore(args.concurrency)
-    results = await asyncio.gather(*(run_case(name, inputs, args.output, semaphore, generate_plan, limits)
-        for name, inputs in cases.items()))
+    async with get_async_http_client():
+        results = await asyncio.gather(*(run_case(name, inputs, args.output, semaphore, generate_plan, limits)
+            for name, inputs in cases.items()))
     return all(results)
 
 

@@ -40,9 +40,7 @@ async def main():
             baseline = json.loads((args.baseline / f"{name}.json").read_text(encoding="utf-8"))
             context = next(event["result"]["context_packet"] for event in baseline["events"] if event.get("node") == "context")
             searches = [event["result"]["searches"] for event in baseline["events"] if event.get("node") == "search"][-1]
-            # Match the research-first graph: initial research, then both providers on retry.
-            selected = [row for row in pools if row["scenario"] == name and
-                (row["providers"] == "research" or row["attempt"] > 1)]
+            selected = [row for row in pools if row["scenario"] == name]
             sources = merge_sources([], [Source.model_validate(item) for row in selected
                 for item in row["results"][:research_count if row["providers"] == "research" else web_count]])
             warnings = [warning for row in selected for warning in row.get("warnings", [])]

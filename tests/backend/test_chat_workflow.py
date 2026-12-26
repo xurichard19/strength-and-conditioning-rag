@@ -4,14 +4,14 @@ from datetime import UTC, date, datetime
 import json
 from types import SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, call, patch
 from uuid import UUID
 
 from langchain_core.messages import AIMessage, HumanMessage
 
-from app.ai.services.search import SearchResponse
+from app.ai.services.search import SearchResponse, search_sources
 from app.ai.workflows.chat import graph
-from app.ai.workflows.chat.state import CHAT_POLICIES, ChatRoute, EvidenceReview, SearchQuery, WorkflowContext
+from app.ai.workflows.chat.state import CHAT_POLICIES, ChatRoute, EvidenceReview, WorkflowContext
 from app.contracts import Source
 
 
@@ -21,14 +21,13 @@ CONTEXT = WorkflowContext(user_id=str(ID), access_token='private-token', convers
 TODAY = CONTEXT.message_created_at.date()
 
 
-def route(providers='both', user_context='none'):
-    return ChatRoute(search=SearchQuery(query='boxing power' if providers != 'none' else '', providers=providers),
-        user_context=user_context, start_date=None, end_date=None)
+def route(query='boxing power', user_context='none'):
+    return ChatRoute(search=query, user_context=user_context, start_date=None, end_date=None)
 
 
-def review(query='', sufficient=False, providers='research'):
+def review(query=None, sufficient=False):
     return EvidenceReview(sufficient=sufficient, gap='' if sufficient else 'missing strength evidence',
-        next_search=SearchQuery(query=query, providers=providers if query else 'none'))
+        next_search=query)
 
 
 class ChatWorkflowTests(unittest.IsolatedAsyncioTestCase):
@@ -53,7 +52,7 @@ class ChatWorkflowTests(unittest.IsolatedAsyncioTestCase):
         return [event async for event in graph.stream_chat(graph.build_chat_workflow(), message, CONTEXT, mode)]
 
     async def test_no_search_or_training_read_for_conversational_turn(self):
-        self.router.return_value = route('none')
+        self.router.return_value = route(None)
         events = await self.run_chat()
         self.history.assert_awaited_once_with(CONTEXT, limit=5)
         self.search.assert_not_awaited()
@@ -75,7 +74,7 @@ class ChatWorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('training', str(self.generator.call_args.args[0]))
 
     async def test_profile_only_request_loads_context_without_research(self):
-        self.router.return_value = route('none', 'profile')
+        self.router.return_value = route(None, 'profile')
         await self.run_chat()
         self.user_context.assert_awaited_once_with(CONTEXT, self.router.return_value, TODAY)
         self.search.assert_not_awaited()
@@ -121,7 +120,7 @@ class ChatWorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.generator.assert_not_awaited()
 
     async def test_modes_change_message_count_but_use_the_same_calendar_window(self):
-        self.router.return_value = route('none', 'training')
+        self.router.return_value = route(None, 'training')
         for mode, messages in [('quick', 5), ('deep', 10)]:
             with self.subTest(mode=mode):
                 self.history.reset_mock(); self.user_context.reset_mock()
@@ -132,7 +131,7 @@ class ChatWorkflowTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_router_gets_the_users_local_day_and_history_without_profile_identity(self):
         self.profile.return_value.timezone = 'America/New_York'
-        self.router.return_value = route('none', 'training').model_copy(update={
+        self.router.return_value = route(None, 'training').model_copy(update={
             'start_date': date(2026, 9, 22), 'end_date': date(2026, 9, 22)})
         await self.run_chat(message='what about next Tuesday?')
         inputs = self.router.call_args.args[0]
@@ -153,14 +152,19 @@ class ChatWorkflowTests(unittest.IsolatedAsyncioTestCase):
                 self.generator.assert_not_awaited()
 
     async def test_quick_and_deep_stop_at_exact_budget_without_final_evaluator(self):
-        for mode, rounds in [('quick', 1), ('deep', 3)]:
-            with self.subTest(mode=mode):
-                self.search.reset_mock(); self.evaluator.reset_mock()
-                self.evaluator.side_effect = [review(f'boxing study {index}') for index in range(rounds - 1)]
+        self.search.side_effect = search_sources
+        for mode, rounds, limit in [('quick', 1, 5), ('deep', 3, 10)]:
+            with self.subTest(mode=mode), \
+                 patch('app.ai.services.search.search_research_docs', return_value=[]) as research, \
+                 patch('app.ai.services.search.web_search', return_value=[]) as web:
+                self.evaluator.reset_mock()
+                queries = ['boxing power', 'punch force', 'explosive training'][:rounds]
+                self.evaluator.side_effect = [review(query) for query in queries[1:]]
                 await self.run_chat(mode)
-                self.assertEqual(self.search.await_count, rounds)
                 self.assertEqual(self.evaluator.await_count, rounds - 1)
-                self.assertTrue(all(call.kwargs['top_k'] == (5 if mode == 'quick' else 10) for call in self.search.call_args_list))
+                expected = [call(query, limit) for query in queries]
+                self.assertEqual(research.await_args_list, expected)
+                self.assertEqual(web.await_args_list, expected)
 
     async def test_sufficient_evidence_stops_early(self):
         await self.run_chat('deep')
@@ -193,17 +197,24 @@ class ChatWorkflowTests(unittest.IsolatedAsyncioTestCase):
                 await self.run_chat('deep')
                 self.assertEqual(self.search.await_count, 1)
 
-    async def test_retry_same_query_searches_only_providers_not_yet_attempted(self):
-        self.router.return_value = route('research')
-        self.evaluator.return_value = review('BOXING power!', providers='both')
-        await self.run_chat('deep')
-        self.assertEqual([call.kwargs['providers'] for call in self.search.call_args_list], ['research', 'web'])
-        self.assertEqual(self.evaluator.await_count, 2)
-        self.generator.assert_awaited_once()
+    async def test_both_providers_run_once_per_distinct_query_and_sources_stay_unique(self):
+        self.search.side_effect = search_sources
+        self.evaluator.side_effect = [review('strength intervention'), review(' BOXING  power! ')]
+        chunk = Source(source_type='research', chunk_id='one', content='First finding')
+        page = Source(source_type='web', url='https://example.org/study', content='Web finding')
+        repeat = page.model_copy(update={'url': page.url + '#results', 'content': 'Changed snippet'})
+        new = Source(source_type='web', url='https://example.org/other', content='New finding')
+        with patch('app.ai.services.search.search_research_docs', return_value=[chunk]) as research, \
+             patch('app.ai.services.search.web_search', side_effect=[[page], [repeat, new]]) as web:
+            events = await self.run_chat('deep')
+        for provider in (research, web):
+            self.assertEqual(provider.await_args_list, [call('boxing power', 10), call('strength intervention', 10)])
+        sources = next(event['sources'] for event in events if event['type'] == 'sources')
+        self.assertEqual([source['content'] for source in sources], [chunk.content, page.content, new.content])
+        self.assertNotIn(repeat.content, str(self.generator.call_args.args[0]))
 
     async def test_retry_keeps_word_order_when_it_changes_query_meaning(self):
-        self.router.return_value = route('research').model_copy(update={
-            'search': SearchQuery(query='running before lifting', providers='research')})
+        self.router.return_value = route('running before lifting')
         self.evaluator.return_value = review('lifting before running')
         await self.run_chat('deep')
         self.assertEqual([call.args[0] for call in self.search.call_args_list],
@@ -254,7 +265,7 @@ class ChatWorkflowTests(unittest.IsolatedAsyncioTestCase):
             await self.run_chat()
         self.generator.assert_not_awaited()
         self.history.side_effect = None
-        self.router.return_value = route('none', 'training')
+        self.router.return_value = route(None, 'training')
         self.user_context.side_effect = RuntimeError('read failed')
         with self.assertRaises(RuntimeError):
             await self.run_chat()
