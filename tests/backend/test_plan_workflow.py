@@ -23,7 +23,7 @@ from tests.backend.test_planning_validation import (
 )
 
 
-QUERY = SearchQuery(query="strength training around soccer recovery", providers="research")
+QUERY = SearchQuery(query="strength training around soccer recovery")
 SOURCE = Source(source_type="research", document_id="study", content="Allow recovery between taxing sessions.")
 
 
@@ -61,25 +61,13 @@ class PlanWorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(result.day_decisions), 21)
         self.assertEqual(len(result.workouts), 1)
         self.assertEqual(result.before_ids, [])
-        self.search.assert_awaited_once_with(QUERY.query, providers="research", top_k=10)
+        self.search.assert_awaited_once_with(QUERY.query, top_k=10, web_top_k=5)
         self.evaluator.assert_awaited_once()
         self.generator.assert_awaited_once()
         packet = json.loads(self.generator.call_args.args[0][1].content)
         self.assertEqual(packet["task"]["kind"], "first_fill")
         self.assertEqual(packet["task"]["effective_through"], str(END))
         self.assertEqual(packet["onboarding"]["goals"], "soccer strength")
-
-    async def test_first_search_honors_selected_providers_and_their_limits(self):
-        for selected in ("research", "web", "both"):
-            with self.subTest(providers=selected):
-                self.search.reset_mock()
-                self.preparer.return_value = QUERY.model_copy(update={"providers": selected})
-                await self.run_plan()
-                expected = [call(QUERY.query, providers=provider, top_k=limit)
-                    for provider, limit in (("research", 10), ("web", 5))
-                    if selected in (provider, "both")]
-                self.search.assert_has_awaits(expected, any_order=True)
-                self.assertEqual(self.search.await_count, len(expected))
 
     async def test_failed_structured_decision_never_starts_research_or_generation(self):
         self.preparer.side_effect = LengthFinishReasonError(completion=SimpleNamespace(usage=None))
@@ -216,58 +204,36 @@ class PlanWorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.preparer.assert_not_awaited()
         self.search.assert_not_awaited()
 
-    async def test_retry_requires_new_provider_pair_and_reviews_second_results(self):
-        self.evaluator.side_effect = [review(False, QUERY.model_copy(update={"providers": "both"})), review()]
+    async def test_retry_searches_both_providers_with_a_new_query_and_reviews_combined_evidence(self):
+        next_query = SearchQuery(query="soccer concurrent training professional guideline")
+        self.evaluator.side_effect = [review(False, next_query), review()]
         await self.run_plan()
-        self.assertEqual(self.search.await_count, 2)
-        self.assertEqual(self.search.call_args.kwargs["providers"], "web")
+        self.assertEqual(self.search.await_args_list, [
+            call(QUERY.query, top_k=10, web_top_k=5), call(next_query.query, top_k=10, web_top_k=5)])
         self.assertEqual(self.evaluator.await_count, 2)
-        for call in self.evaluator.await_args_list:
-            self.assertEqual(call.args[0][1].content, self.preparer.call_args.args[0][1].content)
-        first, final = [json.loads(call.args[0][-1].content) for call in self.evaluator.await_args_list]
+        for attempt in self.evaluator.await_args_list:
+            self.assertEqual(attempt.args[0][1].content, self.preparer.call_args.args[0][1].content)
+        first, final = [json.loads(attempt.args[0][-1].content) for attempt in self.evaluator.await_args_list]
         self.assertEqual(first["previous_gap"], "")
         self.assertEqual(final["previous_gap"], "recovery evidence missing")
         self.generator.assert_awaited_once()
         packet = json.loads(self.generator.call_args.args[0][-1].content)
         self.assertEqual(packet["evidence"].count(SOURCE.content), 1)
 
-    async def test_novel_retry_honors_selected_providers(self):
-        for selected in ("research", "web", "both"):
-            with self.subTest(providers=selected):
-                self.search.reset_mock()
-                self.generator.reset_mock()
-                next_query = SearchQuery(query="soccer concurrent training professional guideline", providers=selected)
-                self.evaluator.side_effect = [review(False, next_query), review()]
-                await self.run_plan()
-                expected = [call(next_query.query, providers=provider, top_k=limit)
-                    for provider, limit in (("research", 10), ("web", 5))
-                    if selected in (provider, "both")]
-                self.search.assert_has_awaits(expected, any_order=True)
-                self.assertEqual(self.search.await_count, 1 + len(expected))
-                self.generator.assert_awaited_once()
-
     async def test_provider_limits_keep_prior_evidence_and_partial_failure_warnings(self):
-        query = QUERY.model_copy(update={"providers": "both"})
+        query = SearchQuery(query="soccer technical work")
         source = SOURCE.model_copy(update={"document_id": "another-study", "content": "Prioritize technical work."})
-        started = set()
-        async def retrieve(query, *, providers, top_k):
-            started.add(providers)
-            await asyncio.sleep(0)
-            self.assertEqual(started, {"research", "web"})
-            return (SearchResponse(results=[SOURCE, source]) if providers == "research"
-                else SearchResponse(warnings=["earlier warning", "web unavailable"]))
-        self.search.side_effect = retrieve
+        self.search.return_value = SearchResponse(results=[SOURCE, source], warnings=["earlier warning", "web unavailable"])
         with patch.dict("app.ai.workflows.plan.nodes.search.RESULTS_PER_PROVIDER", research=8, web=3):
             result = await search_node({"research_deadline": monotonic() + 60, "search": query,
                 "sources": [SOURCE], "searches": [QUERY], "warnings": ["earlier warning"]})
-        self.search.assert_has_awaits([call(query.query, providers="research", top_k=8),
-            call(query.query, providers="web", top_k=3)], any_order=True)
+        self.search.assert_awaited_once_with(query.query, top_k=8, web_top_k=3)
         self.assertEqual(result["sources"], [SOURCE, source])
         self.assertEqual(result["warnings"], ["earlier warning", "web unavailable"])
         self.assertEqual(result["searches"], [QUERY, query])
 
     async def test_insufficient_after_one_retry_never_generates(self):
-        self.evaluator.return_value = review(False, SearchQuery(query="different recovery evidence", providers="research"))
+        self.evaluator.return_value = review(False, SearchQuery(query="different recovery evidence"))
         with self.assertRaisesRegex(RuntimeError, "insufficient"):
             await self.run_plan()
         self.assertEqual(self.search.await_count, 2)
@@ -277,7 +243,7 @@ class PlanWorkflowTests(unittest.IsolatedAsyncioTestCase):
     async def test_repeated_query_casing_and_punctuation_do_not_allow_retry(self):
         self.evaluator.return_value = review(False, QUERY.model_copy(update={"query": QUERY.query.upper() + "?!"}))
         state = {"research_deadline": monotonic() + 60, "sources": [SOURCE], "warnings": [],
-            "searches": [QUERY.model_copy(update={"providers": "both"})], "context_packet": "{}", "retries_left": 1}
+            "searches": [QUERY], "context_packet": "{}", "retries_left": 1}
         with self.assertRaisesRegex(RuntimeError, "no new research"):
             await evaluate_node(state)
         self.search.assert_not_awaited()
@@ -373,7 +339,7 @@ class PlanWorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.generator.assert_awaited_once()
 
     async def test_research_retry_preserves_generation_budget(self):
-        self.evaluator.return_value = review(False, SearchQuery(query="new query", providers="research"))
+        self.evaluator.return_value = review(False, SearchQuery(query="new query"))
         state = {"research_deadline": monotonic() + 40, "sources": [SOURCE], "warnings": [],
             "searches": [QUERY], "context_packet": "{}", "retries_left": 1}
         with self.assertRaisesRegex(TimeoutError, "generation budget"):

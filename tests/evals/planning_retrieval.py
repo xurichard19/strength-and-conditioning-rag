@@ -33,7 +33,8 @@ async def main():
     os.environ.update(LANGSMITH_TRACING="false", LANGCHAIN_TRACING_V2="false", LANGCHAIN_TRACING="false")
     logging.disable(logging.CRITICAL)
     sys.path.insert(0, str(root / "server"))
-    from app.ai.services.search import search_sources
+    from app.ai.services.search import SEARCH_TIMEOUT_SECONDS, search_research_docs, web_search
+    from app.http import get_async_http_client
 
     queries = [{"query": query} for query in QUERIES]
     if args.queries_from:
@@ -51,18 +52,21 @@ async def main():
         parser.error("no saved queries found")
     reports = []
     providers = ("research", "web") if args.providers == "both" else (args.providers,)
-    for item, provider in product(queries, providers):
-        started = monotonic()
-        count = args.top_k if provider == "research" else args.web_count
-        report = {**item, "providers": provider, "top_k": count, "results": []}
-        try:
-            response = await search_sources(item["query"], providers=provider, top_k=count)
-            report.update(response.model_dump(mode="json"))
-        except Exception as error:
-            report["error"] = type(error).__name__
-        report["seconds"] = round(monotonic() - started, 2)
-        reports.append(report)
-        print(json.dumps({**item, "provider": provider, "count": len(report["results"]), "seconds": report["seconds"]}), flush=True)
+    async with get_async_http_client():
+        for item, provider in product(queries, providers):
+            started = monotonic()
+            fetch, count = (search_research_docs, args.top_k) if provider == "research" else (web_search, args.web_count)
+            report = {**item, "providers": provider, "top_k": count, "results": [], "warnings": []}
+            try:
+                async with asyncio.timeout(SEARCH_TIMEOUT_SECONDS):
+                    sources = await fetch(item["query"], count)
+                report["results"] = [source.model_dump(mode="json") for source in sources]
+            except Exception as error:
+                report["error"] = type(error).__name__
+                report["warnings"].append(f"{provider} search unavailable; no evidence from this attempt")
+            report["seconds"] = round(monotonic() - started, 2)
+            reports.append(report)
+            print(json.dumps({**item, "provider": provider, "count": len(report["results"]), "seconds": report["seconds"]}), flush=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(reports, ensure_ascii=False, indent=2), encoding="utf-8")
     return all(report["results"] for report in reports)

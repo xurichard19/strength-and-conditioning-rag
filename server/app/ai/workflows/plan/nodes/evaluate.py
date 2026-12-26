@@ -4,14 +4,14 @@ from time import monotonic
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from app.ai.services.search import SEARCH_PROVIDERS, SEARCH_TIMEOUT_SECONDS, format_sources_for_prompt, search_key
+from app.ai.services.search import SEARCH_TIMEOUT_SECONDS, format_sources_for_prompt, new_search_query
 from app.ai.workflows.plan.models import DECISION_TIMEOUT_SECONDS, decision_model
 from app.ai.workflows.plan.prompts import EVALUATE_PROMPT
 from app.ai.workflows.plan.state import EvidenceReview, PlanState
 
 
 async def evaluate_node(state: PlanState) -> dict:
-    """ retry only new query and provider combinations.
+    """ retry only with a new query.
     insufficient evidence at the deadline blocks generation
 
     - **state**: shared athlete/calendar context, research question, evidence and remaining budget
@@ -38,16 +38,10 @@ async def evaluate_node(state: PlanState) -> dict:
     if not state["retries_left"] or query is None:
         raise RuntimeError("planning evidence is insufficient after bounded research")
 
-    attempted = {(search_key(item.query), provider) for item in state["searches"]
-        for provider in SEARCH_PROVIDERS[item.providers]}
-    key = search_key(query.query)
-    providers = [provider for provider in SEARCH_PROVIDERS[query.providers]
-        if (key, provider) not in attempted]
-    if not providers:
+    if not new_search_query(query.query, (item.query for item in state["searches"])):
         raise RuntimeError("planning evidence is insufficient; no new research query")
     if monotonic() + SEARCH_TIMEOUT_SECONDS + 1 + DECISION_TIMEOUT_SECONDS > state["research_deadline"]:
         raise TimeoutError("planning research cannot retry without consuming generation budget")
 
-    query = query.model_copy(update={"providers": "both" if len(providers) == 2 else providers[0]})
     return {"retry_search": True, "search": query, "evidence_gap": review.gap,
         "retries_left": state["retries_left"] - 1}

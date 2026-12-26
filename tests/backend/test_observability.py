@@ -237,13 +237,14 @@ class JobObservabilityTests(unittest.TestCase):
 class RetrievalObservabilityTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.transport = observe_errors(self, 'api')
+        self.enterContext(patch.object(search, 'web_search', return_value=[]))
 
     def errors(self):
         return [item.payload.json for item in self.transport.items if item.headers['type'] == 'event']
 
     async def test_swallowed_retrieval_failure_reports_without_attaching_the_query(self):
         with patch.object(search, 'search_research_docs', side_effect=RuntimeError('invalid index')):
-            response = await search.search_sources('private athlete question', providers='research')
+            response = await search.search_sources('private athlete question')
         self.assertEqual(response.results, [])
         self.assertEqual(len(self.errors()), 1)
         self.assertEqual(self.errors()[0]['tags']['operation'], 'retrieval.research')
@@ -252,7 +253,7 @@ class RetrievalObservabilityTests(unittest.IsolatedAsyncioTestCase):
     async def test_bounded_retrieval_timeouts_do_not_create_issues(self):
         for error in (TimeoutError(), httpx.ReadTimeout('deadline')):
             with patch.object(search, 'search_research_docs', side_effect=error):
-                await search.search_sources('training', providers='research')
+                await search.search_sources('training')
         self.assertEqual(self.errors(), [])
 
     async def test_unexpected_evaluation_failure_reports_but_expected_timeout_does_not(self):

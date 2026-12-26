@@ -23,6 +23,12 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.enterContext(patch.dict('os.environ', {'LANGSMITH_TRACING': 'false', 'LANGCHAIN_TRACING_V2': 'false'}))
 
+    async def mock_web(self, *responses):
+        handler = Mock(side_effect=responses)
+        client = await self.enterAsyncContext(httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+        self.enterContext(patch.object(search, 'get_async_http_client', return_value=client))
+        return handler
+
     async def test_history_preserves_owned_cursor_roles_full_contents_and_mode_limits(self):
         rows = [MessageRecord(conversation_id=ID, id=ID, user_id=ID,
             role='user' if index % 2 == 0 else 'assistant', content=f'message {index}: ' + 'x' * 10000,
@@ -48,20 +54,21 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
 
         with patch.object(vector_store, 'search', side_effect=read):
             hybrid, dense = await asyncio.gather(
-                search.hybrid_search_research_docs('boxing'), search.search_research_docs('strength', 1))
+                search.search_research_docs('boxing', 10, dense_only=False), search.search_research_docs('strength', 1))
         self.assertEqual(hybrid, [Source(source_type='research', chunk_id='boxing', content='boxing', score=-.04)])
         self.assertEqual(dense, [Source(source_type='research', chunk_id='strength', content='strength')])
 
     async def test_pgvector_and_tavily_are_sibling_runs_under_search(self):
         client = Mock(spec=Client)
         rows = [{'id': 'chunk', 'content': 'private passage', 'metadata': {}, 'score': 0}]
+        await self.mock_web(httpx.Response(200, json={'results': []}))
         with tracing_context(enabled=True, client=client), trace('search') as parent, \
-                patch.object(vector_store, 'search', return_value=rows), \
-                patch.object(search.TavilySearch, '_arun', return_value={'results': []}):
+                patch.object(vector_store, 'search', return_value=rows):
             await search.search_sources('private query')
         children = {run['name']: run for _, run in client.create_run.call_args_list
             if run.get('parent_run_id') == parent.id}
         self.assertEqual(set(children), {'pgvector_search', 'tavily_search'})
+        self.assertEqual(children['tavily_search']['inputs'], {'top_k': 5})
         run = children['pgvector_search']
         self.assertEqual(run['run_type'], 'retriever')
         self.assertEqual(run['inputs'], {'top_k': 5, 'dense_only': True})
@@ -75,7 +82,7 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
             {'id': 'empty', 'content': '  ', 'metadata': None, 'score': 0},
         ]
         with patch.object(vector_store, 'search', return_value=rows) as read:
-            sources = await search.hybrid_search_research_docs('public question', 3)
+            sources = await search.search_research_docs('public question', 3, dense_only=False)
         read.assert_called_once_with('public question', 3, dense_only=False)
         self.assertEqual(sources, [Source(source_type='research', chunk_id='chunk-1',
             content=passage.strip(), score=-.04)])
@@ -105,7 +112,7 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
         rows = [{'id': str(i), 'content': 'full excerpt', 'metadata': meta, 'score': -.04}
             for i, meta in enumerate(metadata)]
         with patch.object(vector_store, 'search', return_value=rows):
-            sources = await search.hybrid_search_research_docs('recovery', 5)
+            sources = await search.search_research_docs('recovery', 5, dense_only=False)
         self.assertEqual([source.doi for source in sources],
             [None, None, '10.9999/explicit', None, None])
         self.assertIsNone(sources[0].title)
@@ -123,8 +130,8 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
             {'id': chunk_ids[0], 'content': 'first passage', 'metadata': {**metadata, 'page': 1}, 'score': 0},
             {'id': chunk_ids[1], 'content': 'second passage', 'metadata': {**metadata, 'page': 2}, 'score': 1},
         ]
-        with patch.object(vector_store, 'search', return_value=rows) as read:
-            response = await search.search_sources('training', providers='research', top_k=2)
+        with patch.object(vector_store, 'search', return_value=rows) as read, patch.object(search, 'web_search', return_value=[]):
+            response = await search.search_sources('training', top_k=2)
         read.assert_called_once_with('training', 2, dense_only=True)
         sources = response.results
         self.assertEqual(response.warnings, [])
@@ -141,43 +148,46 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
     async def test_web_preserves_provider_urls_and_text_without_clipping_results(self):
         title, passage = 'title' * 100, 'text' * 10000
         url = 'https://example.org/paper?edition=2#findings'
-        client = SimpleNamespace(ainvoke=AsyncMock(return_value={'results': [
+        await self.mock_web(httpx.Response(200, json={'results': [
             None, {'content': 'missing URL'}, {'url': ' ', 'content': 'blank URL'},
             {'url': url, 'content': ['wrong type']},
             {'url': 'https://example.org/empty', 'content': ' '},
             {'url': url, 'content': passage, 'title': title},
         ]}))
-        with patch.object(search, 'web_search_client', return_value=client):
-            sources = await search.web_search('public query', 1)
+        sources = await search.web_search('public query', 1)
         self.assertEqual(len(sources), 1)
         self.assertEqual(sources[0].url, url)
         self.assertEqual(sources[0].content, passage)
         self.assertEqual(sources[0].title, title)
         self.assertIsNone(sources[0].doi)
 
-    async def test_selected_providers_run_concurrently_and_partial_failure_retains_evidence(self):
-        started = asyncio.Event()
+    async def test_both_searches_run_concurrently_and_partial_failure_retains_evidence(self):
+        research_started, web_started = asyncio.Event(), asyncio.Event()
         async def research(*args):
-            await asyncio.wait_for(started.wait(), 1)
+            research_started.set()
+            await web_started.wait()
             raise TimeoutError('secret provider error')
         async def web(*args):
-            started.set()
+            web_started.set()
+            await research_started.wait()
             return [Source(source_type='web', url='https://example.org', content='usable result')]
         with patch.object(search, 'search_research_docs', side_effect=research), patch.object(search, 'web_search', side_effect=web):
-            response = await search.search_sources('test', top_k=3)
+            response = await asyncio.wait_for(search.search_sources('test', top_k=3), 2)
         self.assertEqual(len(response.results), 1)
         self.assertIn('research search unavailable', response.warnings[0])
         self.assertNotIn('secret', str(response))
 
     async def test_retrieval_cancellation_is_not_swallowed_as_an_empty_result(self):
-        with patch.object(search, 'web_search', side_effect=asyncio.CancelledError):
+        with patch.object(search, 'web_search', side_effect=asyncio.CancelledError), \
+                patch.object(search, 'search_research_docs', return_value=[]):
             with self.assertRaises(asyncio.CancelledError):
-                await search.search_sources('test', providers='web')
+                await search.search_sources('test')
 
     async def test_research_cancellation_propagates_through_the_vector_store(self):
-        with patch.object(vector_store, 'search', side_effect=asyncio.CancelledError):
+        with patch.object(vector_store, 'search', side_effect=asyncio.CancelledError), \
+                patch.object(search, 'web_search', return_value=[]):
             with self.assertRaises(asyncio.CancelledError):
-                await search.search_sources('test', providers='research')
+                await search.search_sources('test')
 
     def test_dedup_normalizes_duplicates_but_preserves_distinct_passages_and_shared_prefixes(self):
         one = Source(source_type='research', doi='10.1/a', document_id='a', content='First finding')
@@ -188,11 +198,26 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
         many = [Source(source_type='research', document_id=str(i), content='x' * 4000 + str(i)) for i in range(50)]
         self.assertEqual(search.merge_sources([], many), many)
 
+    def test_retries_keep_one_copy_per_chunk_and_web_page(self):
+        chunk = Source(source_type='research', document_id='paper', chunk_id='one', content='First finding')
+        page = Source(source_type='web', url='https://example.org/study?id=1', content='Original snippet')
+        second = chunk.model_copy(update={'chunk_id': 'two', 'content': 'Second finding'})
+        other = page.model_copy(update={'url': 'https://example.org/study?id=2', 'content': 'Another study'})
+        incoming = [
+            chunk.model_copy(update={'content': 'Changed excerpt'}),
+            page.model_copy(update={'url': 'https://EXAMPLE.org/study/?utm_source=x&id=1#results',
+                'content': 'Different snippet'}),
+            second, other,
+        ]
+        self.assertEqual(search.merge_sources([chunk, page], incoming), [chunk, page, second, other])
+
     async def test_search_accepts_long_queries_and_forwards_provider_result_count(self):
         query = 'training ' * 100
-        with patch.object(search, 'search_research_docs', return_value=[]) as read:
-            await search.search_sources(query, providers='research', top_k=10)
+        with patch.object(search, 'search_research_docs', return_value=[]) as read, \
+                patch.object(search, 'web_search', return_value=[]) as web:
+            await search.search_sources(query, top_k=10, web_top_k=5)
         read.assert_awaited_once_with(query, 10)
+        web.assert_awaited_once_with(query, 5)
 
     async def test_hybrid_search_preserves_rpc_scores_with_and_without_keyword_tokens(self):
         embedding = [1.] + [0.] * 383
@@ -201,7 +226,7 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(query=query), \
                     patch.object(vector_store, 'embed_research_queries', return_value=[embedding]) as embed, \
                     patch.object(transport, 'call_rpc', return_value=rows) as rpc:
-                sources = await search.hybrid_search_research_docs(query, 7)
+                sources = await search.search_research_docs(query, 7, dense_only=False)
                 embed.assert_called_once_with([query])
                 rpc.assert_called_once()
                 name, payload, token = rpc.call_args.args
@@ -216,8 +241,9 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
         for error in (None, RuntimeError('embedding failed'), SupabaseDataError('query failed')):
             with self.subTest(error=error), \
                     patch.object(vector_store, 'search', return_value=[], side_effect=error) as read, \
+                    patch.object(search, 'web_search', return_value=[]), \
                     patch.object(search, 'capture_failure') as report:
-                response = await search.search_sources('boxing', providers='research')
+                response = await search.search_sources('boxing')
                 read.assert_called_once_with('boxing', 5, dense_only=True)
                 self.assertEqual(response.results, [])
                 if error is None:
@@ -235,7 +261,7 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(vector_store, 'search', side_effect=timeout) as read, \
                 patch.object(search, 'web_search', new=AsyncMock(return_value=[web])), \
                 patch.object(search, 'capture_failure') as report:
-            response = await search.search_sources('boxing', providers='both')
+            response = await search.search_sources('boxing')
         read.assert_called_once_with('boxing', 5, dense_only=True)
         report.assert_not_called()
         self.assertEqual(response.results, [web])
@@ -259,21 +285,36 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(ValueError):
                     await search.rerank_research_results('boxing', ['only passage'])
 
-    def test_tavily_clients_keep_result_limits_immutable_and_disable_extra_payloads(self):
-        search.web_search_client.cache_clear()
-        self.addCleanup(search.web_search_client.cache_clear)
-        with patch.object(search, 'get_ai_settings', return_value=SimpleNamespace(tavily_api_key='test')), \
-             patch.object(search, 'TavilySearch') as factory:
-            search.web_search_client(5); search.web_search_client(10); search.web_search_client(5)
-        self.assertEqual(factory.call_count, 2)
-        self.assertEqual([call.kwargs['max_results'] for call in factory.call_args_list], [5, 10])
-        self.assertTrue(all(call.kwargs['include_answer'] is False for call in factory.call_args_list))
+    async def test_tavily_limits_are_per_request_and_empty_results_are_valid(self):
+        handler = await self.mock_web(*(httpx.Response(200, json={'results': []}) for _ in range(2)))
+        with patch.object(search, 'get_ai_settings', return_value=SimpleNamespace(tavily_api_key='test')):
+            results = await asyncio.gather(search.web_search('quick', 5), search.web_search('deep', 10))
+        self.assertEqual(results, [[], []])
+        self.assertEqual(handler.call_count, 2)
+        for request_call in handler.call_args_list:
+            request = request_call.args[0]
+            self.assertEqual(str(request.url), 'https://api.tavily.com/search')
+            self.assertEqual(request.headers['Authorization'], 'Bearer test')
+            payload = json.loads(request.content)
+            self.assertEqual(payload['max_results'], {'quick': 5, 'deep': 10}[payload['query']])
+            self.assertEqual(payload['search_depth'], 'fast')
+            self.assertFalse(any(payload[key] for key in ('include_answer', 'include_raw_content', 'include_images', 'auto_parameters')))
+
+    async def test_web_timeout_preserves_research_without_reporting_an_issue(self):
+        await self.mock_web(httpx.ReadTimeout('deadline'))
+        chunk = Source(source_type='research', chunk_id='one', content='study')
+        with patch.object(search, 'search_research_docs', return_value=[chunk]), \
+                patch.object(search, 'capture_failure') as report:
+            response = await search.search_sources('boxing')
+        report.assert_not_called()
+        self.assertEqual(response.results, [chunk])
+        self.assertEqual(response.warnings, ['web search unavailable; no evidence from this attempt'])
 
     async def test_profile_context_excludes_identity_and_skips_training_read(self):
         onboarding = SimpleNamespace(answers={'goal': 'strength'})
         with patch.object(user_context, 'get_onboarding_response', return_value=onboarding) as profile, \
              patch.object(user_context, 'get_calendar') as read:
-            data = await user_context.load_user_context(CONTEXT, route('none', 'profile'), TODAY)
+            data = await user_context.load_user_context(CONTEXT, route(None, 'profile'), TODAY)
         read.assert_not_called()
         profile.assert_called_once_with(CONTEXT.user_id, CONTEXT.access_token)
         self.assertEqual(data['onboarding'], {'goal': 'strength'})
@@ -282,7 +323,7 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
     async def test_none_context_skips_profile_and_training_reads(self):
         with patch.object(user_context, 'get_onboarding_response') as profile, \
              patch.object(user_context, 'get_calendar') as training:
-            data = await user_context.load_user_context(CONTEXT, route('none'), TODAY)
+            data = await user_context.load_user_context(CONTEXT, route(None), TODAY)
         profile.assert_not_called()
         training.assert_not_called()
         self.assertEqual(data, {'local_today': str(TODAY)})
@@ -305,7 +346,7 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
             return {'training': {'workouts': [], 'sports_workouts': []}}
         with patch.object(user_context, 'load_profile_context', side_effect=profile_read) as profile, \
              patch.object(user_context, 'load_training_context', side_effect=training_read) as training:
-            data = await user_context.load_user_context(CONTEXT, route('none', 'training'), TODAY)
+            data = await user_context.load_user_context(CONTEXT, route(None, 'training'), TODAY)
         profile.assert_awaited_once_with(CONTEXT)
         training.assert_awaited_once_with(CONTEXT, TODAY, TODAY)
         self.assertEqual(data['onboarding'], {'goal': 'strength'})
@@ -325,7 +366,7 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(start=start, end=end), \
                  patch.object(user_context, 'get_onboarding_response', return_value=None), \
                  patch.object(user_context, 'get_calendar', return_value=CalendarRecords(workouts=[], sports_workouts=[])) as read:
-                decision = route('none', 'training').model_copy(update={'start_date': start, 'end_date': end})
+                decision = route(None, 'training').model_copy(update={'start_date': start, 'end_date': end})
                 data = await user_context.load_user_context(CONTEXT, decision, TODAY)
                 read.assert_called_once_with(CONTEXT.user_id, expected_start, expected_end, None)
                 self.assertEqual(data['range'], {'start': str(expected_start), 'end': str(expected_end)})
@@ -341,7 +382,7 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
         records = CalendarRecords.model_validate({'workouts': [row] * 21, 'sports_workouts': [sport] * 21})
         with patch.object(user_context, 'get_onboarding_response', return_value=SimpleNamespace(answers={'notes': 'x' * 20000})), \
              patch.object(user_context, 'get_calendar', return_value=records):
-            data = await user_context.load_user_context(CONTEXT, route('none', 'training'), TODAY)
+            data = await user_context.load_user_context(CONTEXT, route(None, 'training'), TODAY)
         self.assertEqual(len(data['training']['workouts']), 21)
         self.assertEqual(len(data['training']['sports_workouts']), 21)
         exercises = data['training']['workouts'][0]['exercises']
@@ -351,7 +392,7 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data['onboarding']['notes'], 'x' * 20000)
 
     async def test_invalid_date_order_is_not_hidden_by_padding(self):
-        decision = route('none', 'training').model_copy(update={'start_date': date(2026, 9, 17), 'end_date': date(2026, 9, 16)})
+        decision = route(None, 'training').model_copy(update={'start_date': date(2026, 9, 17), 'end_date': date(2026, 9, 16)})
         with patch.object(user_context, 'get_onboarding_response', return_value=None), \
              patch.object(user_context, 'get_calendar') as read:
             with self.assertRaises(ValueError):
@@ -362,7 +403,7 @@ class ChatServiceTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(user_context, 'get_onboarding_response', return_value=None), \
              patch.object(calendar, 'get_workouts_in_range', return_value=[]) as app, \
              patch.object(calendar, 'get_sports_workouts_in_range', return_value=[]) as sports:
-            await user_context.load_user_context(CONTEXT, route('none', 'training'), TODAY)
+            await user_context.load_user_context(CONTEXT, route(None, 'training'), TODAY)
         for read in [app, sports]:
             read.assert_called_once_with(CONTEXT.user_id, date(2026, 9, 11), date(2026, 9, 21), None)
 

@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import Literal, NotRequired, TypedDict
+from typing import NotRequired, TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -23,7 +23,6 @@ class SearchQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     query: str = Field(min_length=1, max_length=300)
-    providers: Literal["research", "web", "both"]
 
     @field_validator("query")
     @classmethod

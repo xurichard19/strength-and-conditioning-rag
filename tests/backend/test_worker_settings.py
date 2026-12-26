@@ -35,7 +35,7 @@ class WorkerSettingsTests(unittest.IsolatedAsyncioTestCase):
                        config.get_database_settings, config.get_research_settings,
                        plan_models.decision_model, plan_models.generation_model,
                        chat_models.decision_model, chat_models.answer_model,
-                       search.web_search_client, search.rerank_client):
+                       search.rerank_client):
             cached.cache_clear()
             self.addCleanup(cached.cache_clear)
 
@@ -46,28 +46,32 @@ class WorkerSettingsTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(config.get_ai_settings().billing_enabled)
             with patch.object(plan_models, 'ChatOpenAI') as plan_factory, \
                     patch.object(chat_models, 'ChatOpenAI') as chat_factory, \
-                    patch.object(search, 'TavilySearch') as web_factory, \
                     patch.object(search.cohere, 'AsyncClientV2') as rerank_factory:
                 plan_models.decision_model(SearchQuery)
                 plan_models.generation_model()
                 chat_models.decision_model(ChatRoute)
                 chat_models.answer_model()
-                search.web_search_client(5)
                 search.rerank_client()
             self.assertEqual([call.kwargs['api_key'] for call in plan_factory.call_args_list], ['openai-key'] * 2)
             self.assertEqual([call.kwargs['api_key'] for call in chat_factory.call_args_list], ['openai-key'] * 2)
-            self.assertEqual(web_factory.call_args.kwargs['tavily_api_key'], 'tavily-key')
             self.assertEqual(rerank_factory.call_args.kwargs['api_key'], 'cohere-key')
 
     async def test_planning_research_uses_worker_credentials_and_returns_ranked_evidence(self):
-        query = SearchQuery(query='strength', providers='research')
+        query = SearchQuery(query='strength')
         rows = [{'id': 'chunk-1', 'content': 'excerpt', 'metadata': {'page': 4}, 'score': 0}]
         respond = Mock(return_value=httpx.Response(200, json=rows))
+        web = Mock(return_value=httpx.Response(200, json={'results': []}))
+        web_client = await self.enterAsyncContext(httpx.AsyncClient(transport=httpx.MockTransport(web)))
         with httpx.Client(transport=httpx.MockTransport(respond)) as client, \
                 patch.object(transport, 'get_http_client', return_value=client), \
+                patch.object(search, 'get_async_http_client', return_value=web_client), \
                 patch.object(vector_store, 'embed_research_queries', return_value=[[1.] + [0.] * 383]):
             result = await search_node({'search': query, 'research_deadline': monotonic() + 120,
                 'searches': [], 'sources': [], 'warnings': []})
+        web.assert_called_once()
+        web_request = web.call_args.args[0]
+        self.assertEqual(web_request.headers['Authorization'], 'Bearer tavily-key')
+        self.assertEqual(json.loads(web_request.content)['max_results'], 5)
         respond.assert_called_once()
         request = respond.call_args.args[0]
         self.assertEqual(str(request.url), 'https://test.invalid/rest/v1/rpc/hybrid_search')
