@@ -44,8 +44,10 @@
             <feFlood flood-opacity="0" result="B"/><feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="A"/>
             <feOffset dy="8"/><feGaussianBlur stdDeviation="12"/><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.14 0"/>
             <feBlend mode="normal" in2="B" result="S"/><feBlend mode="normal" in="SourceGraphic" in2="S" result="shape"/></filter></defs></svg>${hits}</div>
-        <div class="chat-btn"><button class="tap reset tab-hit" data-act="open-chat" data-morph-color="#fff" aria-label="Ask Arcel" style="overflow:visible"><img src="assets/shared/chat-button.svg" width="112" height="112" alt="" style="position:absolute;left:-24px;top:-16px;max-width:none;pointer-events:none"></button></div>`;
+        ${UI.chatButton()}`;
     },
+    /** The floating chat button on its own (screens without the tab bar, e.g. during a workout). */
+    chatButton: () => `<div class="chat-btn"><button class="tap reset tab-hit" data-act="open-chat" data-morph-color="#fff" aria-label="Ask Arcel" style="overflow:visible"><img src="assets/shared/chat-button.svg" width="112" height="112" alt="" style="position:absolute;left:-24px;top:-16px;max-width:none;pointer-events:none"></button></div>`,
 
     /** Bottom Back / Next bar for step-by-step pages (onboarding, sport log). Back is a plain label with a caret;
      *  Next is the black pill with a caret. Both stay put while the step pages slide underneath. */

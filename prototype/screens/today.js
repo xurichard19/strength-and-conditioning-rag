@@ -277,6 +277,7 @@
   App.act('open-workout', (iso) => {
     // an ongoing workout reopens straight onto the lift you're on
     const w = App.workoutOf(iso);
+    if (w && w.status === 'done') { App.go('workout-saved', { iso, review: true }); return; }
     App.go(w && w.status === 'in_progress' ? 'workout-log' : 'workout-overview', { iso });
   });
   App.act('today-lifts', () => {
