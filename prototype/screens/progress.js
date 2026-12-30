@@ -12,7 +12,7 @@
   const C = () => App.cal; // helpers from calendar.js
   const MAIN_LIFTS = ['Back squat', 'Bench press', 'Deadlift', 'Overhead press'];
   const GREEN = '#22a447', RED = '#db332e', BLUE = '#2e6bff', AMBER = '#f5ba21';
-  const RANGES = [['4w', '4 weeks'], ['12w', '12 weeks'], ['all', 'All']];
+  const RANGES = [['d', 'Day'], ['w', 'Week'], ['m', 'Month']]; // Day ≈ last 4 weeks, Week = 12 weeks, Month = everything
   const r1 = (n) => F.num(Math.round(n * 10) / 10);
   const half = (n) => F.num(Math.round(n * 2) / 2);
   const sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -21,11 +21,11 @@
   const firstIso = () => Object.keys(App.s.days).filter((k) => App.s.days[k].items.some((i) => i.status === 'done')).sort()[0] || App.todayIso;
   function weeksFor(range) {
     const cur = App.mondayOf(App.todayIso);
-    const n = range === '4w' ? 4 : range === '12w' ? 12 : Math.round((App.parse(cur) - App.parse(App.mondayOf(firstIso()))) / (7 * 86400000)) + 1;
+    const n = range === 'd' || range === '4w' ? 4 : range === 'w' || range === '12w' ? 12 : Math.round((App.parse(cur) - App.parse(App.mondayOf(firstIso()))) / (7 * 86400000)) + 1;
     return Array.from({ length: Math.max(1, n) }, (_, i) => App.addDays(cur, -7 * (n - 1 - i)));
   }
   const rangeStart = (range) => weeksFor(range)[0];
-  const sinceLabel = (range) => (range === '4w' ? 'in 4 weeks' : range === '12w' ? 'in 12 weeks' : `since ${F.monthShort(firstIso())}`);
+  const sinceLabel = (range) => (range === 'd' || range === '4w' ? 'in 4 weeks' : range === 'w' || range === '12w' ? 'in 12 weeks' : `since ${F.monthShort(firstIso())}`);
   const tomorrow = () => App.addDays(App.todayIso, 1);
 
   /** One entry per completed session that logged the lift: best set by est. 1RM, volume. */
@@ -132,7 +132,7 @@
       <img class="abs" src="${A}trend-dot.svg" alt="" style="left:${16 + end[0] - 4}px;top:${118 + end[1] - 4}px;width:8px;height:8px">`, `${name}, estimated one-rep max ${last.e1rm} kilograms`);
   }
 
-  function otherCards(range) {
+  function otherCards(range, top) {
     const weeks = weeksFor(range); const today = App.todayIso;
     // Workouts done · this month
     const ms = today.slice(0, 8) + '01'; let mDone = 0, mPlan = 0;
@@ -190,30 +190,89 @@
         <div class="abs" style="left:${HX}px;top:${y + 2}px;width:${w}px;height:7px;border-radius:0 3px 3px 0;background:${r.v >= 10 && r.v <= 20 ? '#161616' : 'rgba(22,22,22,0.35)'}"></div>
         <p class="abs nowrap" style="left:${HX + w + 3}px;top:${y - 1}px;font-size:10px;line-height:12px;font-weight:500;color:#161616">${r.v}</p>`; }).join('')}` : line([], 0, 1, [0, 0]);
     const rd = readinessDays(range); const rAvg = rd.length ? Math.round(sum(rd.map((x) => x.r.score)) / rd.length) : '–';
+    const effAvg = sess.length ? r1(sum(sess) / sess.length) : '–';
     return [
-      card('workouts', 24, 678, `<svg class="abs" style="left:16px;top:16px" width="52" height="52" viewBox="0 0 52 52" fill="none"><circle cx="26" cy="26" r="23.66" stroke="#e6e4e0" stroke-width="4.68"/>${frac ? `<circle cx="26" cy="26" r="23.66" stroke="#161616" stroke-width="4.68" stroke-dasharray="${(Cc * frac).toFixed(1)} ${Cc.toFixed(1)}" transform="rotate(-90 26 26)"/>` : ''}</svg>
-        <p class="abs" style="left:16px;top:31.5px;width:52px;text-align:center;font-weight:500;font-size:18px;color:#161616">${mDone}</p>`, 'Workouts done', `${mDone} of ${mPlan} this month`, `Workouts done, ${mDone} of ${mPlan} this month`),
-      card('time', 201, 678, `${big(r1(avgH), 'h')}${timePrev}`, 'Training time', `${half(lastT.l)} h lift · <span style="color:${BLUE}">${half(lastT.s)} h ${esc(sportName().toLowerCase())}</span>`, `Training time, ${r1(avgH)} hours per week; on average ${half(lastT.l)} hours lifting, ${half(lastT.s)} hours ${sportName()}`),
-      card('effort', 24, 856, `${big(sess.length ? r1(sum(sess) / sess.length) : '–', 'RPE')}${line(sess.slice(-8), 5, 10, [7, 8], (e) => (e > 8 ? RED : null))}`, 'Avg effort', `${inT} of ${sess.length} in target`, `Average effort, ${inT} of ${sess.length} sessions in the 7 to 8 target`),
-      card('sport', 201, 856, `${big(sp.length, sp.length === 1 ? 'session' : 'sessions')}${sportPrev}`, esc(sportName()), `${half(sum(sp.map((x) => x.it.minutes || 0)) / 60)} h on the pitch`, `${sportName()}, ${sp.length} sessions`),
-      card('readiness', 201, 1034, `${big(rAvg, 'avg')}${line(rd.slice(-8).map((x) => x.r.score), 0, 100, [70, 100])}`, 'Readiness', rd.length ? `${rd.length} check-ins` : 'No check-ins yet', `Readiness, average ${rAvg} over ${rd.length} check-ins`),
-      card('hardsets', 24, 1034, `${big(hs.total, 'a week')}${hsPrev}`, 'Hard sets', `${hs.inTarget} of ${hs.rows.length} muscles in target`, `Hard sets, ${hs.total} a week, ${hs.inTarget} of ${hs.rows.length} muscles in target`),
-    ].join('');
+      { key: 'workouts', title: 'Workouts done', value: mDone, unit: `of ${mPlan}`, sub: 'this month', aria: `Workouts done, ${mDone} of ${mPlan} this month` },
+      { key: 'time', title: 'Training time', value: r1(avgH), unit: 'h/wk', sub: `${half(lastT.l)} h lift · ${half(lastT.s)} h ${esc(sportName().toLowerCase())}`, aria: `Training time, ${r1(avgH)} hours per week` },
+      { key: 'effort', title: 'Avg effort', value: effAvg, unit: 'RPE', sub: `${inT} of ${sess.length} in target`, aria: `Average effort, ${inT} of ${sess.length} sessions in the 7 to 8 target` },
+      { key: 'sport', title: sportName(), value: sp.length, unit: sp.length === 1 ? 'session' : 'sessions', sub: `${half(sum(sp.map((x) => x.it.minutes || 0)) / 60)} h played`, aria: `${sportName()}, ${sp.length} sessions` },
+      { key: 'hardsets', title: 'Hard sets', value: hs.total, unit: '/wk', sub: `${hs.inTarget} of ${hs.rows.length} muscles in target`, aria: `Hard sets, ${hs.total} a week, ${hs.inTarget} of ${hs.rows.length} muscles in target` },
+      { key: 'readiness', title: 'Readiness', value: rAvg, unit: 'avg', sub: rd.length ? `${rd.length} check-ins` : 'No check-ins yet', aria: `Readiness, average ${rAvg} over ${rd.length} check-ins` },
+    ].map((c, i) => { const { x, y } = gridPos(i, top); return miniCard({ act: 'pg-metric-open', arg: c.key, x, y, title: c.title, value: c.value, unit: c.unit, sub: c.sub, aria: c.aria }); }).join('');
+  }
+
+  // ---------- compact cards: three a row ----------
+  const GX = [24, 141, 258], CW = 108, CH = 126, GAP = 9;
+  const gridPos = (i, top) => ({ x: GX[i % 3], y: top + Math.floor(i / 3) * (CH + GAP) });
+  function miniCard({ act, arg, x, y, title, value, unit, sub, subColor, aria, dark }) {
+    const fg = dark ? '#fff' : '#161616', fg2 = dark ? 'rgba(255,255,255,0.7)' : '#55524c';
+    return `<button class="tap reset abs" data-act="${act}" data-arg="${esc(arg)}" data-morph-style="slide" aria-label="${esc(aria)}" style="left:${x}px;top:${y}px;width:${CW}px;height:${CH}px;border-radius:20px;overflow:hidden;${dark ? 'background-image:linear-gradient(135deg, rgb(51,51,51) 14.286%, rgb(8,8,8) 85.714%)' : 'background:#fff;box-shadow:0 8px 24px rgba(0,0,0,0.12)'};text-align:left">
+      <p class="abs" style="left:12px;top:11px;width:78px;max-height:28px;overflow:hidden;font-weight:600;font-size:12px;line-height:14px;color:${dark ? 'rgba(255,255,255,0.8)' : fg}">${esc(title)}</p>
+      <p class="abs nowrap" style="left:92px;top:8px;font-size:16px;color:${dark ? 'rgba(255,255,255,0.5)' : 'rgba(22,22,22,0.4)'}">›</p>
+      <div class="abs" style="left:12px;top:42px;display:flex;align-items:baseline;gap:3px;white-space:nowrap"><span style="font-weight:300;font-size:28px;color:${fg}">${value}</span><span style="font-size:12px;color:${fg2}">${esc(unit || '')}</span></div>
+      <p class="abs" style="left:12px;top:84px;width:88px;height:28px;overflow:hidden;font-weight:500;font-size:11px;line-height:14px;color:${subColor || fg2}">${sub}</p></button>`;
+  }
+  function liftMini(name, i, top, range) {
+    const { x, y } = gridPos(i, top); const ss = liftSessions(name, rangeStart(range)); const vol = metricOf(name) === 'volume';
+    const base = { act: 'pg-lift', arg: name, x, y, title: name, dark: true };
+    if (!ss.length) return miniCard({ ...base, value: '–', unit: 'kg', sub: 'No sessions yet', aria: `${name}, no sessions in range` });
+    if (vol) {
+      const wk = liftWeeks(name, range); const last = wk[wk.length - 1]; const firstW = wk.find((w) => w.volume) || last;
+      const pct = firstW.volume ? Math.round(((last.volume - firstW.volume) / firstW.volume) * 100) : 0; const t = r1(last.volume / 1000);
+      return miniCard({ ...base, value: t, unit: 't/wk', sub: pct ? `${pct > 0 ? '+' : '−'}${Math.abs(pct)}% since ${F.monthShort(firstW.mon)}` : 'Holding', subColor: pct > 0 ? GREEN : null, aria: `${name}, ${t} tonnes per week` });
+    }
+    const first = ss[0], last = ss[ss.length - 1]; const d = last.e1rm - first.e1rm;
+    return miniCard({ ...base, value: last.e1rm, unit: 'kg', sub: d ? `${d > 0 ? '+' : '−'}${Math.abs(d)} kg since ${F.monthShort(first.iso)}` : 'Holding', subColor: d > 0 ? GREEN : null, aria: `${name}, estimated one-rep max ${last.e1rm} kilograms` });
+  }
+  const plusCard = (i, top) => { const { x, y } = gridPos(i, top);
+    return `<button class="tap reset abs" data-act="pg-add-card" aria-label="Add progress card" style="left:${x}px;top:${y}px;width:${CW}px;height:${CH}px;border-radius:20px;border:1.5px dashed rgba(22,22,22,0.25);display:grid;place-items:center">
+      <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M13 4v18M4 13h18" stroke="#161616" stroke-opacity="0.55" stroke-width="2.2" stroke-linecap="round"/></svg></button>`; };
+  const liftsShown = () => [...MAIN_LIFTS, ...(App.s.progressLifts || [])];
+
+  // ---------- workout time chart (no card behind it): one bar per day, week or month ----------
+  function durationChart(range, top) {
+    const today = App.todayIso; const mins = (from, to) => sum(App.doneWorkouts(from, to).map(({ w }) => C().itemMin(w)));
+    let buckets;
+    if (range === 'd') buckets = Array.from({ length: 14 }, (_, i) => { const iso = App.addDays(today, i - 13); return { label: String(F.dayNum(iso)), v: mins(iso, App.addDays(iso, 1)) }; });
+    else if (range === 'm') {
+      const first = firstIso().slice(0, 7); buckets = [];
+      for (let k = 5; k >= 0; k--) { const d = App.parse(today.slice(0, 8) + '01'); d.setUTCMonth(d.getUTCMonth() - k); const ms = App.toIso(d); if (ms.slice(0, 7) < first) continue;
+        const n = App.parse(ms); n.setUTCMonth(n.getUTCMonth() + 1); buckets.push({ label: F.monthShort(ms), v: mins(ms, App.toIso(n)) }); }
+    } else buckets = Array.from({ length: 8 }, (_, i) => { const mon = App.addDays(App.mondayOf(today), -7 * (7 - i)); return { label: `${F.monthShort(mon)} ${F.dayNum(mon)}`, v: mins(mon, App.addDays(mon, 7)) }; });
+    const inH = range !== 'd'; const fmt = (m) => (inH ? `${r1(m / 60)} h` : `${Math.round(m)} min`);
+    const withV = buckets.filter((b) => b.v > 0); const avg = withV.length ? sum(withV.map((b) => b.v)) / withV.length : 0;
+    const per = range === 'd' ? 'a training day' : range === 'm' ? 'a month' : 'a week';
+    const mx = Math.max(...buckets.map((b) => b.v), 1); const H = 84, base = top + 80 + H; const n = buckets.length;
+    const slot = 342 / n, bw = Math.min(28, slot - 6);
+    const bars = buckets.map((b, i) => { const h = (H * b.v) / mx; const x = 24 + i * slot + (slot - bw) / 2; const last = i === n - 1;
+      return `${h ? `<div class="abs" style="left:${x}px;top:${base - h}px;width:${bw}px;height:${h}px;border-radius:4px 4px 0 0;background:${last ? '#161616' : 'rgba(22,22,22,0.22)'}"></div>` : ''}
+        ${last && b.v ? `<p class="abs nowrap" style="left:${x + bw / 2 - 30}px;top:${base - h - 18}px;width:60px;text-align:center;font-weight:600;font-size:12px;color:#161616">${fmt(b.v)}</p>` : ''}
+        <p class="abs nowrap" style="left:${24 + i * slot}px;top:${base + 6}px;width:${slot}px;text-align:center;font-size:${n > 8 ? 10 : 11}px;font-weight:${last ? 600 : 400};color:${last ? '#161616' : '#73706b'}">${esc(b.label)}</p>`; }).join('');
+    const value = avg ? (inH ? r1(avg / 60) : Math.round(avg)) : '–';
+    return { h: 80 + H + 30, html: `<div class="abs" role="img" aria-label="Workout time, average ${value} ${inH ? 'hours' : 'minutes'} ${per}; ${buckets.map((b) => `${b.label} ${fmt(b.v)}`).join(', ')}" style="left:0;top:${top}px;width:390px;height:${80 + H + 30}px"></div>
+      <div class="abs" style="left:24px;top:${top}px;display:flex;align-items:baseline;gap:5px;white-space:nowrap"><span style="font-weight:300;font-size:40px;color:#161616">${value}</span><span style="font-size:15px;color:#55524c">${inH ? 'h' : 'min'} ${per}</span></div>
+      <p class="abs nowrap" style="left:24px;top:${top + 50}px;font-size:13px;font-weight:500;color:#55524c">Workout time</p>
+      <div class="abs" style="left:24px;top:${base}px;width:342px;height:1px;background:#e6e4e0"></div>${bars}` };
   }
 
   App.screen('progress', {
     render(p, s) {
-      const range = p.range || '12w';
-      const lifts = MAIN_LIFTS.map((n, i) => liftCard(n, i % 2 ? 201 : 24, i < 2 ? 256 : 433, range)).join('');
+      const range = p.range || 'w';
+      const ch = durationChart(range, 196);
+      const lt = 196 + ch.h + 20; const names = liftsShown();
+      const liftGrid = names.map((n, i) => liftMini(n, i, lt + 56, range)).join('') + plusCard(names.length, lt + 56);
+      const ot = lt + 56 + Math.ceil((names.length + 1) / 3) * (CH + GAP) + 18;
+      const end = ot + 56 + 2 * (CH + GAP);
       return `<div class="screen">${UI.statusBar()}
-        <div class="scroll" data-scroll="main" style="top:0;bottom:0"><div style="position:relative;height:${1056 + 165 + 140 - 52}px;margin-top:-52px">
+        <div class="scroll" data-scroll="main" style="top:0;bottom:0"><div style="position:relative;height:${end + 140 - 52}px;margin-top:-52px">
           ${rangeToggle(range, false, 140)}
-          <p class="abs nowrap" style="left:24px;top:200px;font-weight:600;font-size:18px;color:#161616">Main lifts</p>
-          <p class="abs nowrap" style="left:24px;top:226px;font-size:14px;color:#55524c">Week to week improvement for different lifts</p>
-          ${lifts}
-          <p class="abs nowrap" style="left:24px;top:622px;font-weight:600;font-size:18px;color:#161616">Other progress</p>
-          <p class="abs nowrap" style="left:24px;top:648px;font-size:14px;color:#55524c">Training time, effort, sport and recovery</p>
-          ${otherCards(range)}
+          ${ch.html}
+          <p class="abs nowrap" style="left:24px;top:${lt}px;font-weight:600;font-size:18px;color:#161616">Main lifts</p>
+          <p class="abs nowrap" style="left:24px;top:${lt + 26}px;font-size:14px;color:#55524c">Week to week improvement for different lifts</p>
+          ${liftGrid}
+          <p class="abs nowrap" style="left:24px;top:${ot}px;font-weight:600;font-size:18px;color:#161616">Other progress</p>
+          <p class="abs nowrap" style="left:24px;top:${ot + 26}px;font-size:14px;color:#55524c">Training time, effort, sport and recovery</p>
+          ${otherCards(range, ot + 56)}
         </div></div>
         <div class="abs" style="left:0;top:728px;width:390px;height:116px;pointer-events:none;background:linear-gradient(to bottom, rgba(241,241,241,0), rgba(241,241,241,0.92) 45%, #f1f1f1)"></div>
         ${UI.topTitle('Progress')}${UI.tabBar('progress')}${UI.homeIndicator()}</div>`;
@@ -222,7 +281,7 @@
 
   // ---------- 78 / 79 / 80 Lift detail ----------
   function liftScreen(p, s) {
-    const name = p.name; const range = p.range || '12w'; const vol = metricOf(name) === 'volume';
+    const name = p.name; const range = p.range || 'w'; const vol = metricOf(name) === 'volume';
     const head = `<div class="abs pg-bg" style="left:0;top:0;width:390px;height:740px;background-image:linear-gradient(180deg, rgb(51,51,51) 0%, rgb(10,10,10) 76%, rgba(10,10,10,0.55) 88%, rgba(10,10,10,0) 100%)"></div>
       ${backTo('Progress', true)}
       <p class="abs nowrap" style="left:24px;top:64px;font-weight:600;font-size:36px;color:#fff">${esc(name)}</p>
@@ -506,7 +565,7 @@
   const METRICS = { readiness: ['Readiness', readinessMetric], workouts: ['Workouts done', workoutsMetric], time: ['Training time', timeMetric], effort: ['Avg effort', effortMetric], sport: [null, sportMetric], hardsets: ['Hard sets', hardsetsMetric] };
   App.screen('metric', {
     render(p) {
-      const m = METRICS[p.key] || METRICS.workouts; const range = p.range || '12w';
+      const m = METRICS[p.key] || METRICS.workouts; const range = p.range || 'w';
       chart = null; const body = m[1](p, range);
       return shell(metricHead(m[0] || sportName(), range) + body, false);
     },
@@ -538,8 +597,30 @@
 
   // ---------- actions ----------
   App.act('pg-range', (r) => App.setParams({ range: r, sel: null }));
-  App.act('pg-lift', (name) => App.go('lift', { name, range: App.current().params.range || '12w' }));
-  App.act('pg-metric-open', (key) => App.go('metric', { key, range: App.current().params.range || '12w' }));
+  // + card: pick another logged lift to follow
+  const addable = () => { const shown = new Set(liftsShown()); const out = [];
+    App.doneWorkouts(firstIso(), tomorrow()).forEach(({ w }) => w.exercises.forEach((e) => { if (!shown.has(e.name) && !out.includes(e.name) && e.sets.some((x) => x.done && x.weight != null)) out.push(e.name); }));
+    return out.sort(); };
+  App.act('pg-add-card', () => App.open('pg-add-sheet', {}));
+  App.overlay('pg-add-sheet', {
+    render() {
+      const list = addable(); const h = Math.min(640, 110 + Math.max(1, list.length) * 56 + 30);
+      const rows = list.length ? list.map((n, i) => `${i ? `<div class="abs" style="left:24px;top:${96 + i * 56}px;width:342px;height:1px;background:#e6e4e0"></div>` : ''}
+        <button class="tap reset abs" data-act="pg-add-lift" data-arg="${esc(n)}" style="left:0;top:${96 + i * 56}px;width:390px;height:56px;text-align:left;padding-left:24px;font-weight:500;font-size:17px;color:#161616">${esc(n)}<span style="position:absolute;right:24px;top:16px;font-size:20px;color:#73706b">+</span></button>`).join('')
+        : `<p class="abs nowrap" style="left:24px;top:100px;font-size:15px;color:#73706b">Every logged lift is already shown</p>`;
+      return `<div class="wk-dim" style="background:rgba(0,0,0,.35)" data-act="close"></div>
+        <div class="wk-sheet" style="top:${844 - h}px;height:${h}px;overflow:auto" role="dialog" aria-label="Add progress card">
+          <div class="abs" style="left:175px;top:10px;width:40px;height:5px;border-radius:3px;background:#e6e4e0"></div>
+          <p class="abs nowrap" style="left:24px;top:36px;font-weight:600;font-size:22px;color:#161616">Add card</p>
+          <button class="tap reset abs" data-act="close" style="left:300px;top:28px;width:76px;height:40px;font-size:15px;font-weight:500;color:#73706b;text-align:right;padding-right:6px">Cancel</button>${rows}</div>`;
+    },
+  });
+  App.act('pg-add-lift', (name) => App.closeAll(() => {
+    App.update((s) => { s.progressLifts = [...(s.progressLifts || []), name]; });
+    App.toast(`${name} added`, { undo: () => App.update((s) => { s.progressLifts = (s.progressLifts || []).filter((x) => x !== name); }) });
+  }));
+  App.act('pg-lift', (name) => App.go('lift', { name, range: App.current().params.range || 'w' }));
+  App.act('pg-metric-open', (key) => App.go('metric', { key, range: App.current().params.range || 'w' }));
   App.act('pg-metric', (name) => App.update((s) => { s.progressMetric = s.progressMetric || {}; s.progressMetric[name] = metricOf(name) === 'volume' ? 'e1rm' : 'volume'; App.current().params.sel = null; }));
   App.act('pg-muscle', (m) => App.setParams({ sel: m }));
   App.act('pg-open-workout', (iso) => App.go('past-workout', { iso }));
