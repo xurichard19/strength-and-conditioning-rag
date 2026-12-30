@@ -11,6 +11,15 @@
     { name: 'you', cx: 243.9, label: 'You', paths: ['M248.233 43.6667C248.233 46.0599 246.293 48 243.9 48C241.507 48 239.567 46.0599 239.567 43.6667C239.567 41.2734 241.507 39.3333 243.9 39.3333C246.293 39.3333 248.233 41.2734 248.233 43.6667Z', 'M235.233 57.75C236.858 53.4167 240.108 51.25 243.9 51.25C247.692 51.25 250.942 53.4167 252.567 57.75'] },
   ];
 
+  const FORM_WHEELS = {};
+  let formLive = null, formGoal = null, formHeld = false; // the form on screen, where it's scrolling to, and whether a finger is down
+  const pickWheel = (key, k) => {
+    const w = FORM_WHEELS[key]; if (!w || k < 0 || k >= w.n || (k === w.i && w.set)) return false;
+    const focused = document.activeElement && document.activeElement.dataset.wheel === key;
+    w.pick(k); App.save(); App.render();
+    if (focused) { const el = document.querySelector(`#screen [data-wheel="${key}"]`); if (el) el.focus({ preventScroll: true }); }
+    return true;
+  };
   const UI = {
     esc,
     statusBar: (light) => `<p class="status-time${light ? ' light' : ''}">9:41</p>`,
@@ -59,6 +68,57 @@
       </div>`;
     },
 
+    /** One question on a one-screen form. A locked question is faded and can't be used until the ones above it are answered. */
+    formSection({ id, title, value = '', locked, body }) {
+      return `<section class="fs" data-fs="${id}"${locked ? ' inert data-locked' : ''}><div class="fs-head"><h2>${esc(title)}</h2><span class="fs-value">${value}</span></div>${body}</section>`;
+    },
+    /** The app's own slider (same as the daily check-in), for a form card: the choice big in the middle, neighbours either side.
+     *  options [[value, label]]; value null = not answered yet, so the middle one is faint until it's tapped or moved. */
+    formWheel({ key, options, value, start, word = '', label, gap = 48, size = 52, side = 24, on }) {
+      const set = value != null; let i = options.findIndex((o) => o[0] === (set ? value : start));
+      if (i < 0) i = options.reduce((b, o, k) => (Math.abs(o[0] - value) < Math.abs(options[b][0] - value) ? k : b), 0);
+      FORM_WHEELS[key] = { i, set, n: options.length, pick: (k) => on(options[k][0]) };
+      App.wheel(key, { axis: 'x', step: gap, scrolls: true, move: (n) => pickWheel(key, FORM_WHEELS[key].i + n) });
+      const items = [-2, -1, 0, 1, 2].map((o) => { const v = options[i + o]; if (!v) return ''; const sel = !o; const x = 171 + (Math.abs(o) === 2 ? Math.sign(o) * gap * 1.88 : o * gap);
+        return `<button class="tap reset abs nowrap" tabindex="-1" data-act="fw-set" data-arg="${key}|${i + o}" data-glide="${key}:${esc(v[1])}" aria-label="${esc(v[1])}"
+          style="left:${x}px;top:0;height:68px;transform:translateX(-50%);font-size:${sel ? size : side}px;line-height:68px;font-weight:${sel ? 600 : 400};color:#161616;opacity:${sel ? (set ? 1 : 0.28) : Math.abs(o) === 1 ? 0.6 : 0.3};min-width:44px;text-align:center">${esc(v[1])}</button>`; }).join('');
+      return `<div class="fs-wheel" data-wheel="${key}" role="slider" tabindex="0" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${options.length - 1}" aria-valuenow="${i}" aria-valuetext="${set ? esc(`${options[i][1]} ${word}`) : 'Not set'}">${items}
+        ${word ? `<p class="abs nowrap" data-glide="${key}w:${esc(word)}" style="left:0;top:68px;width:342px;text-align:center;font-size:15px;line-height:20px;color:#55524c;pointer-events:none">${esc(word)}</p>` : ''}
+        <img class="abs" src="assets/sport/selected-indicator.svg" alt="" style="left:168px;top:98px;width:6px;height:6px"></div>`;
+    },
+    /** Which questions are locked: everything after the first unanswered one. */
+    formLocks(order, answered) { let open = true; const out = {}; order.forEach((k) => { out[k] = !open; if (!answered(k)) open = false; }); return out; },
+    /** Runs the one-at-a-time scroll. box remembers how far the athlete has got; ids is the order; at opens on one question. */
+    formMount(root, { box, ids, answered, at }) {
+      const sc = root.querySelector('.scroll'); const list = sc.querySelector('.fs-list'); const cards = [...list.querySelectorAll('.fs')]; const LINE = 262;
+      const target = (c) => Math.max(0, Math.min(c.offsetTop + c.offsetHeight / 2 - LINE, c.offsetTop - 24)); // a tall card lines up by its top
+      const limit = () => { const k = ids.findIndex((id) => !answered(id)); return k < 0 ? ids.length - 1 : k; }; // can't get past an open question
+      const near = () => { let b = 0; cards.forEach((c, k) => { if (Math.abs(sc.scrollTop - target(c)) < Math.abs(sc.scrollTop - target(cards[b]))) b = k; }); return Math.min(b, limit()); };
+      let kept = at == null && box.focus != null ? ids.indexOf(box.focus) : -1; if (kept > limit()) kept = -1; // a redraw (opening the calendar, say) stays on the same question
+      const paint = () => { const f = kept >= 0 ? kept : near(); box.focus = ids[f]; box.seen = Math.max(box.seen || 0, f); cards.forEach((c, k) => { c.classList.toggle('on', k === f); c.classList.toggle('done', k !== f && k <= box.seen && k <= limit() && answered(ids[k])); }); };
+      let raf = 0, timer = 0; const stop = () => { cancelAnimationFrame(raf); raf = 0; };
+      const glideTo = (k) => { kept = -1; stop(); clearTimeout(timer); App.stopScroll(sc); const c = cards[Math.max(0, Math.min(k, limit()))]; const from = sc.scrollTop, d = target(c) - from; if (Math.abs(d) < 1.5) { formGoal = null; return; }
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) { sc.scrollTop = from + d; formGoal = null; return; }
+        const t0 = performance.now(); const tick = (now) => { if (!sc.isConnected) return; const x = Math.max(0, Math.min(1, (now - t0) / 460)); sc.scrollTop = from + d * (1 - Math.pow(1 - x, 3)); if (x < 1) raf = requestAnimationFrame(tick); else { raf = 0; formGoal = null; } };
+        raf = requestAnimationFrame(tick); };
+      const settle = () => { clearTimeout(timer); timer = setTimeout(() => { if (!sc.isConnected || raf) return; if (formHeld || App._sliding) return settle(); glideTo(near()); }, 170); };
+      if (at != null) { box.seen = ids.length; sc.scrollTop = target(cards[Math.max(0, ids.indexOf(at))]); }
+      paint(); formLive = { paint, free: () => { kept = -1; stop(); formGoal = null; settle(); } };
+      requestAnimationFrame(() => list.classList.add('live'));
+      sc.addEventListener('scroll', () => {
+        const end = target(cards[limit()]) + 36; if (!raf && sc.scrollTop > end + 1) { App.stopScroll(sc); sc.scrollTop = end; } // a little give, then it stops at the open question
+        paint(); if (!raf) settle(); }, { passive: true });
+      sc.addEventListener('click', (e) => { // a blurred card comes into focus when it's tapped
+        const k = cards.findIndex((c) => { const r = c.getBoundingClientRect(); return e.clientY >= r.top && e.clientY <= r.bottom && e.clientX >= r.left && e.clientX <= r.right; });
+        if (k >= 0 && !cards[k].matches('.on,.done')) glideTo(k); });
+      sc.addEventListener('focusin', (e) => { const k = cards.indexOf(e.target.closest('.fs')); if (k >= 0 && !cards[k].matches('.on') && e.target.matches(':focus-visible')) glideTo(k); });
+      // a one-tap answer moves on by itself, the first time through
+      if (formGoal && formGoal.after != null) { const k = ids.indexOf(formGoal.after) + 1; formGoal = k > 0 && k < ids.length && k > box.seen ? { to: ids[k] } : null; }
+      if (formGoal && formGoal.to != null && ids.includes(formGoal.to)) { const k = ids.indexOf(formGoal.to); setTimeout(() => { if (sc.isConnected && formGoal) glideTo(k); }, 220); } else if (kept >= 0) { const k = kept; setTimeout(() => { if (sc.isConnected && kept === k && !formHeld) glideTo(k); else if (sc.isConnected) settle(); }, 60); } else settle();
+    },
+    formNext(id) { formGoal = { after: id }; },
+    formPaint() { if (formLive) formLive.paint(); },
+
     /** Toast (Figma 310:2260): dark pill 358x52 at x16 y674, text 15px, "Undo" semibold. */
     toast(text, undo) {
       return `<div role="status" style="position:absolute;left:16px;top:674px;width:358px;height:52px;background:#161616;border-radius:26px;box-shadow:0 6px 18px rgba(0,0,0,0.18);color:#fff;font-size:15px;line-height:20px;white-space:nowrap;overflow:hidden">
@@ -66,6 +126,18 @@
         ${undo ? '<button class="tap reset" data-act="toast-undo" style="position:absolute;left:283px;top:0;width:75px;height:52px;padding-left:16px;font-weight:600;font-size:15px;color:#fff;text-align:left">Undo</button>' : ''}</div>`;
     },
   };
+
+  App.act('fw-set', (arg) => { const [key, k] = arg.split('|'); pickWheel(key, +k); });
+  document.addEventListener('keydown', (e) => {
+    const el = e.target.closest && e.target.closest('.fs-wheel'); if (!el) return; const w = FORM_WHEELS[el.dataset.wheel];
+    const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; const enter = e.key === 'Enter' || e.key === ' ';
+    if (d || enter) { e.preventDefault(); pickWheel(el.dataset.wheel, w.i + (d || 0)); }
+  });
+  const hold = (on) => () => { formHeld = on; if (on && formLive) formLive.free(); };
+  document.addEventListener('pointerdown', hold(true), true); document.addEventListener('touchstart', hold(true), { capture: true, passive: true });
+  document.addEventListener('pointerup', hold(false), true); document.addEventListener('touchend', hold(false), true); document.addEventListener('touchcancel', hold(false), true);
+  document.addEventListener('pointercancel', (e) => { if (e.pointerType === 'mouse') formHeld = false; }, true);
+  document.addEventListener('wheel', () => { if (formLive) formLive.free(); }, { capture: true, passive: true });
 
   App.act('open-chat', () => App.go('chat'));
   window.UI = UI;

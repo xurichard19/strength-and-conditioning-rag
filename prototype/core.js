@@ -545,6 +545,7 @@
   document.addEventListener('click', (e) => { if (Date.now() - wheelSuppress < 300 && e.target.closest('[data-wheel]')) { e.stopPropagation(); e.preventDefault(); } }, true);
   document.addEventListener('wheel', (e) => {
     const el = e.target.closest && e.target.closest('#screen [data-wheel]'); if (!el || !WHEELS[el.dataset.wheel]) return;
+    if (WHEELS[el.dataset.wheel].scrolls && Math.abs(e.deltaY) > Math.abs(e.deltaX)) return; // on a scrolling form, up and down moves the page
     e.preventDefault(); e.stopPropagation(); const o = WHEELS[el.dataset.wheel];
     wheelAcc += Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
     if (Math.abs(wheelAcc) < 40 || Date.now() - wheelAt < 110) return; // one step per notch, at a readable pace
@@ -556,7 +557,7 @@
   const NO_DRAG = '[data-wheel],[data-chart],[data-grab],[data-hold],input,textarea,select,[contenteditable],.cal-strip,[data-swipe],.adj-picker,#ob-picker,#ob-wheel';
   const glideScroll = new WeakMap();
   const scrollState = (sc) => { let st = glideScroll.get(sc); if (!st) { st = { target: sc.scrollTop, raf: 0 }; glideScroll.set(sc, st); } return st; };
-  const stopGlide = (sc) => { const st = glideScroll.get(sc); if (st && st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; } };
+  const stopGlide = (sc) => { const st = glideScroll.get(sc); if (st && st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; } }; App.stopScroll = stopGlide;
   document.addEventListener('wheel', (e) => {
     if (e.ctrlKey || REDUCE.matches || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     const sc = e.target.closest && e.target.closest('#screen .scroll'); if (!sc || e.target.closest('#ob-wheel,#ob-picker')) return;

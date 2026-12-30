@@ -118,3 +118,27 @@ button.reset.ob-step { background: #f1f0ed; }
 :is([style*="rgb(51,51,51)"], .today-wcard)::after { background: var(--rim-dark); }
 /* the photo cards on Today used a flat white border; the rim replaces it */
 .today-wcard, [data-act="open-sport"] { border-color: transparent !important; }
+
+/* One-screen forms (practice log, New program): one card per question, taken one at a time. The card in focus and the ones already
+   answered are sharp; the ones still to come are blurred until you scroll to them. */
+.fs-list{position:relative;padding:96px 24px 460px;display:flex;flex-direction:column;gap:72px}
+.fs{padding:16px 18px 18px;border-radius:24px;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,.07)}
+.fs-list.live .fs{transition:filter .32s cubic-bezier(.32,.72,0,1),opacity .32s cubic-bezier(.32,.72,0,1)}
+.fs:not(.on):not(.done){filter:blur(6px);opacity:.5;cursor:pointer}
+.fs:not(.on):not(.done)>*{pointer-events:none}
+.fs-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px}
+.fs-head h2{margin:0;font-size:17px;line-height:22px;font-weight:600;color:#161616}
+.fs-value{font-size:15px;line-height:20px;font-weight:500;color:#55524c;white-space:nowrap}
+.fs-opts{display:grid;gap:8px}
+.fs-opts.two{grid-template-columns:1fr 1fr}
+.fs .fs-pill{height:44px;min-width:0;border-radius:22px;background:#f0eeea;color:#161616;font-size:15px;font-weight:500;text-align:center;padding:0 12px}
+.fs .fs-pill[aria-pressed="true"]{background:#161616;color:#fff}
+.fs button:focus-visible{outline:2px solid #161616;outline-offset:2px}
+.fs .fs-box{position:relative;border-radius:20px;background:#f0eeea}
+.fs-wheel{position:relative;height:112px;margin:0 -18px;overflow:hidden;touch-action:pan-y;outline:0;cursor:grab}
+.fs-wheel:focus-visible{outline:2px solid #161616;outline-offset:-2px;border-radius:16px}
+@media (prefers-reduced-motion: reduce){.fs-list.live .fs{transition:none}}
+.scroll:has(> .fs-list){-webkit-mask-image:linear-gradient(to bottom,transparent,#000 14px,#000 calc(100% - 134px),transparent calc(100% - 100px));mask-image:linear-gradient(to bottom,transparent,#000 14px,#000 calc(100% - 134px),transparent calc(100% - 100px))}
+.screen:has(.fs-list) .step-next{transition:background-color .2s,color .2s}
+button.reset#sl-save:disabled,button.reset#np-build:disabled{opacity:1!important;background:#dcd9d4!important;color:#5f5c56!important}
+button.reset#sl-save:disabled path,button.reset#np-build:disabled path{stroke:#5f5c56}
