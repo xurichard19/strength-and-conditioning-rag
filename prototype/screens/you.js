@@ -26,6 +26,8 @@
     experience: { title: 'Gym experience', group: 'Training', options: [
       { v: 'Beginner', label: 'Beginner', sub: 'Less than 1 year' }, { v: 'Intermediate', label: 'Intermediate', sub: '1–3 years' },
       { v: 'Advanced', label: 'Advanced', sub: '3–5 years' }] },
+    priority: { title: 'Priority', group: 'Sports', options: [
+      { v: 'Sport', label: 'Sport first' }, { v: 'Balanced', label: 'Balanced' }, { v: 'Lifting', label: 'Lifting first' }] },
     units: { title: 'Units', group: 'Settings', options: [{ v: 'kg', label: 'Kilograms (kg)' }, { v: 'lb', label: 'Pounds (lb)' }] },
     theme: { title: 'Theme', group: 'Settings', options: [{ v: 'System', label: 'Match my phone' }, { v: 'Light', label: 'Light' }, { v: 'Dark', label: 'Dark' }] },
   };
@@ -123,9 +125,7 @@
             <p class="abs nowrap" style="left:84px;top:60px;font-weight:600;font-size:36px;color:#161616">${esc(p.name)}</p>
             <p class="abs nowrap" style="left:84px;top:104px;font-size:15px;color:#55524c">${esc(s.phase.name)} · Week ${s.phase.week} of ${s.phase.weeks}</p>
           </div>
-          ${sectionLabel('Training')}${training}<div style="height:14px"></div>
           ${sectionLabel('Sport')}${sports}<div style="height:14px"></div>
-          ${sectionLabel('Notes')}${notes}<div style="height:22px"></div>
           ${sectionLabel('Settings')}${settings}<div style="height:14px"></div>
           ${card('<button class="tap reset" data-act="you-sign-out" style="display:block;width:100%;height:48px;text-align:center;font-weight:500;font-size:16px;color:#db332e">Sign out</button>')}
           <div style="height:230px"></div>
@@ -219,7 +219,7 @@
             ${o.sub ? `<span class="abs nowrap" style="left:24px;top:33px;font-size:14px;color:#73706b">${esc(o.sub)}</span>` : ''}
             <span class="abs" style="left:342px;top:${o.sub ? 18 : 12}px">${radio(String(o.v) === String(v))}</span></button>`).join('');
       }
-      return `<div class="screen">${UI.statusBar()}${backBar('You')}${bigTitle(f.title)}${body}${saveBtn(ok)}${homeDark}</div>`;
+      return `<div class="screen">${UI.statusBar()}${backBar(params.from || 'You')}${bigTitle(f.title)}${body}${saveBtn(ok)}${homeDark}</div>`;
     },
   });
   App.input('you-goal', (v) => {
@@ -231,7 +231,7 @@
     App.setParams({ value: DAYS.filter((x) => set.has(x)) });
   });
   App.act('you-pick', (v) => { const p = P(); App.setParams({ value: p.field === 'minutes' ? +v : v }); });
-  const PLAN_FIELDS = ['days', 'minutes', 'equipment', 'experience']; // these change what Arcel plans
+  const PLAN_FIELDS = ['days', 'minutes', 'equipment', 'experience', 'priority']; // these change what Arcel plans
   App.act('you-save', () => {
     const p = P();
     if (App.current().name === 'you-sport-edit') return saveSport();

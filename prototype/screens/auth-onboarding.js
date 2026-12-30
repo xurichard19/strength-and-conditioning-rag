@@ -526,6 +526,6 @@
       s.firstWeek = true;
       delete s.onboardingDraft;
     }
-    App.save(); App.replace('program', { intro: true }); // the plan explained once, then "Start training" opens Today
+    App.save(); App.replace('program-intro', { intro: true }); // the plan explained once, then "Start training" opens Today
   }
 })();

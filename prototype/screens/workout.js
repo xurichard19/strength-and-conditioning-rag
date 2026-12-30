@@ -56,7 +56,7 @@
       <button class="tap reset abs" data-act="${act}" aria-label="Back" style="left:5.5px;top:45px;width:${Math.max(88, 40 + label.length * 9)}px;height:44px"></button>`;
   }
   // the tab this page was opened from (Today or Calendar), so the header and tab bar point back the way you came
-  const rootTab = () => { const r = App.routes[0] && App.routes[0].name; return ['today', 'calendar', 'progress', 'you'].includes(r) ? r : 'today'; };
+  const rootTab = () => { const r = App.routes[0] && App.routes[0].name; return ['today', 'program', 'progress', 'you'].includes(r) ? r : 'today'; };
   const backLabel = () => (rootTab() === 'today' && App.routes.length <= 2 ? 'Today' : 'Back');
   function goBackOr(name) { if (App.routes.length > 1) App.back(); else App.tab(name); }
 

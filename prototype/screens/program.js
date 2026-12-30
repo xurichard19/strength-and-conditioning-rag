@@ -8,7 +8,7 @@
   const DAYS = [['Mon', 'M'], ['Tue', 'T'], ['Wed', 'W'], ['Thu', 'T'], ['Fri', 'F'], ['Sat', 'S'], ['Sun', 'S']];
   const glass = (top, h, inner, aria) => `<div class="abs"${aria ? ` role="group" aria-label="${esc(aria)}"` : ''} style="left:16px;top:${top}px;width:358px;height:${h}px;border-radius:24px;overflow:hidden;background:rgba(255,255,255,0.13);border:1px solid rgba(255,255,255,0.22);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)">${inner}</div>`;
 
-  App.screen('program', {
+  App.screen('program-intro', {
     render(p, s) {
       const lift = s.profile.days || [];
       const sp = s.sports[0]; const spDays = sp ? sp.days : [];
@@ -50,6 +50,6 @@
       </div>`;
     },
   });
-  App.act('open-program', () => App.go('program'));
+  App.act('open-program', () => App.go('program-intro'));
   App.act('prog-start', () => App.tab('today'));
 })();

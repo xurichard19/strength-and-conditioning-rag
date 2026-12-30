@@ -9,7 +9,7 @@
   const A = 'assets/calendar/';
   const F = App.fmt;
   const CARD_DARK = (deg) => `background-image:linear-gradient(${deg}deg, rgb(51,51,51) 14.286%, rgb(8,8,8) 85.714%)`;
-  const TABS = ['today', 'calendar', 'progress', 'you'];
+  const TABS = ['today', 'program', 'progress', 'you'];
   const tabOf = (fallback) => (TABS.includes(App.routes[0] && App.routes[0].name) ? App.routes[0].name : fallback);
 
   // ---------- data helpers ----------
@@ -43,7 +43,7 @@
     const sun = App.addDays(mon, 6);
     return F.monthShort(mon) === F.monthShort(sun) ? `${F.monDay(mon)} – ${F.dayNum(sun)}` : `${F.monDay(mon)} – ${F.monDay(sun)}`;
   };
-  App.cal = { durMin, itemMin, topSet, effortOf, phaseWeek, avg, r1, hours, kg, tabOf, weekRangeLabel };
+  App.cal = { durMin, itemMin, topSet, effortOf, phaseWeek, avg, r1, hours, kg, tabOf, weekRangeLabel, card: (...a) => workoutCard(...a), sportCard: (...a) => sportCard(...a) };
 
   // ---------- month view (frame 68) ----------
   const COLX = (i) => 38.14 + 52.2867 * i;
@@ -63,36 +63,63 @@
     const nextMonth = addMonths(month, 1);
     const rows = []; for (let m = first; m < nextMonth; m = App.addDays(m, 7)) rows.push(m);
     const ph = s.phase;
+    const sel = p.iso && p.iso.slice(0, 7) === month.slice(0, 7) ? p.iso : (today.slice(0, 7) === month.slice(0, 7) ? today : null);
     let cells = '';
+    // the current program's dates: one soft band per row, start to end
+    const prog = App.programs ? App.programs().find((x) => x.status === 'current') : null;
     rows.forEach((mon, r) => {
-      const top = 172 + 56 * r;
+      const top = 196 + 56 * r;
+      if (prog) {
+        const cs = []; for (let c = 0; c < 7; c++) { const iso = App.addDays(mon, c); if (iso >= prog.start && iso <= prog.end && iso.slice(0, 7) === month.slice(0, 7)) cs.push(c); }
+        if (cs.length) { const a = cs[0], b = cs[cs.length - 1]; const st = App.addDays(mon, a) === prog.start, en = App.addDays(mon, b) === prog.end;
+          cells += `<div class="abs" aria-hidden="true" style="left:${COLX(a) - 24}px;top:${top - 6}px;width:${COLX(b) - COLX(a) + 48}px;height:48px;border-radius:${st ? 24 : 6}px ${en ? 24 : 6}px ${en ? 24 : 6}px ${st ? 24 : 6}px;background:rgba(22,22,22,0.08)"></div>`; }
+      }
       for (let c = 0; c < 7; c++) {
         const iso = App.addDays(mon, c); const cx = COLX(c); const inMonth = iso.slice(0, 7) === month.slice(0, 7);
         const isToday = iso === today;
         const items = inMonth ? App.day(iso).items : [];
         const label = `${F.wdLong(iso)}, ${F.month(iso)} ${F.dayNum(iso)}${items.length ? ', ' + items.map((i) => (i.kind === 'workout' ? i.title + ' ' + i.status : i.name)).join(', ') : ''}`;
-        cells += `${isToday ? `<div class="abs" style="left:${cx - 23.14}px;top:${top - 5}px;width:46px;height:46px;border-radius:40px;background:#161616"></div>` : iso === p.iso && inMonth ? `<img class="abs" src="${A}selected-day.svg" alt="" style="left:${cx - 23}px;top:${top - 5}px;width:46px;height:46px">` : ''}
+        cells += `${iso === sel && inMonth ? `<div class="abs" id="cal-sel" aria-hidden="true" style="left:${cx - 23}px;top:${top - 5}px;width:46px;height:46px;border-radius:23px;background:#d3d0ca"></div>` : ''}${isToday ? `<div class="abs" style="left:${cx - 23.14}px;top:${top - 5}px;width:46px;height:46px;border-radius:40px;background:#161616"></div>` : ''}
           <p class="abs" style="left:${cx - 20}px;top:${top}px;width:40px;height:21px;text-align:center;font-size:18px;font-weight:${isToday ? 500 : 400};color:${isToday ? '#fff' : inMonth ? '#161616' : 'rgba(85,82,76,0.4)'}">${F.dayNum(iso)}</p>
           ${dotsMonth(cx, top + 28, items, isToday)}
           <button class="tap reset abs" data-act="cal-day" data-arg="${iso}" aria-label="${esc(label)}" style="left:${cx - 24}px;top:${top - 13.5}px;width:48px;height:48px;border-radius:24px"></button>`;
         // cycle start / end: a short muted bar above the date number
-        if (iso === ph.start || iso === ph.end) cells += `<div class="abs" aria-hidden="true" style="left:${cx - 10}px;top:${top - 7}px;width:20px;height:3px;border-radius:1.5px;background:${iso === ph.start ? '#86b893' : '#d99a93'}"></div>`;
+        if (!prog && (iso === ph.start || iso === ph.end)) cells += `<div class="abs" aria-hidden="true" style="left:${cx - 10}px;top:${top - 7}px;width:20px;height:3px;border-radius:1.5px;background:${iso === ph.start ? '#86b893' : '#d99a93'}"></div>`;
       }
     });
-    const gridBottom = 172 + 56 * rows.length;
-    const cardTop = gridBottom + 24;
+    const gridBottom = 196 + 56 * rows.length;
+    // the tapped day, right under the month: its workout (done or planned) and any sport
+    let dayHtml = ''; let dy = gridBottom + 20;
+    if (sel) {
+      const items = App.day(sel).items;
+      dayHtml += `<p class="abs nowrap" style="left:24px;top:${dy}px;font-weight:600;font-size:17px;color:#161616">${F.wdLong(sel)}, ${F.month(sel)} ${F.dayNum(sel)}${sel === today ? ' <span style="font-weight:400;color:#73706b">· Today</span>' : ''}</p>`;
+      dy += 34;
+      if (!items.length) { dayHtml += `<p class="abs nowrap" style="left:24px;top:${dy}px;font-size:15px;color:#73706b">Rest</p>`; dy += 30; }
+      items.forEach((it) => {
+        if (it.kind === 'workout') { const r = workoutCard(it, sel, dy); dayHtml += r.html; dy += r.h + 12; }
+        else { dayHtml += sportCard(it, sel, dy); dy += 64 + 12; }
+      });
+      dy += 12;
+    }
+    const cardTop = dy + 4;
+    // the cycle shown under the month: the current program if its dates touch this month, else the phase
+    const touches = (x) => x && x.start <= App.addDays(nextMonth, -1) && x.end >= month;
+    const cyc = touches(prog) ? prog : touches(ph) ? ph : null;
     // The phase card belongs to months whose grid touches the phase; its bars start at the phase's first week.
     const overlap = rows.some((mon) => mon <= ph.end && App.addDays(mon, 6) >= ph.start);
-    const heads = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((l, i) => `<p class="abs" style="left:${COLX(i) - 15}px;top:140px;width:30px;text-align:center;font-weight:500;font-size:13px;color:#55524c">${l}</p>`).join('');
+    const heads = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((l, i) => `<p class="abs" style="left:${COLX(i) - 15}px;top:164px;width:30px;text-align:center;font-weight:500;font-size:13px;color:#55524c">${l}</p>`).join('');
     const body = `
       <p class="abs nowrap" style="left:24px;top:76px;font-weight:600;font-size:36px;color:#161616">${F.month(month)}${month.slice(0, 4) !== today.slice(0, 4) ? ' ' + month.slice(0, 4) : ''}</p>
+      ${cyc ? `<p class="abs nowrap" style="left:24px;top:122px;font-size:15px;color:#55524c"><span style="font-weight:600;color:#161616">${esc(cyc.name)}</span> · ${F.monDay(cyc.start)} – ${F.monDay(cyc.end)}</p>` : ''}
       <button class="tap reset abs" data-act="cal-month" data-arg="-1" aria-label="Previous month" style="left:315px;top:86px;width:32px;height:32px"><img src="${A}prev.svg" width="32" height="32" alt=""></button>
       <button class="tap reset abs" data-act="cal-month" data-arg="1" aria-label="Next month" style="left:342px;top:86px;width:32px;height:32px"><img src="${A}next.svg" width="32" height="32" alt=""></button>
-      ${heads}${cells}
-      ${overlap ? phaseCard(cardTop, rows.filter((mon) => App.addDays(mon, 6) >= ph.start)) : ''}`;
+      ${heads}${cells}${dayHtml}
+`;
     return `<div class="screen">${UI.statusBar()}
-      <div class="scroll" data-scroll="month" style="top:0;bottom:0"><div style="position:relative;height:${Math.max(844, cardTop + 242 + 140)}px">${body}</div></div>
-      ${UI.topTitle('Calendar')}${UI.tabBar('calendar')}${UI.homeIndicator()}</div>`;
+      <div class="scroll" data-scroll="month" style="top:0;bottom:0"><div style="position:relative;height:${Math.max(844, cardTop + 140)}px">${body}</div></div>
+      ${UI.topTitle('Calendar')}
+      ${App.routes.length > 1 ? `<button class="tap reset abs" data-act="back" aria-label="Back to Program" style="left:7.5px;top:38px;width:44px;height:40px;z-index:46"><img class="abs" src="${A}back.svg" alt="" style="left:17.4px;top:12px;width:9.2px;height:16.2px"></button>` : ''}
+      ${UI.tabBar('program')}${UI.homeIndicator()}</div>`;
   }
 
   /** Phase analytics card (frame 68 "This month (analytics)"): bars are the grid's weeks. */
@@ -178,7 +205,7 @@
         <button class="tap reset abs cal-wk-head" data-act="cal-to-month" aria-label="Back to month" style="left:7.5px;top:47px;width:44px;height:44px"><img class="abs" src="${A}back.svg" alt="" style="left:17.4px;top:13.9px;width:9.2px;height:16.2px"></button>
         ${strip}<div class="abs cal-body" data-sel="${sel}" style="left:0;top:0;width:390px;height:100%;pointer-events:none">${weekCard}${cards}</div>
       </div></div>
-      ${UI.scrollFade()}${UI.tabBar('calendar')}${UI.homeIndicator()}</div>`;
+      ${UI.scrollFade()}${UI.tabBar('program')}${UI.homeIndicator()}</div>`;
   }
 
   function programWeekCard(mon, pw, top) {
@@ -219,7 +246,7 @@
       const n = historic && w.status === 'done' ? e.sets.filter((x) => x.done).length || e.sets.length : e.sets.length;
       return `<img class="abs" src="${A}card-line.svg" alt="" style="left:19px;top:${61 + 44 * i - 0.5}px;width:318px;height:1px">
         <p class="abs nowrap" style="left:19px;top:${74 + 44 * i}px;font-size:15px;color:#fff">${esc(e.name)}</p>
-        <p class="abs nowrap" style="right:19px;top:${75 + 44 * i}px;font-size:14px;color:rgba(255,255,255,0.75)">${n} × ${t.reps} · ${kg(t.weight)}</p>`;
+        <p class="abs nowrap" style="right:19px;top:${75 + 44 * i}px;font-size:14px;color:rgba(255,255,255,0.75)">${n} × ${App.repsOf(e.name, t.reps)} · ${kg(t.weight)}</p>`;
     }).join('');
     const listEnd = 61 + 44 * w.exercises.length;
     const footer = historic ? `<img class="abs" src="${A}card-line.svg" alt="" style="left:19px;top:${listEnd - 0.5}px;width:318px;height:1px">
@@ -329,10 +356,19 @@
     },
   });
 
+  // the day opens under the month, no week view; the grey pill glides from the old day to the new one
   App.act('cal-day', (iso) => {
-    const scr = document.getElementById('screen'); const b = scr.querySelector(`[data-act="cal-day"][data-arg="${iso}"]`);
-    if (b) { const R = scr.getBoundingClientRect(), r = b.getBoundingClientRect(); enterFrom = { y: (r.top - R.top) / App.SCALE + 13.5, col: (App.parse(iso).getUTCDay() + 6) % 7 }; }
-    App.setParams({ view: 'week', iso });
+    const pos = (el) => el && { x: parseFloat(el.style.left), y: parseFloat(el.style.top) };
+    const from = pos(document.querySelector('#screen #cal-sel'));
+    App.setParams({ view: 'month', iso });
+    const pill = document.querySelector('#screen #cal-sel'); const to = pos(pill);
+    if (!from || !to || (from.x === to.x && from.y === to.y) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dx = from.x - to.x, dy = from.y - to.y;
+    pill.animate([
+      { transform: `translate(${dx}px, ${dy}px)` },
+      { transform: `translate(${dx * 0.5}px, ${dy * 0.5}px) scale(1.08, 0.94)`, offset: 0.5 },
+      { transform: 'none' },
+    ], { duration: 340, easing: 'cubic-bezier(.32,.72,0,1)' });
   });
   // tapping a day glides the strip until that day is in the centre; when it settles the day is selected
   App.act('cal-select', (iso) => {
@@ -380,8 +416,8 @@
     setTimeout(done, WEEK_MS + 120); // never leave the row hidden, even if the animations are throttled
   });
   App.act('cal-month', (d) => { const p = App.current().params; App.setParams({ month: addMonths(p.month || monthStart(p.iso || App.todayIso), +d) }); });
-  App.act('cal-past', (iso) => App.go('past-workout', { iso }));
-  App.act('cal-open-workout', (iso) => App.go('workout-overview', { iso }));
+  App.act('cal-past', (iso) => { const w = App.workoutOf(iso); if (w && w.status === 'done') App.go('workout-saved', { iso, review: true }); else App.go('past-workout', { iso }); });
+  App.act('cal-open-workout', (iso) => { const w = App.workoutOf(iso); App.go(w && w.status === 'done' ? 'workout-saved' : 'workout-overview', w && w.status === 'done' ? { iso, review: true } : { iso }); });
   App.act('cal-sport', (arg) => {
     const [iso, id] = arg.split('|'); const it = App.day(iso).items.find((i) => i.id === id);
     if (it && it.status === 'done') App.go('sport-summary', { iso, itemId: id }); else App.go('sport-log', { iso, itemId: id });
@@ -419,7 +455,7 @@
       <div class="abs" style="left:26px;top:76px;width:140px;display:flex;justify-content:center;align-items:baseline;gap:4px;white-space:nowrap"><span style="font-weight:300;font-size:64px;line-height:76px">${body ? 'Body' : F.num(d.weight)}</span>${body ? '' : '<span style="font-size:18px;color:rgba(255,255,255,0.8)">kg</span>'}</div>
       <button class="tap reset abs" data-act="pw-step" data-arg="weight|-1" ${body || d.weight <= 0 ? 'disabled' : ''} aria-label="Weight minus 2.5" style="left:34px;top:162px;width:56px;height:56px;border-radius:28px;background:rgba(255,255,255,0.14);text-align:center;font-size:28px;color:#fff">−</button>
       <button class="tap reset abs" data-act="pw-step" data-arg="weight|1" ${body ? 'disabled' : ''} aria-label="Weight plus 2.5" style="left:102px;top:162px;width:56px;height:56px;border-radius:28px;background:rgba(255,255,255,0.14);text-align:center;font-size:28px;color:#fff">+</button>
-      <p class="abs" style="left:192px;top:58px;width:140px;text-align:center;font-size:13px;color:rgba(255,255,255,0.7)">Reps${d.reps !== orig.reps ? ' · was ' + orig.reps : ''}</p>
+      <p class="abs" style="left:192px;top:58px;width:140px;text-align:center;font-size:13px;color:rgba(255,255,255,0.7)">${App.timed(e.name) ? 'Seconds' : 'Reps'}${d.reps !== orig.reps ? ' · was ' + orig.reps : ''}</p>
       <p class="abs" style="left:192px;top:76px;width:140px;text-align:center;font-weight:300;font-size:64px;line-height:76px">${d.reps}</p>
       <button class="tap reset abs" data-act="pw-step" data-arg="reps|-1" ${d.reps <= 1 ? 'disabled' : ''} aria-label="Reps minus 1" style="left:200px;top:162px;width:56px;height:56px;border-radius:28px;background:rgba(255,255,255,0.14);text-align:center;font-size:28px;color:#fff">−</button>
       <button class="tap reset abs" data-act="pw-step" data-arg="reps|1" aria-label="Reps plus 1" style="left:268px;top:162px;width:56px;height:56px;border-radius:28px;background:rgba(255,255,255,0.14);text-align:center;font-size:28px;color:#fff">+</button>
@@ -433,7 +469,7 @@
 
   function pastWorkout(p, s) {
     const w = pwOf(p.iso);
-    if (!w) return `<div class="screen">${UI.statusBar()}${header(p, null, false)}<p class="abs" style="left:24px;top:110px;font-size:17px;color:#55524c">No workout</p>${UI.tabBar(tabOf('calendar'))}${UI.homeIndicator()}</div>`;
+    if (!w) return `<div class="screen">${UI.statusBar()}${header(p, null, false)}<p class="abs" style="left:24px;top:110px;font-size:17px;color:#55524c">No workout</p>${UI.tabBar(tabOf('program'))}${UI.homeIndicator()}</div>`;
     const st = App.stats(w); const editing = p.edit && w.exercises[p.edit.ex];
     const statusLine = w.status === 'done'
       ? `<img class="abs" src="${A}completed-check.svg" alt="" style="left:23px;top:175px;width:14px;height:11px"><p class="abs nowrap" style="left:44px;top:172px;font-weight:500;font-size:15px;color:#22a447">Completed · ${st.setsDone} of ${st.setsTotal} sets</p>`
@@ -452,11 +488,11 @@
       w.exercises.forEach((e, i) => {
         const t = topSet(e); const n = e.sets.filter((x) => x.done).length || e.sets.length;
         if (i) list += line(y + 4);
-        list += `<button class="tap reset abs" data-act="pw-open" data-arg="${i}" aria-label="${esc(e.name)}, ${n} sets of ${t.reps}, ${kg(t.weight)}" aria-expanded="false" style="left:16px;top:${y + 4}px;width:358px;height:70px"></button>
+        list += `<button class="tap reset abs" data-act="pw-open" data-arg="${i}" aria-label="${esc(e.name)}, ${n} sets of ${App.repsOf(e.name, t.reps)}, ${kg(t.weight)}" aria-expanded="false" style="left:16px;top:${y + 4}px;width:358px;height:70px"></button>
           <p class="abs nowrap" style="left:24px;top:${y + 22}px;font-weight:500;font-size:14px;color:#55524c;pointer-events:none">${i + 1}</p>
           <p class="abs nowrap" style="left:48px;top:${y + 20}px;font-weight:500;font-size:17px;color:#161616;pointer-events:none">${esc(e.name)}</p>
           <p class="abs nowrap" style="right:24px;top:${y + 20}px;font-weight:600;font-size:17px;color:#161616;pointer-events:none">${t.weight == null ? 'Body' : F.num(t.weight) + ' kg'}</p>
-          <p class="abs nowrap" style="right:24px;top:${y + 46}px;font-size:14px;color:#55524c;pointer-events:none">${n} × ${t.reps}</p>
+          <p class="abs nowrap" style="right:24px;top:${y + 46}px;font-size:14px;color:#55524c;pointer-events:none">${n} × ${App.repsOf(e.name, t.reps)}</p>
           <div style="pointer-events:none">${note(e, y + 46, 14)}</div>`;
         y += 70;
       });
@@ -478,9 +514,9 @@
             }
             // same row as the workout log: green check for a logged set, and only the Edit pill opens the editor
             list += `<p class="abs nowrap" style="left:24px;top:${sy + 1}px;font-size:15px;color:#55524c">Set ${k + 1}</p>
-              <div class="abs nowrap" style="left:110px;top:${sy + 1}px;display:flex;align-items:baseline;gap:12px">${x.skipped && !x.done ? '<span style="font-size:15px;color:#73706b">Skipped</span>' : `<span style="font-weight:500;font-size:15px;color:#161616">${x.weight == null ? 'Body' : F.num(x.weight) + ' kg'} × ${x.reps}</span>`}${x.edited ? '<span style="font-size:13px;color:#55524c">Edited</span>' : ''}</div>
+              <div class="abs nowrap" style="left:110px;top:${sy + 1}px;display:flex;align-items:baseline;gap:12px">${x.skipped && !x.done ? '<span style="font-size:15px;color:#73706b">Skipped</span>' : `<span style="font-weight:500;font-size:15px;color:#161616">${x.weight == null ? 'Body' : F.num(x.weight) + ' kg'} × ${App.repsOf(e.name, x.reps)}</span>`}${x.edited ? '<span style="font-size:13px;color:#55524c">Edited</span>' : ''}</div>
               ${x.done ? `<img class="abs" src="assets/workout/done-check-green.svg" alt="Logged" style="left:292.9px;top:${sy + 4.9}px">` : ''}
-              <button class="tap reset abs" data-act="pw-edit" data-arg="${i}|${k}" aria-label="Edit set ${k + 1}, ${x.weight == null ? 'body weight' : F.num(x.weight) + ' kilograms'} for ${x.reps}${x.rpe != null ? ', RPE ' + F.num(x.rpe) : ''}" style="left:308px;top:${sy - 9}px;width:66px;height:40px">
+              <button class="tap reset abs" data-act="pw-edit" data-arg="${i}|${k}" aria-label="Edit set ${k + 1}, ${x.weight == null ? 'body weight' : F.num(x.weight) + ' kilograms'} for ${App.repsOf(e.name, x.reps)}${x.rpe != null ? ', RPE ' + F.num(x.rpe) : ''}" style="left:308px;top:${sy - 9}px;width:66px;height:40px">
                 <span class="wk-pill" style="left:8px;top:4px;width:50px;height:28px;border-radius:14px;background:#e6e4e0;font-size:13px;color:#161616">Edit</span></button>`;
             if (k < e.sets.length - 1 && !(editing && p.edit.ex === i && p.edit.set === k + 1)) list += line(sy + 31);
             sy += 40;
@@ -494,7 +530,7 @@
           list += `<button class="tap reset abs" data-act="pw-open" data-arg="${i}" aria-label="${esc(e.name)}" aria-expanded="false" style="left:16px;top:${top}px;width:358px;height:${e.note ? 80 : 64}px"></button>
             <p class="abs nowrap" style="left:24px;top:${top + 26}px;font-weight:500;font-size:14px;color:#55524c;pointer-events:none">${i + 1}</p>
             <p class="abs nowrap" style="left:48px;top:${top + 24}px;font-weight:500;font-size:17px;color:#161616;pointer-events:none">${esc(e.name)}</p>
-            <p class="abs nowrap" style="right:24px;top:${top + 26}px;font-size:14px;color:#55524c;pointer-events:none">${n} × ${t.reps} · ${kg(t.weight)}</p>
+            <p class="abs nowrap" style="right:24px;top:${top + 26}px;font-size:14px;color:#55524c;pointer-events:none">${n} × ${App.repsOf(e.name, t.reps)} · ${kg(t.weight)}</p>
             <div style="pointer-events:none">${note(e, top + 50, 14)}</div>`;
           y = top + (e.note ? 80 : 64);
           if (i < w.exercises.length - 1) list += line(y);
@@ -511,7 +547,7 @@
     return `<div class="screen">${UI.statusBar()}
       <div class="scroll" data-scroll="past" style="top:0;bottom:0"><div style="position:relative;height:${Math.max(844, y + 160)}px">${content}</div></div>
       ${header(p, w, !!editing)}
-      ${UI.scrollFade()}${UI.tabBar(tabOf('calendar'))}${UI.homeIndicator()}</div>`;
+      ${UI.scrollFade()}${UI.tabBar(tabOf('program'))}${UI.homeIndicator()}</div>`;
   }
 
   let scrollToEditor = false;
@@ -547,7 +583,7 @@
   App.act('pw-cancel', () => { keepPw(); App.setParams({ edit: null }); });
   App.act('pw-step', (arg) => { keepPw();
     const [k, d] = arg.split('|'); const e = App.current().params.edit;
-    if (k === 'weight') e.weight = Math.max(0, Math.round((e.weight + 2.5 * +d) * 10) / 10); else e.reps = Math.max(1, e.reps + +d);
+    if (k === 'weight') e.weight = Math.max(0, Math.round((e.weight + 2.5 * +d) * 10) / 10); else e.reps = Math.max(1, e.reps + (App.timed(App.workoutOf(App.current().params.iso).exercises[e.ex].name) ? 5 : 1) * +d);
     App.setParams({ edit: e });
   });
   App.act('pw-rpe', (v) => { keepPw(); const e = App.current().params.edit; e.rpe = +v; App.setParams({ edit: e }); });
@@ -631,7 +667,7 @@
           <span class="abs nowrap" style="left:34.5px;top:12px;font-weight:500;font-size:16px;color:#161616">${esc(w.title)}</span></button>
         ${body}
       </div></div>
-      ${UI.scrollFade()}${UI.tabBar(tabOf('calendar'))}${UI.homeIndicator()}</div>`;
+      ${UI.scrollFade()}${UI.tabBar(tabOf('program'))}${UI.homeIndicator()}</div>`;
   }
   App.screen('workout-summary', { render: summary });
 })();

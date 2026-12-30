@@ -283,11 +283,13 @@
       if (iso >= s.todayIso && !(s.firstWeek && iso === s.todayIso)) {
         // Rotate the plan's templates across whichever weekdays the user trains on.
         const order = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-        const chosen = order.filter((d) => s.profile.days.includes(d));
+        // a program that covers this date (e.g. one built with New program) brings its own lifting days
+        const prog = (s.programs || []).find((p) => p.days && iso >= p.start && iso <= p.end);
+        const chosen = order.filter((d) => (prog ? prog.days : s.profile.days).includes(d));
         const k = chosen.indexOf(weekday(iso));
         const rot = ['lower-a', 'full-a', 'upper-a', 'lower-b'];
         const t = k < 0 ? null : (chosen.length === 4 && WEEK_PLAN[weekday(iso)]) || rot[k % rot.length];
-        if (t) { const w = fitToProfile(makeWorkout(t, iso), s.profile); if (s.freshStart) w.tip = ''; items.push(w); }
+        if (t) { const w = fitToProfile(makeWorkout(t, iso), s.profile); if (s.freshStart) w.tip = ''; if (prog && prog.status !== 'current') { w.phase = prog.name; w.tip = ''; } items.push(w); }
         for (const sp of s.sports) if (sp.days.includes(weekday(iso)) && iso <= sp.until) items.push({ kind: 'sport', id: `s-${iso}-${sp.id}`, sportId: sp.id, name: sp.name, time: sp.time, minutes: sp.minutes, status: 'planned', log: null });
       }
       s.days[iso] = { items };
@@ -339,7 +341,9 @@
   const top = () => App.routes[App.routes.length - 1];
   App.current = () => top();
   App.SCALE = 440 / 390; // device px per layout px (iPhone 16 Pro Max frame)
-  const TAB_ORDER = ['today', 'calendar', 'progress', 'you'];
+  const TAB_ORDER = ['today', 'program', 'progress', 'you'];
+  // Program tab stack: the programs list sits under the current program, so Back from the program goes up to the list
+  const progStack = (extra) => [{ name: 'program', params: { view: 'list' } }, { name: 'program', params: {} }, ...(extra ? [extra] : [])];
   App.go = (name, params = {}) => {
     const card = cardFrom(App._tap);
     App._nav = { type: 'push', morph: card };
@@ -357,12 +361,14 @@
   };
   App.back = () => {
     const mk = App.routes.length > 1 ? top().morphKey : null; const cur = top(), prev = App.routes[App.routes.length - 2];
-    const stepPair = prev && prev.name === cur.name && (cur.name === 'onboarding');
+    const stepPair = prev && prev.name === cur.name && (cur.name === 'onboarding' || cur.name === 'np');
     App._nav = App.routes.length > 1 ? (cur.up ? { type: 'down' } : stepPair ? { type: 'step', dir: cur.params.edit ? 1 : -1 } : { type: 'pop', morph: mk ? { key: mk } : null }) : null;
     App.overlays = []; if (App.routes.length > 1) App.routes.pop(); App.save(); App.render(true);
   };
   const tabStacks = {};
   App.tab = (name, params = {}) => {
+    let forced = null;
+    if (name === 'calendar') { forced = progStack({ name: 'calendar', params }); name = 'program'; } // the calendar lives inside Program
     const from = App.routes[0].name; const a = TAB_ORDER.indexOf(from), b = TAB_ORDER.indexOf(name);
     const mk = App.routes.length > 1 ? App.routes[1].morphKey : null; // the page right above the tab root was opened from its card
     if (from === name) App._nav = App.routes.length > 1 ? { type: 'pop', morph: mk ? { key: mk } : null } : null;
@@ -371,7 +377,7 @@
     // Tapping the tab you're already on still goes back to its first page.
     if (from !== name && a >= 0) tabStacks[from] = App.routes.map((r) => ({ ...r, params: { ...r.params } }));
     const saved = from !== name && tabStacks[name];
-    App.overlays = []; App.routes = saved || [{ name, params }]; App.save(); App.render(true); };
+    App.overlays = []; App.routes = forced || saved || (name === 'program' ? progStack() : [{ name, params }]); App.save(); App.render(true); };
   App.open = (name, params = {}) => { App.overlays.push({ name, params }); App.render(); };
   App.close = () => sheetOut([document.querySelector('#overlay > .sheet-wrap:last-child')], () => { App.overlays.pop(); App.render(); });
   App.setParams = (patch) => { Object.assign(top().params, patch); App.save(); App.render(); };

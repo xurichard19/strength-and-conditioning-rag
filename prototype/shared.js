@@ -6,7 +6,7 @@
   // Tab icons: exact vector paths from the Figma "Floating tab bar" (310:317). Coordinates are in the 304x112 SVG box.
   const TABS = [
     { name: 'today', cx: 60, label: 'Today', paths: ['M50.25 46.375L60 38.25L69.75 46.375V56.6667C69.75 56.954 69.6359 57.2295 69.4327 57.4327C69.2295 57.6359 68.954 57.75 68.6667 57.75H63.25V51.25H56.75V57.75H51.3333C51.046 57.75 50.7705 57.6359 50.5673 57.4327C50.3641 57.2295 50.25 56.954 50.25 56.6667V46.375Z'] },
-    { name: 'calendar', cx: 121.3, label: 'Calendar', paths: ['M114.258 39.875H128.342C129.837 39.875 131.05 41.0876 131.05 42.5833V55.0417C131.05 56.5374 129.837 57.75 128.342 57.75H114.258C112.763 57.75 111.55 56.5374 111.55 55.0417V42.5833C111.55 41.0876 112.763 39.875 114.258 39.875Z', 'M111.55 45.2917H131.05M116.967 37.7083V42.0417M125.633 37.7083V42.0417'] },
+    { name: 'program', cx: 121.3, label: 'Program', paths: ['M121.3 38.6L131 43.6L121.3 48.6L111.6 43.6Z', 'M111.6 48.3L121.3 53.3L131 48.3', 'M111.6 52.8L121.3 57.8L131 52.8'] },
     { name: 'progress', cx: 182.6, label: 'Progress', paths: ['M175.017 56.6667V48M182.6 56.6667V40.4167M190.183 56.6667V51.25'] },
     { name: 'you', cx: 243.9, label: 'You', paths: ['M248.233 43.6667C248.233 46.0599 246.293 48 243.9 48C241.507 48 239.567 46.0599 239.567 43.6667C239.567 41.2734 241.507 39.3333 243.9 39.3333C246.293 39.3333 248.233 41.2734 248.233 43.6667Z', 'M235.233 57.75C236.858 53.4167 240.108 51.25 243.9 51.25C247.692 51.25 250.942 53.4167 252.567 57.75'] },
   ];
@@ -28,7 +28,7 @@
     /** Small centred page title pinned at the top; content scrolls under a soft fade. fade=false over photos. */
     topTitle: (text, light, fade = true) => `${fade ? '<div class="top-fade"></div>' : ''}<p class="top-title${light ? ' light' : ''}" role="heading" aria-level="1">${esc(text)}</p>`,
 
-    /** Floating tab bar + chat button. active: 'today' | 'calendar' | 'progress' | 'you' */
+    /** Floating tab bar + chat button. active: 'today' | 'program' | 'progress' | 'you' */
     tabBar(active) {
       const icons = TABS.map((t) => {
         const on = t.name === active;
