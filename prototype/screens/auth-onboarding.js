@@ -36,11 +36,11 @@
     style="left:84px;top:${top}px;width:222px;height:56px;border-radius:26px;background:${INK};color:#fff;font-weight:500;font-size:17px;text-align:center">${esc(label)}</button>`;
   const wideBtn = (act, label, top, dark, id) => `<button class="tap reset abs" data-act="${act}"${id ? ` id="${id}"` : ''}
     style="left:24px;top:${top}px;width:342px;height:56px;border-radius:28px;font-weight:500;font-size:16px;text-align:center;${dark ? `background:${INK};color:#fff` : `background:#fff;border:1.5px solid ${FIELD};color:${INK}`}">${esc(label)}</button>`;
-  const PROGRESS = Array.from({ length: 10 }, (_, i) => Math.round((342 * (i + 1)) / 10));
+  const PROGRESS = Array.from({ length: 13 }, (_, i) => Math.round((342 * (i + 1)) / 13));
   const progress = (n, showCount = true) => `
     <div class="abs step-fixed" style="left:24px;top:92px;width:342px;height:4px;border-radius:2px;background:${FIELD}"></div>
     <div class="abs step-fixed step-progress" style="left:24px;top:92px;width:${PROGRESS[n - 1]}px;height:4px;border-radius:2px;background:${INK}"></div>
-    ${showCount ? `<p class="abs nowrap step-fixed" style="right:24px;top:58px;font-weight:500;font-size:15px;color:${MUTED}">${n}/10</p>` : ''}`;
+    ${showCount ? `<p class="abs nowrap step-fixed" style="right:24px;top:58px;font-weight:500;font-size:15px;color:${MUTED}">${n}/${PROGRESS.length}</p>` : ''}`;
   const title = (text, top) => `<h1 class="abs" style="margin:0;left:24px;top:${top}px;width:342px;text-align:center;font-weight:600;font-size:30px;line-height:normal;color:${INK}">${esc(text)}</h1>`;
   const screen = (inner) => `<div class="screen">${UI.statusBar()}${inner}${UI.homeIndicator()}</div>`;
 
@@ -206,15 +206,16 @@
   const sportList = () => [...SPORTS, ...draft().customSports].sort((a, b) => a.localeCompare(b));
   const sortDays = (days) => DAY_ORDER.filter((d) => days.includes(d));
   const answered = (step, d) => ({
-    16: !!d.sex, 5: !!d.sport, 6: !!d.level, 7: true, 8: d.days.length > 0, 9: !!d.minutes, 10: !!d.equipment, 12: true, 15: true, 13: d.goals.trim().length > 0,
+    16: !!d.sex, 5: !!d.sport, 6: !!d.level, 7: true, 8: d.days.length > 0, 9: !!d.minutes, 10: !!d.equipment, 12: true, 15: true, 17: !!d.priority, 18: true, 19: true, 13: d.goals.trim().length > 0,
   }[step] !== false);
 
   // bottom bar: "‹ Back" and the black "Next ›" pill (no caret at the top)
   const next = (step, p) => p.other
     ? UI.stepBar({ act: 'ob-other-cancel' }, { act: 'ob-other-done', id: 'ob-next', disabled: !(p.otherText || '').trim() })
     : UI.stepBar({ act: 'back' }, { act: 'ob-next', arg: step, label: step === 13 ? 'Review' : 'Next', id: 'ob-next', disabled: !answered(step, draft()) });
-  // step order: sex, sport, level, about, sport days, lifting days, length, equipment, strength, goals → 14 summary
-  const ORDER = [16, 5, 6, 7, 15, 8, 9, 10, 12, 13];
+  // step order: sex, sport, sport days, level, about, priority, events, lifting days, length, equipment, strength, injuries, goals → 14 summary
+  // (the Preferences questions are all asked here: priority, events and injuries too)
+  const ORDER = [16, 5, 15, 6, 7, 17, 19, 8, 9, 10, 12, 18, 13];
   const nextStep = (step) => { const i = ORDER.indexOf(step); return i < 0 || i === ORDER.length - 1 ? 14 : ORDER[i + 1]; };
   const chrome = (step) => progress(ORDER.indexOf(step) + 1);
 
@@ -242,7 +243,7 @@
   // Chat box (frames 7, 12): free text; Next (or Enter) carries it forward
   function chatBox(key, value) {
     return `<div class="abs" style="left:24px;top:342px;width:342px;height:128px;border-radius:24px;background:#fff;border:1px solid rgba(255,255,255,0.95);box-shadow:${SHADOW};overflow:hidden">
-        <textarea id="ob-text" data-input="ob-text" data-key="${key}" rows="3" aria-label="${key === 'goals' ? 'Training goals' : 'About your sport'}"
+        <textarea id="ob-text" data-input="ob-text" data-key="${key}" rows="3" aria-label="${({ goals: 'Training goals', injuries: 'Injuries' })[key] || 'About your sport'}"
           style="position:absolute;left:18px;top:16px;width:304px;height:56px;padding:0;border:0;outline:0;resize:none;background:transparent;font-size:17px;line-height:20px;color:${INK}">${esc(value)}</textarea>
       </div>`;
   }
@@ -323,10 +324,25 @@
         <div class="abs" role="group" aria-label="Strength estimates" style="left:0;top:262px;width:390px;height:${liftsFor(d).length * 72}px">${rows}</div>`;
     },
     13: (d) => `${title('What are your training goals?', 226)}${chatBox('goals', d.goals)}`,
+    17: (d) => `${title('What comes first?', 226)}${options(PRIORITY, d.priority, 342, 75, 240, 'ob-priority')}`,
+    18: (d) => `${title('Any injuries?', 226)}${chatBox('injuries', d.injuries || '')}`,
+    19(d) {
+      // the same event sheet as Preferences; events are saved straight to the account
+      const evs = (App.s.competitions || []).slice().sort((a, b) => (a.date < b.date ? -1 : 1));
+      const rows = evs.map((c, i) => `${i ? `<div class="abs" style="left:20px;top:${i * 56}px;width:302px;height:1px;background:${FIELD}"></div>` : ''}
+        <button class="tap reset abs" data-act="pg-comp-edit" data-arg="${esc(c.id)}" aria-label="Edit ${esc(c.name)}" style="left:0;top:${i * 56}px;width:342px;height:56px">
+          <span class="abs nowrap" style="left:20px;top:18px;width:200px;overflow:hidden;text-overflow:ellipsis;font-weight:500;font-size:16px;color:${INK}">${esc(c.name)}</span>
+          <span class="abs nowrap" style="right:20px;top:19px;font-size:15px;color:${INK2}">${App.fmt.monDay(c.date)}</span></button>`).join('');
+      const h = evs.length * 56;
+      return `${title('Any events coming up?', 196)}
+        ${evs.length ? `<div class="abs" style="left:24px;top:300px;width:342px;height:${h}px;border-radius:24px;background:#fff;box-shadow:${SHADOW};overflow:hidden">${rows}</div>` : ''}
+        <button class="tap reset abs" data-act="pg-comp-add" style="left:75px;top:${300 + h + (evs.length ? 20 : 40)}px;width:240px;height:48px;border-radius:24px;background:#fff;box-shadow:${SHADOW};font-weight:500;font-size:17px;color:${INK};text-align:center">+ Add event</button>`;
+    },
   };
 
   // ---------- strength estimates (step 12) ----------
   // Push-ups and pull-ups as max reps, squat, bench and deadlift as 1 rep max estimates. Below the lowest value = "Not sure".
+  const PRIORITY = ['Sport first', 'Balanced', 'Lifting first'];
   const LIFTS = [
     { key: 'pushups', name: 'Push-ups', step: 1, min: 0 },
     { key: 'pullups', name: 'Pull-ups', step: 1, min: 0 },
@@ -361,9 +377,10 @@
     const rmList = ['squat', 'bench', 'deadlift'].map((k) => st[k] == null ? null : `${{ squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift' }[k]} ${st[k]}`).filter(Boolean);
     const rm = rmList.length ? `${rmList.join(' · ')} kg` : '';
     const rows = [
-      ['Biological sex', [d.sex || '—'], 16], ['Sport', [d.sport], 5], ['Level', [d.level], 6], ['About your sport', [d.about.trim() || '—'], 7],
-      ['Game & practice days', [sortDays(d.sportDays || []).join(' ') || '—'], 15], ['Lifting days', [sortDays(d.days).join(' ')], 8], ['Length', [`${d.minutes} min`], 9], ['Equipment', [d.equipment], 10],
-      ['Strength', [reps, rm].filter(Boolean).length ? [reps, rm].filter(Boolean) : ['Not sure'], 12], ['Goals', [d.goals.trim()], 13],
+      ['Biological sex', [d.sex || '—'], 16], ['Sport', [d.sport], 5], ['Game & practice days', [sortDays(d.sportDays || []).join(' ') || '—'], 15], ['Level', [d.level], 6], ['About your sport', [d.about.trim() || '—'], 7],
+      ['What comes first', [d.priority || '—'], 17], ['Events', [(App.s.competitions || []).map((c) => `${c.name} · ${App.fmt.monDay(c.date)}`).join(', ') || '—'], 19],
+      ['Lifting days', [sortDays(d.days).join(' ')], 8], ['Length', [`${d.minutes} min`], 9], ['Equipment', [d.equipment], 10],
+      ['Strength', [reps, rm].filter(Boolean).length ? [reps, rm].filter(Boolean) : ['Not sure'], 12], ['Injuries', [(d.injuries || '').trim() || 'None'], 18], ['Goals', [d.goals.trim()], 13],
     ];
     let y = 0;
     const body = rows.map(([label, lines, step], i) => {
@@ -374,9 +391,11 @@
           ${lines.map((t, j) => `<span class="abs nowrap" style="left:20px;top:${24 + j * 20}px;width:270px;overflow:hidden;text-overflow:ellipsis;font-size:15px;color:${INK}">${esc(t || '')}</span>`).join('')}
           <span class="abs nowrap" style="left:293px;top:${h / 2 - 9}px;font-weight:500;font-size:15px;color:${INK}">Edit</span></button>`;
     }).join('');
-    return `${progress(10, false)}
-      ${title('Summary', 128)}
-      <div class="abs" style="left:24px;top:190px;width:342px;height:${y}px;border-radius:24px;background:#fff;box-shadow:${SHADOW};overflow:hidden">${body}</div>
+    return `${progress(PROGRESS.length, false)}
+      <div class="scroll" data-scroll="ob-summary" style="top:100px;bottom:0"><div style="position:relative;height:${90 + y + 140}px">
+        ${title('Summary', 28)}
+        <div class="abs" style="left:24px;top:90px;width:342px;height:${y}px;border-radius:24px;background:#fff;box-shadow:${SHADOW};overflow:hidden">${body}</div></div></div>
+      ${UI.scrollFade()}
       ${UI.stepBar({ act: 'back' }, { act: 'ob-build', label: 'Build my plan' })}`;
   }
 
@@ -416,13 +435,13 @@
   }
 
   // ---------- onboarding actions ----------
-  App.act('ob-start', () => { draft(); App.save(); App.go('onboarding', { step: 16 }); });
+  App.act('ob-start', () => { if (!App.s.onboardingDraft) App.s.competitions = []; draft(); App.save(); App.go('onboarding', { step: 16 }); });
 
   App.act('ob-next', (arg) => {
     const step = +arg; const d = draft();
     if (!answered(step, d)) return;
     const p = App.current().params;
-    if (step === 7 || step === 13) { const ta = document.getElementById('ob-text'); if (ta) d[step === 7 ? 'about' : 'goals'] = ta.value.trim(); }
+    if (step === 7 || step === 13 || step === 18) { const ta = document.getElementById('ob-text'); if (ta) d[({ 7: 'about', 13: 'goals', 18: 'injuries' })[step]] = ta.value.trim(); }
     App.save();
     if (p.edit) App.back();                       // edited from the summary → straight back to it
     else App.goStep('onboarding', { step: nextStep(step) }); // goals → 14 summary
@@ -436,6 +455,7 @@
   const pick = (key) => (v) => { draft()[key] = v; App.update(); };
   App.act('ob-level', pick('level'));
   App.act('ob-sex', pick('sex'));
+  App.act('ob-priority', pick('priority'));
   App.act('ob-equipment', pick('equipment'));
   App.act('ob-minutes', (v) => { draft().minutes = +v; App.update(); });
   App.act('ob-sport', (v) => { const w = document.getElementById('ob-wheel'); if (w && w.dataset.dragged) return; draft().sport = v; App.update(); });
@@ -471,7 +491,7 @@
     App.save();
     const send = document.getElementById('ob-send'); if (send) send.toggleAttribute('disabled', !has);
     const nextBtn = document.getElementById('ob-next');
-    if (nextBtn && key !== 'about') nextBtn.toggleAttribute('disabled', !has);
+    if (nextBtn && key !== 'about' && key !== 'injuries') nextBtn.toggleAttribute('disabled', !has);
   });
 
   App.act('ob-edit', (step) => App.goStep('onboarding', { step: +step, edit: true }, -1));
@@ -512,7 +532,10 @@
         experience: experienceFrom(strengthOf(d)),
         goals: [d.goals.trim()],
         strength: { ...strengthOf(d) },
+        priority: ({ 'Sport first': 'Sport', Balanced: 'Balanced', 'Lifting first': 'Lifting' })[d.priority] || 'Sport',
       });
+      s.injuries = (d.injuries || '').split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+      (s.competitions || []).forEach((c) => { c.sport = 'sp1'; });
       // A new account starts clean: no demo history, notes or chat, week 1 of a phase that starts this week.
       const em = (s.auth.email || '').split('@')[0].replace(/[._-]+/g, ' ').trim();
       s.profile.name = em ? em.split(' ')[0].replace(/^./, (c) => c.toUpperCase()) : 'Athlete';
