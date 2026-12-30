@@ -58,7 +58,7 @@
     },
     'upper-a': {
       title: 'Upper-body strength', minutes: 48,
-      tip: 'Arcel lowered bench press to 67.5 kg (from 70 kg) after two hard sessions last week.',
+      tip: 'Bench press stays at 67.5 kg, the same as last time.',
       exercises: [
         { name: 'Bench press', muscle: 'Chest', sets: 4, reps: 5, weight: 67.5 },
         { name: 'Barbell row', muscle: 'Back', sets: 4, reps: 8, weight: 57.5 },
@@ -318,6 +318,9 @@
     const all = w.exercises.flatMap((e) => e.sets); const done = all.filter((x) => x.done || x.skipped);
     return { setsDone: done.length, setsTotal: all.length, left: all.length - done.length, exDone: w.exercises.filter((e) => e.sets.every((x) => x.done || x.skipped)).length };
   };
+  /** Holds are counted in seconds: their `reps` value is a time. */
+  App.timed = (name) => name === 'Plank' || name === 'Superman hold';
+  App.repsOf = (name, n) => (App.timed(name) ? `${n} s` : `${n}`);
   App.e1rm = (weight, reps) => (weight == null ? null : Math.round(weight * (1 + reps / 30)));
   /** Completed workouts in [fromIso, toIso). */
   App.doneWorkouts = function (fromIso, toIso) {

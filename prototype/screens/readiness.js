@@ -106,7 +106,7 @@
     // Today's goal
     if (live) {
       const main = live.exercises[0];
-      out.goal.push(`${live.title}, ${live.minutes} min. The main work is ${lower(main.name)}, ${main.target.sets} × ${main.target.reps}${main.target.weight != null ? ` at ${kgs(main.target.weight)}` : ''}.`);
+      out.goal.push(`${live.title}, ${live.minutes} min. The main work is ${lower(main.name)}, ${main.target.sets} × ${App.repsOf(main.name, main.target.reps)}${main.target.weight != null ? ` at ${kgs(main.target.weight)}` : ''}.`);
     } else if (!w) out.goal.push('No lifting today. Rest and recover.');
     if (sp) {
       out.goal.push(`${sp.name} at ${sp.time}. Eat a main meal by ${shift(sp.time, -210)} and a snack around ${shift(sp.time, -60)}.`);

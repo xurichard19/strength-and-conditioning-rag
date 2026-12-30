@@ -55,7 +55,7 @@
         const tipFits = w.tip && w.tip.toLowerCase().includes(key) && ((diff > 0 && / up /i.test(w.tip)) || (diff < 0 && /lower|down/i.test(w.tip)));
         const change = diff > 0 ? `went up ${App.fmt.num(diff)} kg` : diff < 0 ? `came down ${App.fmt.num(-diff)} kg` : 'stays the same';
         return {
-          text: `Last time (${fmtDay(last.iso)}) you did ${kg(last.weight)} × ${last.reps} on ${name.toLowerCase()}${last.rpe ? ` at effort ${App.fmt.num(last.rpe)}` : ''} and finished every set, so today it ${change} to ${kg(ex.target.weight)}.${tipFits ? ' ' + w.tip : ''}`,
+          text: `Last time (${fmtDay(last.iso)}) you did ${kg(last.weight)} × ${App.repsOf(name, last.reps)} on ${name.toLowerCase()}${last.rpe ? ` at effort ${App.fmt.num(last.rpe)}` : ''} and finished every set, so today it ${change} to ${kg(ex.target.weight)}.${tipFits ? ' ' + w.tip : ''}`,
           sources: [`Your last session · ${name}, ${fmtDay(last.iso)}`, planSrc, 'Progression rule · +2.5 kg after a session you finish'],
         };
       }
@@ -90,7 +90,7 @@
       let iso = today(); let wk = w;
       if (!wk || wk.status === 'done') { for (let i = 1; i < 8; i++) { const d = App.addDays(today(), i); const x = App.workoutOf(d); if (x) { iso = d; wk = x; break; } } }
       if (wk) {
-        const list = wk.exercises.map((e) => `${e.name} ${e.target.sets}×${e.target.reps}${e.target.weight != null ? ' at ' + kg(e.target.weight) : ''}`).join(', ');
+        const list = wk.exercises.map((e) => `${e.name} ${e.target.sets}×${App.repsOf(e.name, e.target.reps)}${e.target.weight != null ? ' at ' + kg(e.target.weight) : ''}`).join(', ');
         return { text: `${iso === today() ? 'Today' : fmtDay(iso)}: ${wk.title.toLowerCase()}, about ${wk.minutes} min. ${list}.`, sources: [`${iso === today() ? "Today's plan" : 'Plan'} · ${wk.title}`, `${s.phase.name} · Week ${s.phase.week} of ${s.phase.weeks}`] };
       }
     }

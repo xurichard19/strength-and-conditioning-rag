@@ -49,7 +49,7 @@
     return Object.assign(n, extra);
   }
   const kgText = (w, pair) => (w == null ? '' : ` · ${pair ? '2 × ' : ''}${F.num(w)} kg`);
-  const presc = (e) => (e.minutesOnly ? `${e.minutesOnly} min` : `${e.target.sets} × ${e.target.reps}${kgText(e.target.weight, e.pair)}`);
+  const presc = (e) => (e.minutesOnly ? `${e.minutesOnly} min` : `${e.target.sets} × ${App.repsOf(e.name, e.target.reps)}${kgText(e.target.weight, e.pair)}`);
   const totalSets = (w) => w.exercises.reduce((n, e) => n + (e.minutesOnly ? 0 : e.target.sets), 0);
   function recomputeMinutes(orig, next) {
     const extra = next.exercises.reduce((n, e) => n + (e.minutesOnly || 0), 0);

@@ -36,7 +36,7 @@
   /** Open card height (Figma 89:77): first divider at 247, rows every 48, 22 below the last divider. */
   const openH = (w) => 247 + 48 * w.exercises.length + 22;
   const cardH = (w) => (liftsOpen && w.status !== 'skipped' ? openH(w) : CARD_H);
-  const planOf = (e) => (e.minutesOnly ? `${e.minutesOnly} min` : `${e.sets.length} × ${e.target ? e.target.reps : e.sets[0].reps}`);
+  const planOf = (e) => (e.minutesOnly ? `${e.minutesOnly} min` : `${e.sets.length} × ${App.repsOf(e.name, e.target ? e.target.reps : e.sets[0].reps)}`);
 
   function workoutCard(w, top) {
     const skipped = w.status === 'skipped';
