@@ -29,7 +29,7 @@ function DailyWorkout({ session, onOpen }: { session: CalendarEntry; onOpen: () 
 
   if (session.kind !== 'workout' || session.status !== 'planned') {
     const Icon = session.status === 'completed' ? Check : session.kind === 'sport' ? Activity : Dumbbell;
-    const color = session.kind === 'sport' ? colors.endurance : colors.strength;
+    const color = session.status === 'completed' ? colors.success : session.kind === 'sport' ? colors.endurance : colors.strength;
     const status = session.status.replaceAll('_', ' ');
     const caption = [status.charAt(0).toUpperCase() + status.slice(1), detail].filter(Boolean).join(' · ');
     return <Pressable accessibilityRole="button" accessibilityLabel={label}
@@ -48,12 +48,14 @@ function DailyWorkout({ session, onOpen }: { session: CalendarEntry; onOpen: () 
   const visible = exercises.slice(0, 4);
   return <Card style={styles.session}>
     <View style={styles.row}>
-      <Dumbbell color={colors.strength} size={19} strokeWidth={1.8} />
+      <View style={[styles.plannedIcon, { backgroundColor: `${colors.strength}1A` }]}>
+        <Dumbbell color={colors.strength} size={18} strokeWidth={1.9} />
+      </View>
       <AppText weight="medium" style={[styles.caption, styles.grow, { color: colors.strength }]}>Planned workout</AppText>
       {detail ? <AppText tone="tertiary" style={styles.caption}>{detail}</AppText> : null}
     </View>
     <View style={styles.intro}>
-      <AppText accessibilityRole="header" weight="medium" style={styles.title}>{session.title}</AppText>
+      <AppText accessibilityRole="header" weight="semibold" style={styles.title}>{session.title}</AppText>
       {session.notes ? <AppText tone="secondary" numberOfLines={3} style={styles.body}>{session.notes}</AppText> : null}
     </View>
     {visible.length ? <View style={[styles.exercises, { borderTopColor: colors.separator }]}>
@@ -61,7 +63,7 @@ function DailyWorkout({ session, onOpen }: { session: CalendarEntry; onOpen: () 
         <AppText tone="tertiary" weight="medium" style={styles.number}>{String(index + 1).padStart(2, '0')}</AppText>
         <View style={styles.exerciseCopy}>
           <AppText style={styles.name}>{exercise.name}</AppText>
-          {exercise.targetSummary ? <AppText tone="secondary" weight="medium" style={styles.target}>{exercise.targetSummary}</AppText> : null}
+          {exercise.targetSummary ? <AppText weight="medium" style={styles.target}>{exercise.targetSummary}</AppText> : null}
         </View>
       </View>)}
       {exercises.length > visible.length ? <AppText tone="tertiary" style={styles.more}>
@@ -69,7 +71,7 @@ function DailyWorkout({ session, onOpen }: { session: CalendarEntry; onOpen: () 
       </AppText> : null}
     </View> : null}
     <PrimaryButton accessibilityLabel={label} accessibilityHint="Opens the saved exercises and set targets"
-      trailingIcon={ArrowRight} onPress={onOpen}>View workout</PrimaryButton>
+      style={{ backgroundColor: colors.tint }} trailingIcon={ArrowRight} onPress={onOpen}>View workout</PrimaryButton>
   </Card>;
 }
 
@@ -181,6 +183,7 @@ const styles = StyleSheet.create({
   target: { flexShrink: 1, fontSize: 13, lineHeight: 19, fontVariant: ['tabular-nums'] },
   more: { marginLeft: 30, fontSize: 13, lineHeight: 18 },
   badge: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  plannedIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   compactTitle: { fontSize: 17, lineHeight: 22, letterSpacing: -0.3 },
   upcoming: { paddingVertical: 0 },
   nextRow: { minHeight: 76, paddingVertical: 14, gap: 14 },

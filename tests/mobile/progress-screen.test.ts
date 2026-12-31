@@ -38,7 +38,7 @@ test('consistency ranges update the session total and week labels without changi
     const labels = tree.map(node => node.props.accessibilityLabel).filter(label => label?.startsWith('Week '));
     assert.equal(labels.length, weeks);
     assert.equal(labels.at(-1), 'Week 12. Strength: 1. Cardio: 1.');
-    assert.equal(tree.find(node => node.props.accessibilityState?.checked)?.props.accessibilityLabel, `Last ${weeks} weeks`);
+    assert.equal(tree.find(node => node.props['aria-checked'])?.props.accessibilityLabel, `Last ${weeks} weeks`);
     assert.ok(tree.some(node => node.type === 'text' && node.props.children === weeks + 4));
     assert.ok(tree.some(node => node.type === 'view' && node.props.accessibilityRole === 'image'
       && node.props.accessible && node.props.accessibilityLabel === 'Squat in kg: 50, 55'));

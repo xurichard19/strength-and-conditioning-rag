@@ -9,6 +9,7 @@ import {
 import { createContext, useEffect, useContext, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  I18nManager,
   Image,
   Pressable,
   RefreshControl,
@@ -23,7 +24,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { fonts, radius, type Palette } from '@/design/tokens';
 import type { Modality } from '@/domain/types';
@@ -114,20 +115,10 @@ export function Screen({
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const refreshPending = useRef(false);
-  const entrance = useSharedValue(1);
-  useEffect(() => {
-    entrance.set(0);
-    entrance.set(withTiming(1, { duration: 380, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System }));
-    return () => cancelAnimation(entrance);
-  }, [entrance]);
-  const entranceStyle = useAnimatedStyle(() => ({
-    opacity: 0.65 + entrance.get() * 0.35,
-    transform: [{ translateY: (1 - entrance.get()) * 12 }],
-  }));
   const refreshingContent = refreshing || externalRefreshing;
-  const shade = useSharedValue(refreshingContent ? 0.45 : 0);
+  const shade = useSharedValue(refreshingContent ? 0.28 : 0);
   useEffect(() => {
-    shade.set(withTiming(refreshingContent ? 0.45 : 0, { duration: 180, reduceMotion: ReduceMotion.System }));
+    shade.set(withTiming(refreshingContent ? 0.28 : 0, { duration: 160, reduceMotion: ReduceMotion.System }));
     return () => cancelAnimation(shade);
   }, [refreshingContent, shade]);
   const loadingStyle = useAnimatedStyle(() => ({ opacity: shade.get() }));
@@ -151,9 +142,9 @@ export function Screen({
         scrollIndicatorInsets={{ bottom: dockInset }}
         accessibilityState={{ busy: refreshingContent }}
         {...scrollProps}>
-        <Animated.View style={[styles.pageHeader, entranceStyle]}>
+        <View style={styles.pageHeader}>
           <View style={styles.titleRow}>
-            <AppText accessibilityRole="header" weight="medium" style={styles.largeTitle}>{title}</AppText>
+            <AppText accessibilityRole="header" weight="semibold" style={styles.largeTitle}>{title}</AppText>
             {headerAction}
           </View>
           {subtitle ? <AppText tone="secondary" style={styles.subtitle}>{subtitle}</AppText> : null}
@@ -163,13 +154,13 @@ export function Screen({
               <AppText tone="secondary" style={styles.previewText}>Sample data · not synced</AppText>
             </View>
           ) : null}
-        </Animated.View>
+        </View>
         {refreshError || notice ? (
           <Card style={styles.noticeCard}>
             <AppText tone="secondary" style={styles.noticeText}>{refreshError || notice}</AppText>
           </Card>
         ) : null}
-        <Animated.View style={[styles.sections, entranceStyle]}>{children}</Animated.View>
+        <View style={styles.sections}>{children}</View>
       </ScrollView>
       <Animated.View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants"
         style={[styles.loadingShade, loadingStyle]} />
@@ -183,7 +174,27 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
-  return <AppText accessibilityRole="header" weight="medium" style={styles.sectionTitle}>{children}</AppText>;
+  return <AppText accessibilityRole="header" weight="semibold" style={styles.sectionTitle}>{children}</AppText>;
+}
+
+/** One highlight behind an equal-width row. Percent offsets follow the control as it resizes. */
+export function SegmentIndicator({ index, count, underline = false }: { index: number; count: number; underline?: boolean }) {
+  const { colors } = useApp();
+  const reduced = useReducedMotion();
+  const offset = index * (I18nManager.isRTL ? -100 : 100);
+  return <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, !underline && styles.indicatorInset]}>
+    <Animated.View style={[
+      underline ? [styles.underline, { backgroundColor: colors.tint }] :
+        [styles.highlight, { backgroundColor: colors.tintSoft, borderColor: `${colors.tint}80` }],
+      {
+        width: `${100 / count}%`,
+        transform: [{ translateX: `${offset}%` }],
+        transitionProperty: 'transform',
+        transitionDuration: reduced ? 0 : 190,
+        transitionTimingFunction: 'ease-out',
+      },
+    ]} />
+  </View>;
 }
 
 export function PrimaryButton({
@@ -196,23 +207,31 @@ export function PrimaryButton({
   ...props
 }: PressableProps & { children: ReactNode; loading?: boolean; destructive?: boolean; trailingIcon?: LucideIcon; style?: StyleProp<ViewStyle> }) {
   const { colors } = useApp();
+  const reduced = useReducedMotion();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: Boolean(disabled || loading), busy: Boolean(loading) }}
       disabled={disabled || loading}
-      {...props}
-      style={({ pressed }) => [
+      {...props}>
+      {({ pressed }) => <Animated.View style={[
         styles.primaryButton,
-        { backgroundColor: destructive ? colors.danger : colors.strong },
-        pressed && styles.pressed,
+        {
+          backgroundColor: destructive ? colors.danger : colors.strong,
+          transform: [{ scale: pressed && !reduced ? 0.98 : 1 }],
+          transitionProperty: 'transform',
+          transitionDuration: reduced ? 0 : pressed ? 80 : 150,
+          transitionTimingFunction: 'ease-out',
+        },
+        pressed && styles.primaryPressed,
         (disabled || loading) && styles.disabled,
         style,
       ]}>
-      {loading ? <ActivityIndicator color={colors.strongText} /> : <>
-        <AppText tone="inverse" weight="medium" style={styles.buttonText}>{children}</AppText>
-        {Icon ? <Icon size={18} color={colors.strongText} strokeWidth={1.8} /> : null}
-      </>}
+        {loading ? <ActivityIndicator color={colors.strongText} /> : <>
+          <AppText tone="inverse" weight="semibold" style={styles.buttonText}>{children}</AppText>
+          {Icon ? <Icon size={18} color={colors.strongText} strokeWidth={1.8} /> : null}
+        </>}
+      </Animated.View>}
     </Pressable>
   );
 }
@@ -338,6 +357,10 @@ const styles = StyleSheet.create({
   largeTitle: { flexGrow: 1, flexShrink: 1, fontSize: 32, lineHeight: 38, letterSpacing: -1.15 },
   subtitle: { fontSize: 14, lineHeight: 20 },
   pressed: { opacity: 0.72 },
+  primaryPressed: { opacity: 0.88 },
+  indicatorInset: { margin: 4 },
+  highlight: { height: '100%', borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
+  underline: { position: 'absolute', bottom: -1, height: 3, borderRadius: 2 },
   disabled: { opacity: 0.4 },
   previewPill: { alignSelf: 'flex-start', minHeight: 22, flexDirection: 'row', alignItems: 'center', gap: 7 },
   previewDot: { width: 4, height: 4, borderRadius: 2 },

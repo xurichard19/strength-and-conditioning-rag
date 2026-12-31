@@ -3,7 +3,7 @@ import { Check, CircleUserRound, Moon, SlidersHorizontal, Smartphone, Sun } from
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { PolicyLinks } from '@/components/policy-links';
-import { AppText, Card, DisclosureRow, Screen, SecondaryButton, SectionTitle } from '@/components/ui';
+import { AppText, Card, DisclosureRow, Screen, SecondaryButton, SectionTitle, SegmentIndicator } from '@/components/ui';
 import { radius } from '@/design/tokens';
 import { onboardingDraft, TRAINING_DAYS } from '@/lib/onboarding';
 import { useApp } from '@/state/app-context';
@@ -20,11 +20,12 @@ function ThemeSelector() {
   const stacked = (Math.min(width, 640) - 48) / fontScale < 210;
   return <View accessibilityRole="radiogroup" accessibilityLabel="Appearance"
     style={[styles.themeRow, { backgroundColor: colors.fill }, stacked && styles.stacked]}>
+    {!stacked ? <SegmentIndicator count={themes.length} index={themes.findIndex(theme => theme.value === profile.theme)} /> : null}
     {themes.map(({ label, value, Icon }) => {
       const selected = profile.theme === value;
-      return <Pressable key={value} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: selected }}
+      return <Pressable key={value} accessibilityRole="radio" accessibilityLabel={label} aria-checked={selected}
         onPress={() => setThemeMode(value)}
-        style={({ pressed }) => [styles.theme, stacked && styles.stackedOption, selected && { backgroundColor: colors.card }, pressed && styles.pressed]}>
+        style={({ pressed }) => [styles.theme, stacked && styles.stackedOption, stacked && selected && { backgroundColor: colors.tintSoft }, pressed && styles.pressed]}>
         {selected ? <Check size={16} color={colors.tintText} strokeWidth={2} /> : <Icon size={16} color={colors.textSecondary} strokeWidth={1.75} />}
         <AppText weight="medium" tone={selected ? 'tint' : 'secondary'} style={styles.themeLabel}>{label}</AppText>
       </Pressable>;

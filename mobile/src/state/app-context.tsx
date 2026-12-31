@@ -1,7 +1,7 @@
 import type { Session as AuthSession } from '@supabase/supabase-js';
 import { randomUUID } from 'expo-crypto';
 import * as Linking from 'expo-linking';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { AppState, Platform, useColorScheme } from 'react-native';
 
 import { palettes, type ColorScheme, type Palette, type ThemeMode } from '@/design/tokens';
@@ -15,6 +15,7 @@ import {
   supabase, updatePassword as apiUpdatePassword, type Answers, type SavedMessage,
 } from '@/services/api';
 
+import { AppContext } from './contexts';
 import { createChatCache } from './chat-cache';
 import { usePreviewTraining } from './use-preview-training';
 import { createCalendarCache, type CalendarCache } from './calendar-cache';
@@ -36,7 +37,7 @@ function stopChatRun(run: ChatRun) {
 
 type AuthActionResult = { ok: true; message?: string } | { ok: false; message: string };
 
-type AppContextValue = {
+export type AppContextValue = {
   clearProtectedData: (userId: string) => void;
   chatDraft: RefObject<string>;
   chatMode: ChatMode;
@@ -95,9 +96,6 @@ type AppContextValue = {
   invalidateCalendar: (userId: string, start?: string, end?: string) => void;
   sendChat: (question: string, context?: string) => Promise<void>;
 };
-
-const AppContext = createContext<AppContextValue | null>(null);
-
 
 const emptyProfile: Profile = { ...defaultProfile, displayName: '', onboardingComplete: false };
 const asMessage = (row: SavedMessage): ChatMessage => ({ id: row.id, role: row.role, text: row.content });

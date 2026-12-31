@@ -3,10 +3,12 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
-import { AppText, Card, Screen, SectionTitle } from '@/components/ui';
+import { AppText, Card, Screen, SectionTitle, SegmentIndicator } from '@/components/ui';
 import { consistency, milestones } from '@/data/mock';
 import type { ProgressMetric } from '@/domain/types';
 import { useApp } from '@/state/app-context';
+
+const ranges = [4, 8, 12];
 
 function ConsistencyCard() {
   const { colors } = useApp();
@@ -21,28 +23,27 @@ function ConsistencyCard() {
   return <Card style={styles.summary}>
     <View style={styles.toolbar}>
       <AppText weight="medium" accessibilityRole="header" style={styles.title}>Consistency</AppText>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Consistency range" style={styles.row}>
-        {[4, 8, 12].map(range => {
+      <View accessibilityRole="radiogroup" accessibilityLabel="Consistency range" style={[styles.rangeGroup, { backgroundColor: colors.fill }]}>
+        <SegmentIndicator count={ranges.length} index={ranges.indexOf(period)} />
+        {ranges.map(range => {
           const selected = range === period;
-          return <Pressable key={range} accessibilityRole="radio" accessibilityState={{ checked: selected }}
+          return <Pressable key={range} accessibilityRole="radio" aria-checked={selected}
             accessibilityLabel={`Last ${range} weeks`} onPress={() => setPeriod(range)}
             style={({ pressed }) => [styles.range, pressed && styles.pressed]}>
-            <View style={[styles.rangeFill, selected && { backgroundColor: colors.tintSoft }]}>
-              <AppText tone={selected ? 'tint' : 'secondary'} weight="medium" style={styles.caption}>{range}w</AppText>
-            </View>
+            <AppText maxFontSizeMultiplier={1.4} tone={selected ? 'tint' : 'secondary'} weight="medium" style={styles.caption}>{range}w</AppText>
           </Pressable>;
         })}
       </View>
     </View>
     <View accessibilityLiveRegion="polite" style={styles.reading}>
-      <AppText weight="medium" style={styles.total}>{count}</AppText>
+      <AppText weight="semibold" style={styles.total}>{count}</AppText>
       <AppText tone="secondary" style={styles.unit}>{count === 1 ? 'session' : 'sessions'} in {weeks.length} weeks</AppText>
     </View>
     <View style={styles.matrix}>
       {weeks.map(week => <View key={week.week} accessible
         accessibilityLabel={`${week.week}. Strength: ${week.strength}. Cardio: ${week.cardio}.`} style={styles.column}>
         {Array.from({ length: rows }, (_, i) => {
-          const color = i < week.strength ? colors.strength : i < week.strength + week.cardio ? colors.endurance : colors.fill;
+          const color = i < week.strength ? colors.strength : i < week.strength + week.cardio ? colors.endurance : colors.separator;
           return <View key={i} style={[styles.dot, { backgroundColor: color }]} />;
         })}
       </View>)}
@@ -142,12 +143,11 @@ export default function ProgressScreen() {
 }
 
 const styles = StyleSheet.create({
-  summary: { paddingTop: 8 },
-  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 },
+  summary: { paddingTop: 12 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginBottom: 4 },
   title: { fontSize: 16, lineHeight: 22, letterSpacing: -0.3 },
-  row: { flexDirection: 'row' },
-  range: { minWidth: 44, minHeight: 44, justifyContent: 'center' },
-  rangeFill: { alignItems: 'center', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 6 },
+  rangeGroup: { flexDirection: 'row', width: 140, borderRadius: 14, padding: 4 },
+  range: { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   pressed: { opacity: 0.65 },
   reading: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 6 },
   total: { fontSize: 36, lineHeight: 44, letterSpacing: -1.2, fontVariant: ['tabular-nums'] },

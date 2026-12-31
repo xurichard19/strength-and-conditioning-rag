@@ -11,8 +11,8 @@ import { useApp } from '@/state/app-context';
 import { useSubscription } from '@/state/subscription-context';
 
 const screenCopy: Record<AuthMode, { title: string; copy: string }> = {
-  'sign-in': { title: 'Welcome back', copy: 'Sign in to pick up your training plan.' },
-  'sign-up': { title: 'Create your account', copy: 'Get a training plan built around your sport and schedule.' },
+  'sign-in': { title: 'Welcome back', copy: 'Pick up your training plan.' },
+  'sign-up': { title: 'Create account', copy: 'Build a plan around your sport.' },
   reset: { title: 'Reset your password', copy: 'Enter your email and we’ll send recovery instructions.' },
 };
 

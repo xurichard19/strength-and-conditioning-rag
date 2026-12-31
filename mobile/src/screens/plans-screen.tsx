@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 
 import { ActionSheet } from '@/components/action-sheet';
 import { InitialPlanStatus } from '@/components/initial-plan-status';
-import { AppText, Card, Screen, SecondaryButton } from '@/components/ui';
+import { AppText, Card, Screen, SecondaryButton, SegmentIndicator } from '@/components/ui';
 import { calendarLabel, calendarSnapshot, shiftDays, type CalendarEntry, type CalendarSnapshot } from '@/lib/calendar';
 import { backendFor } from '@/services/api';
 import type { CalendarWorkout, PlanningChange, PlanningChangePreview, PlanningJob, PlanningSchedule } from '@/services/backend';
@@ -89,6 +89,7 @@ function PlanOverview({ schedule, calendar, checkedAt }: {
   const today = new Date(checkedAt - new Date(checkedAt).getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
   const current = Math.max(0, weeks.filter(date => date <= today).length - 1);
   const selected = week ?? current;
+  const singleRow = weeks.length <= 3;
   const from = weeks[selected];
   const through = from && end ? [shiftDays(from, 6), end].sort()[0] : null;
   const entries = calendar?.entries.filter(entry => from && through && entry.date >= from && entry.date <= through) ?? [];
@@ -99,10 +100,12 @@ function PlanOverview({ schedule, calendar, checkedAt }: {
     {schedule.horizon_days > days ? <AppText tone="secondary" style={styles.caption}>Showing the last {days} days of the plan.</AppText> : null}
     <Card style={styles.hero}>
       {from && through ? <>
-        {weeks.length > 1 ? <View style={[styles.switchGroup, { backgroundColor: colors.fill }]}>
-          {weeks.map((date, index) => <Pressable key={date} accessibilityRole="button"
-            accessibilityLabel={`Plan week ${index + 1}`} accessibilityState={{ selected: index === selected }}
-            onPress={() => setWeek(index)} style={({ pressed }) => [styles.option, index === selected && { backgroundColor: colors.card }, pressed && styles.pressed]}>
+        {weeks.length > 1 ? <View accessibilityRole="tablist" accessibilityLabel="Plan weeks" style={[styles.switchGroup, { backgroundColor: colors.fill }]}>
+          {singleRow ? <SegmentIndicator count={weeks.length} index={selected} /> : null}
+          {weeks.map((date, index) => <Pressable key={date} accessibilityRole="tab"
+            accessibilityLabel={`Plan week ${index + 1}`} aria-selected={index === selected}
+            onPress={() => setWeek(index)} style={({ pressed }) => [styles.option, !singleRow && styles.wrappingOption,
+              !singleRow && index === selected && { backgroundColor: colors.tintSoft }, pressed && styles.pressed]}>
             <AppText maxFontSizeMultiplier={1.25} tone={index === selected ? 'tint' : 'secondary'} weight="medium" style={styles.caption}>Week {index + 1}</AppText>
           </Pressable>)}
         </View> : null}
@@ -301,7 +304,8 @@ const styles = StyleSheet.create({
   caption: { fontSize: 13, lineHeight: 18 },
   eyebrow: { fontSize: 11, lineHeight: 16, letterSpacing: 0.8 },
   switchGroup: { flexDirection: 'row', borderRadius: 14, padding: 4, flexWrap: 'wrap' },
-  option: { flex: 1, minWidth: 68, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 10, paddingHorizontal: 4, paddingVertical: 6 },
+  option: { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 10, paddingHorizontal: 4, paddingVertical: 6 },
+  wrappingOption: { minWidth: 68 },
   footer: { gap: 8, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, alignSelf: 'flex-start' },
   textAction: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 4 },

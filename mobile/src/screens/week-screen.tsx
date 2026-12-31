@@ -2,7 +2,7 @@ import { Activity, Check, ChevronLeft, ChevronRight, Dumbbell, Ellipsis } from '
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Card, Screen, SecondaryButton, SectionTitle } from '@/components/ui';
+import { AppText, Card, Screen, SecondaryButton, SectionTitle, SegmentIndicator } from '@/components/ui';
 import { CalendarDayActions } from '@/components/calendar-day-actions';
 import { SportsWorkoutDetails } from '@/components/sports-workout-details';
 import { WorkoutDetails } from '@/components/workout-details';
@@ -96,7 +96,7 @@ function CalendarFeedback({ error, hasData, onRetry }: {
 function EntryBadge({ entry, size = 40 }: { entry: CalendarEntry; size?: number }) {
   const { colors } = useApp();
   const Icon = entry.status === 'completed' ? Check : entry.kind === 'sport' ? Activity : Dumbbell;
-  const color = entryColor(entry, colors);
+  const color = entry.status === 'completed' ? colors.success : entryColor(entry, colors);
   return <View style={[styles.badge, { width: size, height: size, borderRadius: size / 3, backgroundColor: `${color}16` }]}>
     <Icon size={size / 2} strokeWidth={1.8} color={color} />
   </View>;
@@ -187,10 +187,11 @@ export default function WeekScreen() {
     <Screen title="Calendar" onRefresh={refresh} refreshing={loading} preview={false}>
       <View style={styles.toolbar}>
         <View accessibilityRole="tablist" accessibilityLabel="Calendar view" style={[styles.viewSwitch, { backgroundColor: colors.fill }]}>
+          <SegmentIndicator count={2} index={view === 'week' ? 0 : 1} />
           {(['week', 'month'] as const).map((option) => <Pressable key={option} accessibilityRole="tab"
             accessibilityLabel={option === 'week' ? 'Week view' : 'Month view'} aria-selected={view === option}
-            onPress={() => setView(option)} style={({ pressed }) => [styles.viewOption, view === option && { backgroundColor: colors.card }, pressed && styles.pressed]}>
-            <AppText weight="medium" tone={view === option ? 'tint' : 'secondary'} style={styles.controlText}>{option === 'week' ? 'Week' : 'Month'}</AppText>
+            onPress={() => setView(option)} style={({ pressed }) => [styles.viewOption, pressed && styles.pressed]}>
+            <AppText maxFontSizeMultiplier={1.4} weight="medium" tone={view === option ? 'tint' : 'secondary'} style={styles.controlText}>{option === 'week' ? 'Week' : 'Month'}</AppText>
           </Pressable>)}
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Go to today" onPress={() => setSelectedDate(todayIso())}
@@ -251,8 +252,8 @@ export default function WeekScreen() {
 
 const styles = StyleSheet.create({
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' },
-  viewSwitch: { flexDirection: 'row', borderRadius: 14, padding: 4 },
-  viewOption: { minWidth: 78, minHeight: 44, paddingHorizontal: 10, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
+  viewSwitch: { width: 168, maxWidth: '100%', flexDirection: 'row', borderRadius: 14, padding: 4 },
+  viewOption: { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   controlText: { fontSize: 14, lineHeight: 20 },
   todayButton: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 6 },
   calendar: { paddingHorizontal: 6, paddingTop: 6, paddingBottom: 12, gap: 10 },

@@ -672,6 +672,7 @@ function providerFixture(apiOverrides: Record<string, (...args: TestValue[]) => 
       supabase: { auth: { onAuthStateChange: fn => (authListener = fn, { data: { subscription: { unsubscribe() {} } } }) } },
     },
   };
+  modules['./contexts'] = load('state/contexts.ts', modules);
   modules['./use-preview-training'] = load('state/use-preview-training.ts', modules);
   const provider = load('state/app-context.tsx', modules, {
     setTimeout: (callback: () => void, delay: number) => { const id = ++timerId; timers.set(id, { at: now + delay, callback }); return id; },
