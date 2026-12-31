@@ -1,6 +1,6 @@
-import { Activity, ArrowUpRight, Check, ChevronLeft, ChevronRight, Dumbbell, Ellipsis } from 'lucide-react-native';
+import { Activity, Check, ChevronLeft, ChevronRight, Dumbbell, Ellipsis } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Card, Screen, SecondaryButton, SectionTitle } from '@/components/ui';
 import { CalendarDayActions } from '@/components/calendar-day-actions';
@@ -16,7 +16,7 @@ const statusLabels = { planned: 'Planned', in_progress: 'In progress', completed
 const entryColor = (entry: CalendarEntry, colors: Palette) => entry.kind === 'sport' ? colors.endurance : colors.strength;
 
 function selectedDayLabel(date: string) {
-  if (isToday(date)) return 'Today';
+  if (isToday(date)) return `Today, ${calendarLabel(date, { month: 'short', day: 'numeric' })}`;
   return calendarLabel(date, { weekday: 'long', month: 'short', day: 'numeric' });
 }
 
@@ -24,12 +24,6 @@ function entryDetails(entry: CalendarEntry) {
   if (entry.kind === 'workout') return `${entry.exercises?.length ?? 0} ${entry.exercises?.length === 1 ? 'exercise' : 'exercises'}`;
   return [calendarTime(entry.startTime), entry.minutes ? `${entry.minutes} min` : null,
     entry.intensity ? entry.intensity.charAt(0).toUpperCase() + entry.intensity.slice(1) : null].filter(Boolean).join(' · ');
-}
-
-function dayAppearance(colors: Palette, selected: boolean, today: boolean, compact: boolean) {
-  const highlight = { backgroundColor: selected ? colors.strong : 'transparent', borderColor: today ? colors.tint : 'transparent' };
-  if (compact) return { container: styles.monthDay, disc: [styles.dayDisc, highlight] };
-  return { container: [styles.day, highlight], disc: styles.dayDisc };
 }
 
 function daySummary(sessions: CalendarEntry[], loaded: boolean) {
@@ -44,22 +38,21 @@ function CalendarDay({ date, sessions, selected, loaded, compact = false, inMont
 }) {
   const { colors } = useApp();
   const today = isToday(date);
-  const tone = selected ? 'inverse' : 'secondary';
   const dots = [...new Set(sessions.map((session) => entryColor(session, colors)))];
-  const appearance = dayAppearance(colors, selected, today, compact);
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected }}
       accessibilityLabel={`${calendarLabel(date, { dateStyle: 'full' })}${today ? ', today' : ''}. ${daySummary(sessions, loaded)}`}
       accessibilityHint="Hold for day options" accessibilityActions={[{ name: 'longpress', label: 'Day options' }]}
       onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'longpress') onHold(); }}
       onLongPress={onHold} delayLongPress={450}
-      onPress={onSelect} style={[appearance.container, { opacity: inMonth ? 1 : 0.45 }]}>
-      {!compact ? <AppText tone={tone} weight="medium" style={styles.dayLabel}>{formatDay(date)}</AppText> : null}
-      <View style={appearance.disc}>
-        <AppText tone={selected ? 'inverse' : 'default'} weight={selected || today ? 'medium' : 'regular'} style={styles.dayNumber}>{Number(date.slice(-2))}</AppText>
+      onPress={onSelect} style={({ pressed }) => [styles.day, !inMonth && styles.adjacent, pressed && styles.pressed]}>
+      {!compact ? <AppText maxFontSizeMultiplier={1.25} tone={selected || today ? 'tint' : 'secondary'} weight="medium" style={styles.dayLabel}>{formatDay(date)}</AppText> : null}
+      <View style={[styles.dayDisc, today && { borderColor: colors.tintText }, selected && { backgroundColor: colors.tintText }]}>
+        <AppText maxFontSizeMultiplier={1.25} tone={selected ? 'inverse' : today ? 'tint' : 'default'} weight={selected || today ? 'semibold' : 'regular'}
+          style={[styles.dayNumber, compact && styles.monthNumber]}>{Number(date.slice(-2))}</AppText>
       </View>
       <View style={styles.dayDots}>
-        {dots.map((color) => <View key={color} style={[styles.dayDot, { backgroundColor: selected && !compact ? colors.strongText : color }]} />)}
+        {dots.map((color) => <View key={color} style={[styles.dayDot, { backgroundColor: color }]} />)}
       </View>
     </Pressable>
   );
@@ -69,16 +62,16 @@ function CalendarGrid({ view, selectedDate, byDate, loaded, onSelect, onHold }: 
   view: 'week' | 'month'; selectedDate: string; byDate: Map<string, CalendarEntry[]>; loaded: boolean;
   onSelect: (date: string) => void; onHold: (date: string) => void;
 }) {
-  if (view === 'week') return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayStrip}>
+  if (view === 'week') return <View style={styles.calendarRow}>
     {weekDates(selectedDate).map((date) => <CalendarDay key={date} date={date} sessions={byDate.get(date) ?? []}
       loaded={loaded} selected={date === selectedDate} onSelect={() => onSelect(date)} onHold={() => onHold(date)} />)}
-  </ScrollView>;
+  </View>;
 
   const cells = monthDates(selectedDate);
-  return <Card style={styles.monthCard}>
+  return <View>
     <View style={styles.calendarRow}>
       {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <View key={day} style={styles.weekday}>
-        <AppText tone="secondary" weight="medium" style={styles.dayLabel}>{day}</AppText>
+        <AppText maxFontSizeMultiplier={1.25} tone="secondary" weight="medium" style={styles.dayLabel}>{day}</AppText>
       </View>)}
     </View>
     {Array.from({ length: cells.length / 7 }, (_, row) => <View key={row} style={styles.calendarRow}>
@@ -86,7 +79,7 @@ function CalendarGrid({ view, selectedDate, byDate, loaded, onSelect, onHold }: 
         sessions={byDate.get(date) ?? []} loaded={loaded && inMonth} selected={date === selectedDate}
         compact inMonth={inMonth} onSelect={() => onSelect(date)} onHold={() => onHold(date)} />)}
     </View>)}
-  </Card>;
+  </View>;
 }
 
 function CalendarFeedback({ error, hasData, onRetry }: {
@@ -103,8 +96,9 @@ function CalendarFeedback({ error, hasData, onRetry }: {
 function EntryBadge({ entry, size = 40 }: { entry: CalendarEntry; size?: number }) {
   const { colors } = useApp();
   const Icon = entry.status === 'completed' ? Check : entry.kind === 'sport' ? Activity : Dumbbell;
-  return <View style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}>
-    <Icon size={size / 2} strokeWidth={1.6} color={entry.status === 'completed' ? colors.success : entryColor(entry, colors)} />
+  const color = entryColor(entry, colors);
+  return <View style={[styles.badge, { width: size, height: size, borderRadius: size / 3, backgroundColor: `${color}16` }]}>
+    <Icon size={size / 2} strokeWidth={1.8} color={color} />
   </View>;
 }
 
@@ -115,23 +109,17 @@ function SelectedSession({ session, onOpen }: { session: CalendarEntry; onOpen: 
     accessibilityHint={session.kind === 'sport' ? 'Opens session details' : 'Opens exercises, set targets, and notes'}
     onPress={onOpen} style={({ pressed }) => pressed && styles.pressed}>
       <Card style={styles.selectedCard}>
-        <View style={styles.sessionEyebrowRow}>
-          <AppText tone="secondary" weight="medium" style={styles.sessionEyebrow}>{session.kind === 'sport' ? 'Sports session' : 'Workout'}</AppText>
-          <View style={[styles.statusDot, { backgroundColor: session.status === 'completed' ? colors.success : colors.textTertiary }]} />
-          <AppText tone="secondary" style={styles.meta}>{statusLabels[session.status]}</AppText>
-        </View>
         <View style={styles.selectedHeader}>
-          <View style={styles.copy}>
-            <AppText numberOfLines={2} style={styles.sessionTitle}>{session.title}</AppText>
-          </View>
           <EntryBadge entry={session} />
+          <View style={styles.copy}>
+            <AppText weight="semibold" numberOfLines={2} style={styles.sessionTitle}>{session.title}</AppText>
+            <AppText tone="secondary" style={styles.meta}>
+              {statusLabels[session.status]}{detail ? ` · ${detail}` : ''}
+            </AppText>
+          </View>
+          <ChevronRight color={colors.textTertiary} size={18} strokeWidth={1.8} />
         </View>
-        {detail ? <AppText tone="secondary" style={styles.detail}>{detail}</AppText> : null}
         {session.notes ? <AppText numberOfLines={2} tone="secondary" style={styles.detail}>{session.notes}</AppText> : null}
-        <View style={[styles.detailsLink, { borderTopColor: colors.separator }]}>
-          <AppText tone="tint" weight="medium" style={styles.meta}>{session.kind === 'sport' ? 'Session details' : 'Workout details'}</AppText>
-          <ArrowUpRight color={colors.tintText} size={17} strokeWidth={1.6} />
-        </View>
       </Card>
     </Pressable>;
 }
@@ -154,7 +142,7 @@ function SessionRow({ session, last, onSelect }: { session: CalendarEntry; last:
       <EntryBadge entry={session} size={32} />
       <View style={styles.copy}>
         <AppText weight="medium" numberOfLines={1}>{session.title}</AppText>
-        <AppText tone="secondary" style={styles.meta}>{statusLabels[session.status]}</AppText>
+        <AppText tone="secondary" style={styles.meta}>{[statusLabels[session.status], calendarTime(session.startTime)].filter(Boolean).join(' · ')}</AppText>
       </View>
       {session.minutes ? <AppText tone="secondary" style={styles.meta}>{session.minutes}m</AppText> : null}
       <ChevronRight color={colors.textTertiary} size={16} strokeWidth={1.6} />
@@ -186,48 +174,68 @@ export default function WeekScreen() {
   }, [data]);
   const selected = byDate.get(selectedDate) ?? [];
   const sessions = data?.entries ?? [];
+  const workouts = sessions.filter(session => session.kind === 'workout').length;
+  const sports = sessions.length - workouts;
   const periodTitle = view === 'month'
     ? calendarLabel(selectedDate, { month: 'long', year: 'numeric' })
-    : `${calendarLabel(start, { month: 'short', day: 'numeric' })} – ${calendarLabel(end, { month: 'short', day: 'numeric' })}`;
+    : start.slice(0, 7) === end.slice(0, 7)
+      ? `${calendarLabel(start, { month: 'short', day: 'numeric' })}–${Number(end.slice(-2))}, ${end.slice(0, 4)}`
+      : `${calendarLabel(start, { month: 'short', day: 'numeric' })} – ${calendarLabel(end, { month: 'short', day: 'numeric', year: 'numeric' })}`;
   const step = (direction: number) => setSelectedDate(view === 'month' ? shiftMonth(selectedDate, direction) : shiftDays(selectedDate, direction * 7));
 
   return (
-    <Screen title="Calendar" subtitle="Your training, in view." onRefresh={refresh} refreshing={loading} preview={false}>
+    <Screen title="Calendar" onRefresh={refresh} refreshing={loading} preview={false}>
       <View style={styles.toolbar}>
-        <View accessibilityRole="tablist" accessibilityLabel="Calendar view" style={[styles.viewSwitch, { borderColor: colors.separator }]}>
+        <View accessibilityRole="tablist" accessibilityLabel="Calendar view" style={[styles.viewSwitch, { backgroundColor: colors.fill }]}>
           {(['week', 'month'] as const).map((option) => <Pressable key={option} accessibilityRole="tab"
             accessibilityLabel={option === 'week' ? 'Week view' : 'Month view'} aria-selected={view === option}
-            onPress={() => setView(option)} style={[styles.viewOption, view === option && { backgroundColor: colors.fill }]}>
-            <AppText weight="medium" tone={view === option ? 'default' : 'secondary'} style={styles.controlText}>{option === 'week' ? 'Week' : 'Month'}</AppText>
+            onPress={() => setView(option)} style={({ pressed }) => [styles.viewOption, view === option && { backgroundColor: colors.card }, pressed && styles.pressed]}>
+            <AppText weight="medium" tone={view === option ? 'tint' : 'secondary'} style={styles.controlText}>{option === 'week' ? 'Week' : 'Month'}</AppText>
           </Pressable>)}
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Go to today" onPress={() => setSelectedDate(todayIso())} style={styles.todayButton}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Go to today" onPress={() => setSelectedDate(todayIso())}
+          style={({ pressed }) => [styles.todayButton, pressed && styles.pressed]}>
           <AppText tone="tint" weight="medium" style={styles.controlText}>Today</AppText>
         </Pressable>
       </View>
-      <View style={styles.periodHeader}>
-        <AppText weight="medium" style={styles.periodTitle}>{periodTitle}</AppText>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Previous ${view}`} onPress={() => step(-1)} style={styles.stepButton}>
-          <ChevronLeft color={colors.textSecondary} size={21} />
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Next ${view}`} onPress={() => step(1)} style={styles.stepButton}>
-          <ChevronRight color={colors.textSecondary} size={21} />
-        </Pressable>
-      </View>
-      <CalendarGrid view={view} selectedDate={selectedDate} byDate={byDate} loaded={Boolean(data)} onSelect={setSelectedDate} onHold={hold} />
+      <Card style={styles.calendar}>
+        <View style={styles.periodHeader}>
+          <AppText accessibilityRole="header" weight="medium" style={styles.periodTitle}>{periodTitle}</AppText>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Previous ${view}`} onPress={() => step(-1)}
+            style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}>
+            <ChevronLeft color={colors.textSecondary} size={20} />
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Next ${view}`} onPress={() => step(1)}
+            style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}>
+            <ChevronRight color={colors.textSecondary} size={20} />
+          </Pressable>
+        </View>
+        <CalendarGrid view={view} selectedDate={selectedDate} byDate={byDate} loaded={Boolean(data)} onSelect={setSelectedDate} onHold={hold} />
+        {sessions.length > 0 ? <View style={[styles.legend, { borderTopColor: colors.separator }]}>
+          <View style={styles.legendItem}>
+            <View style={[styles.dayDot, { backgroundColor: colors.strength }]} />
+            <AppText tone="secondary" style={styles.meta}>{workouts} {workouts === 1 ? 'workout' : 'workouts'}</AppText>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.dayDot, { backgroundColor: colors.endurance }]} />
+            <AppText tone="secondary" style={styles.meta}>{sports} sports {sports === 1 ? 'session' : 'sessions'}</AppText>
+          </View>
+        </View> : null}
+      </Card>
       <CalendarFeedback error={error} hasData={Boolean(data)} onRetry={() => void refresh()} />
 
       <View style={styles.agendaHeading}>
-        <View style={styles.copy}><SectionTitle>{selectedDayLabel(selectedDate)}</SectionTitle></View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Options for selected day" onPress={() => setHeldDate(selectedDate)} style={styles.stepButton}>
-          <Ellipsis color={colors.textSecondary} size={22} />
+        <AppText accessibilityRole="header" weight="medium" style={styles.agendaTitle}>{selectedDayLabel(selectedDate)}</AppText>
+        <Pressable accessibilityRole="button" accessibilityLabel="Options for selected day" accessibilityHint="Add a sports workout or open chat"
+          onPress={() => setHeldDate(selectedDate)} style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}>
+          <Ellipsis color={colors.tintText} size={22} />
         </Pressable>
       </View>
       <DayAgenda sessions={selected} ready={Boolean(data) && !loading && !error} onOpen={openSession} />
 
       {view === 'week' && sessions.length > 0 ? <>
-        <SectionTitle>At a glance</SectionTitle>
-        <View style={[styles.listCard, { borderTopColor: colors.separator }]}>
+        <SectionTitle>Weekly schedule</SectionTitle>
+        <View>
           {sessions.map((session, index) => <SessionRow key={`${session.kind}:${session.id}`} session={session} last={index === sessions.length - 1}
             onSelect={() => { setSelectedDate(session.date); openSession(session); }} />)}
         </View>
@@ -242,38 +250,37 @@ export default function WeekScreen() {
 }
 
 const styles = StyleSheet.create({
-  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 5 },
-  agendaHeading: { flexDirection: 'row', alignItems: 'center' },
-  viewSwitch: { flexDirection: 'row', borderRadius: 24, padding: 3, borderWidth: StyleSheet.hairlineWidth },
-  viewOption: { minWidth: 76, minHeight: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
-  controlText: { fontSize: 13, lineHeight: 18 },
-  todayButton: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
-  periodHeader: { flexDirection: 'row', alignItems: 'center' },
-  periodTitle: { flex: 1, fontSize: 18, lineHeight: 25, letterSpacing: -0.4 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' },
+  viewSwitch: { flexDirection: 'row', borderRadius: 14, padding: 4 },
+  viewOption: { minWidth: 78, minHeight: 44, paddingHorizontal: 10, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
+  controlText: { fontSize: 14, lineHeight: 20 },
+  todayButton: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 6 },
+  calendar: { paddingHorizontal: 6, paddingTop: 6, paddingBottom: 12, gap: 10 },
+  periodHeader: { flexDirection: 'row', alignItems: 'center', paddingLeft: 10 },
+  periodTitle: { flex: 1, fontSize: 16, lineHeight: 22, letterSpacing: -0.3 },
   stepButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  monthCard: { paddingHorizontal: 4, paddingVertical: 10 },
   calendarRow: { flexDirection: 'row' },
-  weekday: { flex: 1, alignItems: 'center', paddingVertical: 8 },
-  monthDay: { flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  dayStrip: { flexGrow: 1, gap: 4, paddingBottom: 4 },
-  day: { flex: 1, minWidth: 44, minHeight: 82, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  dayLabel: { fontSize: 10, lineHeight: 15 },
-  dayDisc: { minWidth: 36, minHeight: 36, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
-  dayNumber: { fontSize: 19, lineHeight: 25 },
+  weekday: { flex: 1, alignItems: 'center', paddingBottom: 6 },
+  day: { flex: 1, minWidth: 0, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  adjacent: { opacity: 0.45 },
+  dayLabel: { fontSize: 12, lineHeight: 16 },
+  dayDisc: { minWidth: 34, minHeight: 34, borderRadius: 17, borderWidth: 1, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  dayNumber: { fontSize: 17, lineHeight: 22, fontVariant: ['tabular-nums'] },
+  monthNumber: { fontSize: 15 },
   dayDots: { flexDirection: 'row', gap: 3, height: 5 },
   dayDot: { width: 5, height: 5, borderRadius: 3 },
-  selectedCard: { gap: 14, padding: 20 },
-  sessionEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  sessionEyebrow: { flex: 1, fontSize: 10, lineHeight: 16, letterSpacing: 1.1, textTransform: 'uppercase' },
-  statusDot: { width: 4, height: 4, borderRadius: 2 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginHorizontal: 10, marginTop: 4, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  agendaHeading: { flexDirection: 'row', alignItems: 'center', marginRight: -10, marginBottom: -6 },
+  agendaTitle: { flex: 1, fontSize: 18, lineHeight: 24, letterSpacing: -0.4 },
+  selectedCard: { gap: 10 },
   selectedHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  copy: { flex: 1 },
-  sessionTitle: { fontSize: 24, lineHeight: 30, letterSpacing: -0.6 },
-  detailsLink: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 13 },
-  meta: { fontSize: 12, lineHeight: 17 },
+  badge: { alignItems: 'center', justifyContent: 'center' },
+  copy: { flex: 1, minWidth: 0, gap: 3 },
+  sessionTitle: { fontSize: 17, lineHeight: 22, letterSpacing: -0.3 },
+  meta: { fontSize: 13, lineHeight: 18 },
   detail: { fontSize: 14, lineHeight: 20 },
-  listCard: { borderTopWidth: StyleSheet.hairlineWidth },
-  listRow: { minHeight: 74, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  listDay: { width: 42, fontSize: 12 },
+  listRow: { minHeight: 68, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  listDay: { minWidth: 42, fontSize: 13, lineHeight: 18 },
   pressed: { opacity: 0.7 },
 });

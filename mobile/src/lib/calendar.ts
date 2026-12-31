@@ -4,7 +4,7 @@ export type CalendarEntry = {
   id: string; kind: 'workout' | 'sport'; date: string; title: string; notes: string | null;
   status: CalendarWorkout['status'] | SportsWorkout['status'];
   startTime?: string | null; minutes?: number | null; intensity?: SportsWorkout['intensity'];
-  exercises?: { id: string; name: string; notes: string | null; prescriptions: string[] }[];
+  exercises?: { id: string; name: string; notes: string | null; prescriptions: string[]; targetSummary?: string }[];
 };
 export type CalendarSnapshot = { entries: CalendarEntry[]; revision: number | null };
 
@@ -47,7 +47,23 @@ export function calendarRange(date: string, view: 'week' | 'month'): [string, st
 const duration = (seconds: number) => seconds < 60 ? `${seconds}s`
   : `${Math.floor(seconds / 60)} min${seconds % 60 ? ` ${seconds % 60}s` : ''}`;
 
-function prescriptions(exercise: CalendarWorkout['exercises'][number]) {
+type CalendarExercise = CalendarWorkout['exercises'][number];
+
+/** Show a uniform target only when it applies to every set. The sheet keeps the full prescription. */
+function targetSummary(exercise: CalendarExercise) {
+  const sets = exercise.sets ?? [];
+  if (!sets.length) return undefined;
+  const first = sets[0];
+  if (first.planned_reps != null && sets.every(set => set.planned_reps === first.planned_reps)) {
+    return `${sets.length} × ${first.planned_reps}${exercise.reps_per_side ? ' / side' : ''}`;
+  }
+  if (first.planned_duration_seconds != null && sets.every(set => set.planned_duration_seconds === first.planned_duration_seconds)) {
+    return `${sets.length} × ${duration(first.planned_duration_seconds)}`;
+  }
+  return sets.length === 1 ? '1 set' : `${sets.length} sets`;
+}
+
+function prescriptions(exercise: CalendarExercise) {
   const groups: { target: string; first: number; last: number }[] = [];
   for (const [index, set] of (exercise.sets ?? []).entries()) {
     const target = [
@@ -70,7 +86,8 @@ export function calendarSnapshot(response: CalendarResponse): CalendarSnapshot {
   const workouts: CalendarEntry[] = response.workouts.filter(row => !row.superseded_at).map(row => ({
     id: row.id, kind: 'workout', date: row.scheduled_date, title: row.name,
     status: row.status, notes: row.notes, exercises: row.exercises.map(exercise => ({
-      id: exercise.id, name: exercise.name, notes: exercise.notes ?? null, prescriptions: prescriptions(exercise),
+      id: exercise.id, name: exercise.name, notes: exercise.notes ?? null,
+      prescriptions: prescriptions(exercise), targetSummary: targetSummary(exercise),
     })),
   }));
   const sports: CalendarEntry[] = response.sports_workouts.filter(row => row.status !== 'cancelled').map(row => ({

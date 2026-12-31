@@ -9,6 +9,7 @@ import {
 import { createContext, useEffect, useContext, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -29,7 +30,7 @@ import type { Modality } from '@/domain/types';
 import { errorMessage } from '@/lib/errors';
 import { useApp } from '@/state/app-context';
 
-type Tone = 'default' | 'secondary' | 'tint' | 'inverse';
+type Tone = 'default' | 'secondary' | 'tertiary' | 'tint' | 'inverse';
 
 export const TabDockContext = createContext(false);
 
@@ -41,9 +42,10 @@ const modalityIcons: Record<Modality | 'intervals', LucideIcon> = {
   intervals: Timer,
 };
 
-const toneColorKeys: Record<Tone, keyof Pick<Palette, 'text' | 'textSecondary' | 'tintText' | 'strongText'>> = {
+const toneColorKeys: Record<Tone, keyof Pick<Palette, 'text' | 'textSecondary' | 'textTertiary' | 'tintText' | 'strongText'>> = {
   default: 'text',
   secondary: 'textSecondary',
+  tertiary: 'textTertiary',
   tint: 'tintText',
   inverse: 'strongText',
 };
@@ -74,9 +76,19 @@ export function AppText({
   );
 }
 
+export function ArcelBrand() {
+  const { colors } = useApp();
+  return <View style={styles.brand}>
+    <Image accessible={false} source={require('../../assets/images/splash-icon.png')}
+      style={{ width: 26, height: 26, tintColor: colors.text }} />
+    <AppText weight="semibold" style={styles.brandName}>Arcel</AppText>
+  </View>;
+}
+
 export function Screen({
   title,
   subtitle,
+  headerAction,
   children,
   contentContainerStyle,
   scrollProps,
@@ -86,6 +98,7 @@ export function Screen({
 }: {
   title: string;
   subtitle?: string;
+  headerAction?: ReactNode;
   children: ReactNode;
   contentContainerStyle?: StyleProp<ViewStyle>;
   scrollProps?: ScrollViewProps;
@@ -96,7 +109,8 @@ export function Screen({
   const { colors, notice, previewMode } = useApp();
   const hasDock = useContext(TabDockContext);
   const insets = useSafeAreaInsets();
-  const dockInset = hasDock ? 64 + Math.max(insets.bottom, 18) : 0;
+  // The last row must scroll past both the dock and the draggable 56pt chat button.
+  const dockInset = hasDock ? 64 + Math.max(insets.bottom, 18) + 12 + 56 : 0;
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const refreshPending = useRef(false);
@@ -133,22 +147,23 @@ export function Screen({
         alwaysBounceVertical={Boolean(onRefresh)}
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh}
           tintColor={colors.tint} colors={[colors.tint]} progressBackgroundColor={colors.card} /> : undefined}
-        contentContainerStyle={[styles.screenContent, contentContainerStyle, dockInset > 0 && { paddingBottom: 40 + dockInset }]}
+        contentContainerStyle={[styles.screenContent, contentContainerStyle, dockInset > 0 && { paddingBottom: 16 + dockInset }]}
         scrollIndicatorInsets={{ bottom: dockInset }}
         accessibilityState={{ busy: refreshingContent }}
         {...scrollProps}>
         <Animated.View style={[styles.pageHeader, entranceStyle]}>
-          <View style={styles.pageHeaderCopy}>
-            <AppText style={styles.largeTitle}>{title}</AppText>
-            {subtitle ? <AppText tone="secondary" style={styles.subtitle}>{subtitle}</AppText> : null}
+          <View style={styles.titleRow}>
+            <AppText accessibilityRole="header" weight="medium" style={styles.largeTitle}>{title}</AppText>
+            {headerAction}
           </View>
+          {subtitle ? <AppText tone="secondary" style={styles.subtitle}>{subtitle}</AppText> : null}
+          {(preview ?? previewMode) ? (
+            <View style={styles.previewPill}>
+              <View style={[styles.previewDot, { backgroundColor: colors.tint }]} />
+              <AppText tone="secondary" style={styles.previewText}>Sample data · not synced</AppText>
+            </View>
+          ) : null}
         </Animated.View>
-        {(preview ?? previewMode) ? (
-          <View style={styles.previewPill}>
-            <View style={[styles.previewDot, { backgroundColor: colors.textTertiary }]} />
-              <AppText tone="secondary" style={styles.previewText}>Training preview · not synced</AppText>
-          </View>
-        ) : null}
         {refreshError || notice ? (
           <Card style={styles.noticeCard}>
             <AppText tone="secondary" style={styles.noticeText}>{refreshError || notice}</AppText>
@@ -168,7 +183,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
-  return <AppText weight="medium" style={styles.sectionTitle}>{children}</AppText>;
+  return <AppText accessibilityRole="header" weight="medium" style={styles.sectionTitle}>{children}</AppText>;
 }
 
 export function PrimaryButton({
@@ -177,8 +192,9 @@ export function PrimaryButton({
   style,
   disabled,
   destructive = false,
+  trailingIcon: Icon,
   ...props
-}: PressableProps & { children: ReactNode; loading?: boolean; destructive?: boolean; style?: StyleProp<ViewStyle> }) {
+}: PressableProps & { children: ReactNode; loading?: boolean; destructive?: boolean; trailingIcon?: LucideIcon; style?: StyleProp<ViewStyle> }) {
   const { colors } = useApp();
   return (
     <Pressable
@@ -193,7 +209,10 @@ export function PrimaryButton({
         (disabled || loading) && styles.disabled,
         style,
       ]}>
-      {loading ? <ActivityIndicator color={colors.strongText} /> : <AppText tone="inverse" weight="medium" style={styles.buttonText}>{children}</AppText>}
+      {loading ? <ActivityIndicator color={colors.strongText} /> : <>
+        <AppText tone="inverse" weight="medium" style={styles.buttonText}>{children}</AppText>
+        {Icon ? <Icon size={18} color={colors.strongText} strokeWidth={1.8} /> : null}
+      </>}
     </Pressable>
   );
 }
@@ -216,7 +235,7 @@ export function SecondaryButton({
       disabled={disabled || loading}
       {...props}
       style={({ pressed }) => [styles.secondaryButton, { backgroundColor: destructive ? `${colors.danger}14` : colors.fill,
-        borderColor: destructive ? `${colors.danger}40` : colors.controlBorder }, pressed && styles.pressed, (disabled || loading) && styles.disabled, style]}>
+        borderColor: destructive ? `${colors.danger}40` : colors.separator }, pressed && styles.pressed, (disabled || loading) && styles.disabled, style]}>
       {loading ? <ActivityIndicator color={foreground} /> : <>{Icon ? <Icon size={18} color={foreground} strokeWidth={1.8} /> : null}<AppText weight="medium" style={[styles.buttonText, { color: foreground }]}>{children}</AppText></>}
     </Pressable>
   );
@@ -296,8 +315,10 @@ export function DisclosureRow({
           <Icon color={colors.tintText} size={17} strokeWidth={1.8} />
         </View>
       ) : null}
-      <AppText weight="medium" style={styles.disclosureTitle}>{title}</AppText>
-      {value ? <AppText tone="secondary" style={styles.disclosureValue}>{value}</AppText> : null}
+      <View style={styles.disclosureCopy}>
+        <AppText weight="medium" style={styles.disclosureTitle}>{title}</AppText>
+        {value ? <AppText tone="secondary" style={styles.disclosureValue}>{value}</AppText> : null}
+      </View>
       {onPress ? <ChevronRight color={colors.textTertiary} size={17} /> : null}
     </View>
   );
@@ -306,34 +327,37 @@ export function DisclosureRow({
 
 const styles = StyleSheet.create({
   text: { fontSize: 15, lineHeight: 22, letterSpacing: -0.15 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  brandName: { fontSize: 21, lineHeight: 28, letterSpacing: -0.7 },
   screen: { flex: 1 },
   loadingShade: { ...StyleSheet.absoluteFill, backgroundColor: '#000' },
-  screenContent: { paddingHorizontal: 22, paddingBottom: 40, gap: 16 },
-  sections: { gap: 14 },
-  pageHeader: { minHeight: 122, paddingTop: 24, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 16 },
-  pageHeaderCopy: { flex: 1 },
-  largeTitle: { fontSize: 38, lineHeight: 43, letterSpacing: -1.6 },
-  subtitle: { marginTop: 8, fontSize: 13, lineHeight: 19 },
+  screenContent: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 40, gap: 16 },
+  sections: { gap: 12 },
+  pageHeader: { paddingTop: 16, paddingBottom: 4, gap: 2 },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', minHeight: 44, columnGap: 12 },
+  largeTitle: { flexGrow: 1, flexShrink: 1, fontSize: 32, lineHeight: 38, letterSpacing: -1.15 },
+  subtitle: { fontSize: 14, lineHeight: 20 },
   pressed: { opacity: 0.72 },
   disabled: { opacity: 0.4 },
   previewPill: { alignSelf: 'flex-start', minHeight: 22, flexDirection: 'row', alignItems: 'center', gap: 7 },
   previewDot: { width: 4, height: 4, borderRadius: 2 },
-  previewText: { fontSize: 11, lineHeight: 16 },
-  card: { borderRadius: radius.card, padding: 18, borderWidth: StyleSheet.hairlineWidth },
+  previewText: { flexShrink: 1, fontSize: 13, lineHeight: 18 },
+  card: { borderRadius: radius.card, padding: 16, borderWidth: StyleSheet.hairlineWidth },
   noticeCard: { paddingVertical: 11, shadowOpacity: 0 },
   noticeText: { fontSize: 13, lineHeight: 18 },
-  sectionTitle: { fontSize: 19, lineHeight: 25, letterSpacing: -0.5, marginTop: 16, marginBottom: 0 },
-  primaryButton: { minHeight: 54, borderRadius: radius.capsule, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22 },
-  secondaryButton: { minHeight: 50, borderRadius: radius.capsule, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 18 },
+  sectionTitle: { fontSize: 18, lineHeight: 24, letterSpacing: -0.4, marginTop: 12 },
+  primaryButton: { minHeight: 50, borderRadius: radius.button, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, paddingHorizontal: 20 },
+  secondaryButton: { minHeight: 48, borderRadius: radius.button, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 16 },
   outlineButton: { minHeight: 48, borderRadius: radius.button, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  buttonText: { fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  buttonText: { flexShrink: 1, fontSize: 15, lineHeight: 21, textAlign: 'center' },
   choiceChip: { minHeight: 44, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   choiceLabel: { fontSize: 14, lineHeight: 18, textAlign: 'center' },
   modality: { alignItems: 'center', justifyContent: 'center' },
   shieldLine: { minHeight: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   shieldText: { flexShrink: 1, fontSize: 12, lineHeight: 16 },
-  disclosure: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 11 },
+  disclosure: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 12 },
+  disclosureCopy: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 },
   rowIcon: { width: 26, height: 32, alignItems: 'center', justifyContent: 'center' },
-  disclosureTitle: { flex: 1, fontSize: 15, lineHeight: 20 },
-  disclosureValue: { fontSize: 14, lineHeight: 19 },
+  disclosureTitle: { flexGrow: 1, flexShrink: 1, fontSize: 15, lineHeight: 20 },
+  disclosureValue: { flexShrink: 1, fontSize: 14, lineHeight: 19 },
 });

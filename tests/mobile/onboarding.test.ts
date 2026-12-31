@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Profile } from '../../mobile/src/domain/types';
 import type { Answers } from '../../mobile/src/services/backend';
-import { jsx, load, plain, type Stubs, type TestNode, type TestValue } from './helpers.ts';
+import { jsx, load, nodes, plain, type Stubs, type TestNode, type TestValue } from './helpers.ts';
 
 const backend = load<typeof import('../../mobile/src/services/backend')>('services/backend.ts');
 const sportsWorkout = load<typeof import('../../mobile/src/lib/sports-workout')>('lib/sports-workout.ts');
@@ -307,7 +307,29 @@ test('notes and unsent text survive review and save once; a failed save can be r
   assert.deepEqual(f.paths, ['/(tabs)/today']);
 });
 
-test('redo may be cancelled without changing saved answers, and successful redo returns to Settings', async () => {
+test('You opens saved onboarding answers from the training card independently of account settings', () => {
+  const paths: string[] = [];
+  const { default: You } = load('screens/you-screen.tsx', {
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
+    'expo-router': { router: { push: (path: string) => paths.push(path) } },
+    'lucide-react-native': { SlidersHorizontal: 'sliders' },
+    'react-native': { View: 'view', StyleSheet: { create: styles => styles } },
+    '@/components/ui': { Screen: 'screen', AppText: 'text', Card: 'card', SecondaryButton: 'secondary', DisclosureRow: 'row' },
+    '@/components/policy-links': { PolicyLinks: 'policies' },
+    '@/design/tokens': { radius: {} },
+    '@/lib/onboarding': { onboardingDraft: onboarding.onboardingDraft, TRAINING_DAYS: [...onboarding.TRAINING_DAYS] },
+    '@/state/app-context': { useApp: () => ({ colors: {}, profile: { ...profile, onboardingComplete: true }, onboardingAnswers: {} }) },
+  });
+  const tree = nodes(You());
+  const trainingCard = tree.find(node => node.type === 'card');
+  const preferences = nodes(trainingCard).find(node => node.type === 'secondary' && node.props.children === 'Training preferences');
+  assert.ok(preferences);
+  preferences.props.onPress();
+  tree.find(node => node.props.title === 'Account & sync')!.props.onPress();
+  assert.deepEqual(paths, ['/onboarding?edit=1', '/account']);
+});
+
+test('redo may be cancelled without changing saved answers, and successful redo returns to You', async () => {
   const cancelled = fixture(true, { note: 'Old note' });
   cancelled.press('Update my answers'); cancelled.press('Close onboarding without saving');
   assert.deepEqual(cancelled.paths, ['/(tabs)/you']);

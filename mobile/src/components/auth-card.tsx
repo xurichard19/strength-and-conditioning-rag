@@ -80,7 +80,6 @@ function PasswordField({ mode, value, visible, canSubmit, onChange, onToggle, on
         <TextInput accessibilityLabel="Password" autoCapitalize="none" autoComplete={creating ? 'new-password' : 'current-password'} secureTextEntry={!visible} value={value} onChangeText={onChange} onSubmitEditing={() => { if (canSubmit) onSubmit(); }} placeholder={creating ? 'At least 6 characters' : 'Your password'} placeholderTextColor={colors.textTertiary} style={[styles.input, { color: colors.text }]} />
         <Pressable accessibilityRole="button" accessibilityLabel={visible ? 'Hide password' : 'Show password'} onPress={onToggle} style={styles.eyeButton}>{visible ? <EyeOff color={colors.textSecondary} size={18} /> : <Eye color={colors.textSecondary} size={18} />}</Pressable>
       </View>
-      <AppText tone="secondary" style={styles.hint}>{creating ? 'Use at least 6 characters.' : 'Use your existing Arcel credentials.'}</AppText>
     </View>
   );
 }
@@ -105,7 +104,7 @@ function GoogleButton({ disabled, onPress }: { disabled: boolean; onPress: () =>
       <View style={styles.dividerRow}><View style={[styles.divider, { backgroundColor: colors.separator }]} /><AppText tone="secondary" style={styles.dividerText}>or</AppText><View style={[styles.divider, { backgroundColor: colors.separator }]} /></View>
       <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.googleButton, { backgroundColor: colors.card, borderColor: colors.controlBorder }, pressed && styles.googlePressed, disabled && styles.googleDisabled]}>
         <View style={styles.googleMark}><AppText weight="bold" style={styles.googleLetter}>G</AppText></View>
-        <AppText weight="medium">Continue with Google</AppText>
+        <AppText weight="medium" style={styles.googleLabel}>Continue with Google</AppText>
       </Pressable>
     </>
   );
@@ -131,17 +130,16 @@ export function AuthCard(props: AuthCardProps) {
 }
 
 const styles = StyleSheet.create({
-  formCard: { gap: 20 },
+  formCard: { gap: 16 },
   segment: { minHeight: 48, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row' },
   segmentButton: { flex: 1, borderBottomWidth: 2, paddingVertical: 14, alignItems: 'center', justifyContent: 'center', marginBottom: -1 },
-  segmentLabel: { fontSize: 13, lineHeight: 17 },
+  segmentLabel: { fontSize: 14, lineHeight: 20, textAlign: 'center' },
   returnButton: { minHeight: 44, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6 },
-  fields: { gap: 20 },
-  label: { fontSize: 12, lineHeight: 17, marginBottom: 9, marginLeft: 2 },
-  inputShell: { minHeight: 56, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, paddingLeft: 13, flexDirection: 'row', alignItems: 'center', gap: 9 },
-  input: { flex: 1, height: 55, paddingRight: 12, fontFamily: fonts.regular, fontSize: 15 },
+  fields: { gap: 16 },
+  label: { fontSize: 13, lineHeight: 18, marginBottom: 6 },
+  inputShell: { minHeight: 52, borderRadius: radius.button, borderWidth: StyleSheet.hairlineWidth, paddingLeft: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  input: { flex: 1, minHeight: 50, paddingRight: 8, fontFamily: fonts.regular, fontSize: 16 },
   eyeButton: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
-  hint: { marginTop: 8, marginLeft: 2, fontSize: 11, lineHeight: 16 },
   feedback: { borderRadius: 13, paddingHorizontal: 12, paddingVertical: 10 },
   feedbackText: { fontSize: 12, lineHeight: 17 },
   forgotButton: { minHeight: 44, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -149,8 +147,9 @@ const styles = StyleSheet.create({
   dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   divider: { flex: 1, height: StyleSheet.hairlineWidth },
   dividerText: { fontSize: 11, lineHeight: 15 },
-  googleButton: { minHeight: 54, borderRadius: radius.capsule, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  googleButton: { minHeight: 50, borderRadius: radius.button, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   googlePressed: { opacity: 0.72 },
+  googleLabel: { flexShrink: 1, textAlign: 'center' },
   googleDisabled: { opacity: 0.45 },
   googleMark: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
   googleLetter: { color: '#4285F4', fontSize: 18, lineHeight: 22 },

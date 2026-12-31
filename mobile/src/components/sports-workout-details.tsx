@@ -1,4 +1,4 @@
-import { Activity, CalendarDays, Clock3, Ellipsis, FileText, Gauge, Timer, Trash2 } from 'lucide-react-native';
+import { Ellipsis, Trash2 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -6,47 +6,33 @@ import { calendarLabel, calendarTime, type CalendarEntry } from '@/lib/calendar'
 import { errorMessage } from '@/lib/errors';
 import { backendFor } from '@/services/api';
 import { useApp } from '@/state/app-context';
-import { ActionSheet } from './action-sheet';
+import { ActionSheet, SheetDateStatus } from './action-sheet';
 import { AppText, PrimaryButton, SecondaryButton } from './ui';
 
 const label = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
 function WorkoutFields({ session }: { session: CalendarEntry }) {
   const { colors } = useApp();
-  const metrics = [
-    { Icon: Clock3, name: 'Start time', value: calendarTime(session.startTime) ?? 'Not set' },
-    { Icon: Timer, name: 'Planned duration', value: session.minutes == null ? 'Not set' : `${session.minutes} minutes` },
-  ];
   return <ScrollView style={styles.scroll} contentContainerStyle={styles.fields} showsVerticalScrollIndicator={false}>
-    <View style={[styles.summary, { borderColor: colors.separator }]}>
-      <View style={styles.summaryHeader}>
-        <View style={[styles.sportIcon, { backgroundColor: colors.fill }]}><Activity color={colors.endurance} size={20} strokeWidth={1.6} /></View>
-        <AppText tone="secondary" weight="medium" style={styles.eyebrow}>SPORTS SESSION</AppText>
-        <View style={styles.status}>
-          <View style={[styles.statusDot, { backgroundColor: session.status === 'completed' ? colors.success : colors.textSecondary }]} />
-          <AppText selectable weight="medium" style={styles.statusText}>{label(session.status)}</AppText>
-        </View>
-      </View>
-      <View style={styles.date}>
-        <CalendarDays color={colors.textSecondary} size={16} />
-        <AppText selectable weight="medium" style={styles.dateText}>{calendarLabel(session.date, { dateStyle: 'full' })}</AppText>
-      </View>
-    </View>
+    <SheetDateStatus date={calendarLabel(session.date, { dateStyle: 'full' })} status={label(session.status)}
+      color={session.status === 'completed' ? colors.success : colors.endurance} />
     <View style={styles.metrics}>
-      {metrics.map(({ Icon, name, value }) => <View key={name} style={styles.metric}>
-        <Icon color={colors.textSecondary} size={18} strokeWidth={1.8} />
-        <AppText tone="secondary" style={styles.label}>{name}</AppText>
-        <AppText selectable style={styles.metricValue}>{value}</AppText>
-      </View>)}
+      <View style={styles.metric}>
+        <AppText tone="secondary" style={styles.label}>Start time</AppText>
+        <AppText selectable weight="medium" style={styles.metricValue}>{calendarTime(session.startTime) ?? 'Not set'}</AppText>
+      </View>
+      <View style={styles.metric}>
+        <AppText tone="secondary" style={styles.label}>Planned duration</AppText>
+        <AppText selectable weight="medium" style={styles.metricValue}>{session.minutes == null ? 'Not set' : `${session.minutes} minutes`}</AppText>
+      </View>
     </View>
     <View style={[styles.intensity, { borderColor: colors.separator }]}>
-      <Gauge color={colors.textSecondary} size={18} strokeWidth={1.8} />
-      <AppText tone="secondary" style={styles.intensityLabel}>Intensity</AppText>
-      <AppText selectable weight="medium" style={styles.intensityValue}>{session.intensity ? label(session.intensity) : 'Not set'}</AppText>
+      <AppText tone="secondary" style={styles.detail}>Intensity</AppText>
+      <AppText selectable weight="medium" style={styles.detail}>{session.intensity ? label(session.intensity) : 'Not set'}</AppText>
     </View>
     <View style={styles.notes}>
-      <View style={styles.notesHeading}><FileText color={colors.textSecondary} size={17} strokeWidth={1.8} /><AppText weight="medium" style={styles.notesTitle}>Notes</AppText></View>
-      <AppText selectable tone="secondary" style={styles.notesText}>{session.notes || 'No notes added.'}</AppText>
+      <AppText weight="medium" style={styles.detail}>Notes</AppText>
+      <AppText selectable tone="secondary" style={styles.detail}>{session.notes || 'No notes added.'}</AppText>
     </View>
   </ScrollView>;
 }
@@ -82,7 +68,7 @@ export function SportsWorkoutDetails({ session, userId, onClose }: {
   return <ActionSheet title={action === 'delete' ? 'Delete sports workout?' : session.title}
     onClose={() => { if (!pending.current) onClose(); }}
     headerAction={action === 'details' ? <Pressable accessibilityRole="button" accessibilityLabel="Workout options"
-      onPress={() => setAction('menu')} style={styles.options}>
+      onPress={() => setAction('menu')} style={({ pressed }) => [styles.options, pressed && { backgroundColor: colors.fill }]}>
       <Ellipsis color={colors.textSecondary} size={22} />
     </Pressable> : undefined}>
     {action === 'details' ? <WorkoutFields session={session} /> : <View style={styles.actions}>
@@ -99,28 +85,16 @@ export function SportsWorkoutDetails({ session, userId, onClose }: {
 
 const styles = StyleSheet.create({
   scroll: { flexShrink: 1 },
-  fields: { gap: 22, paddingTop: 8, paddingBottom: 20 },
-  summary: { borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 22, gap: 18 },
-  summaryHeader: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  sportIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  eyebrow: { flex: 1, fontSize: 10, lineHeight: 15, letterSpacing: 1 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  statusDot: { width: 5, height: 5, borderRadius: 3 },
-  statusText: { fontSize: 11, lineHeight: 15 },
-  date: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dateText: { flex: 1, fontSize: 14, lineHeight: 20 },
-  metrics: { flexDirection: 'row', gap: 20 },
-  metric: { flex: 1, gap: 9 },
-  metricValue: { fontSize: 24, lineHeight: 30, letterSpacing: -0.6, fontVariant: ['tabular-nums'] },
-  label: { fontSize: 12, lineHeight: 17 },
-  intensity: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 20, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
-  intensityLabel: { flex: 1, fontSize: 13, lineHeight: 19 },
-  intensityValue: { flexShrink: 1, fontSize: 14, lineHeight: 20 },
-  notes: { gap: 14 },
-  notesHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  notesTitle: { fontSize: 14, lineHeight: 20 },
-  notesText: { fontSize: 14, lineHeight: 23 },
-  options: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  fields: { gap: 20, paddingTop: 8, paddingBottom: 12 },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
+  metric: { flexBasis: 126, flexGrow: 1, gap: 4 },
+  label: { fontSize: 13, lineHeight: 19 },
+  metricValue: { fontSize: 21, lineHeight: 28, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  intensity: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10,
+    paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
+  detail: { fontSize: 14, lineHeight: 21 },
+  notes: { gap: 4 },
+  options: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
   actions: { gap: 10, paddingTop: 16, paddingBottom: 8 },
   confirmation: { fontSize: 15, lineHeight: 23, marginBottom: 10 },
   button: { minHeight: 52, borderRadius: 16, borderWidth: 0 },

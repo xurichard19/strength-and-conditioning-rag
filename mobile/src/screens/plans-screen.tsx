@@ -1,11 +1,11 @@
-import { ArrowLeft, ArrowUpRight, ChevronRight, Clock3, History, Layers3 } from 'lucide-react-native';
+import { ArrowLeft, ChevronRight, Clock3 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ActionSheet } from '@/components/action-sheet';
 import { InitialPlanStatus } from '@/components/initial-plan-status';
 import { AppText, Card, Screen, SecondaryButton } from '@/components/ui';
-import { calendarLabel, calendarSnapshot, shiftDays, type CalendarSnapshot } from '@/lib/calendar';
+import { calendarLabel, calendarSnapshot, shiftDays, type CalendarEntry, type CalendarSnapshot } from '@/lib/calendar';
 import { backendFor } from '@/services/api';
 import type { CalendarWorkout, PlanningChange, PlanningChangePreview, PlanningJob, PlanningSchedule } from '@/services/backend';
 import { useApp } from '@/state/app-context';
@@ -23,8 +23,6 @@ const reasons: Record<string, string> = {
 const changeLabels = { applied: 'Applied', undone: 'Undone', discarded: 'Discarded' };
 const changeKind = (change: PlanningChange) => change.kind === 'adjustment' ? 'Plan adjustment'
   : change.horizon_end_before ? 'Plan refresh' : 'First plan';
-const changeTitle = (change: PlanningChange) => change.kind === 'adjustment' ? 'Your plan, adjusted.'
-  : change.horizon_end_before ? 'More training, planned.' : 'Your starting point.';
 
 function JobCard({ job }: { job: PlanningJob }) {
   const { colors } = useApp();
@@ -32,65 +30,102 @@ function JobCard({ job }: { job: PlanningJob }) {
   return <Card style={styles.stack}>
     <View style={styles.row}>
       {running ? <ActivityIndicator color={colors.tintText} /> : <Clock3 size={19} color={colors.tintText} />}
-      <AppText weight="medium" style={styles.grow}>{running ? 'Updating your plan' : 'Update queued'}</AppText>
+      <AppText weight="medium" style={styles.grow}>{reasons[job.reason] ?? job.reason}</AppText>
       <AppText tone="tint" style={styles.caption}>{running ? 'In progress' : 'Queued'}</AppText>
     </View>
-    <AppText tone="secondary" style={styles.body}>{reasons[job.reason] ?? job.reason}</AppText>
     {job.scheduled_for && !running ? <AppText tone="secondary" style={styles.caption}>
       Scheduled for {timestamp(job.scheduled_for)}
     </AppText> : null}
   </Card>;
 }
 
-function PlanOverview({ schedule, calendar, checkedAt, compact = false }: {
-  schedule: PlanningSchedule; calendar: CalendarSnapshot | null; checkedAt: number; compact?: boolean;
+function WeekSummary({ from, through, entries }: { from: string; through: string; entries: CalendarEntry[] }) {
+  const { colors } = useApp();
+  const sports = entries.filter(entry => entry.kind === 'sport');
+  const workouts = entries.length - sports.length;
+  const sportNames = [...new Set(sports.map(entry => entry.title))].join(', ');
+  const dates = Array.from({ length: 7 }, (_, i) => shiftDays(from, i)).filter(date => date <= through);
+  return <>
+    <AppText tone="secondary" style={styles.caption}>
+      <AppText weight="medium" style={[styles.caption, { color: colors.strength }]}>{workouts} training {workouts === 1 ? 'session' : 'sessions'}</AppText>
+      {' · '}
+      <AppText weight="medium" style={[styles.caption, { color: colors.endurance }]}>{sports.length} sports {sports.length === 1 ? 'session' : 'sessions'}</AppText>
+    </AppText>
+    <View style={styles.chart}>
+      {dates.map(date => {
+        const sessions = entries.filter(entry => entry.date === date);
+        const labels = sessions.map(entry => entry.title).join(', ') || 'No sessions';
+        return <View key={date} accessible accessibilityLabel={`${calendarLabel(date, { dateStyle: 'full' })}. ${labels}`} style={styles.chartDay}>
+          <View style={[styles.chartTrack, { backgroundColor: colors.fillStrong }]}>
+            {sessions.map(session => <View key={`${session.kind}:${session.id}`}
+              style={[styles.grow, { backgroundColor: session.kind === 'sport' ? colors.endurance : colors.strength }]} />)}
+          </View>
+          <AppText maxFontSizeMultiplier={1.25} tone="secondary" style={styles.dayLabel}>{calendarLabel(date, { weekday: 'short' })}</AppText>
+        </View>;
+      })}
+    </View>
+    {sportNames ? <AppText tone="secondary" style={styles.body}>{sportNames} on your schedule.</AppText> : null}
+  </>;
+}
+
+function planSubtitle(schedule: PlanningSchedule) {
+  const cadence = schedule.refresh_interval_days === 7 ? 'refreshes weekly'
+    : schedule.refresh_interval_days === 1 ? 'refreshes daily' : `refreshes every ${schedule.refresh_interval_days} days`;
+  const duration = schedule.horizon_days % 7 === 0
+    ? `${schedule.horizon_days / 7} ${schedule.horizon_days === 7 ? 'week' : 'weeks'}`
+    : `${schedule.horizon_days} ${schedule.horizon_days === 1 ? 'day' : 'days'}`;
+  return `${duration} · ${cadence}`;
+}
+
+function PlanOverview({ schedule, calendar, checkedAt }: {
+  schedule: PlanningSchedule; calendar: CalendarSnapshot | null; checkedAt: number;
 }) {
   const { colors } = useApp();
-  const [week, setWeek] = useState(0);
+  const [week, setWeek] = useState<number | null>(null);
   const end = schedule.horizon_end;
   const days = Math.min(schedule.horizon_days, 31);
   const start = end ? shiftDays(end, 1 - days) : null;
-  const weeks = Math.ceil(days / 7);
-  const selected = Math.min(week, weeks - 1);
-  const from = start ? shiftDays(start, selected * 7) : null;
+  const weeks = start ? Array.from({ length: Math.ceil(days / 7) }, (_, i) => shiftDays(start, i * 7)) : [];
+  const today = new Date(checkedAt - new Date(checkedAt).getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+  const current = Math.max(0, weeks.filter(date => date <= today).length - 1);
+  const selected = week ?? current;
+  const from = weeks[selected];
   const through = from && end ? [shiftDays(from, 6), end].sort()[0] : null;
   const entries = calendar?.entries.filter(entry => from && through && entry.date >= from && entry.date <= through) ?? [];
-  const workouts = entries.filter(entry => entry.kind === 'workout');
-  const sports = entries.filter(entry => entry.kind === 'sport');
-  const sportNames = [...new Set(sports.map(entry => entry.title))].join(', ');
-  const today = new Date(checkedAt - new Date(checkedAt).getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
   const expired = Boolean(end && end < today);
   const due = Date.parse(schedule.next_refresh_at) <= checkedAt;
-  const cadence = schedule.refresh_interval_days === 7 ? 'refreshes weekly' : `refreshes every ${schedule.refresh_interval_days} days`;
-  return <Card style={[styles.hero, { backgroundColor: colors.tintSoft, borderColor: colors.tintSoft }]}>
-    <View style={styles.between}>
-      <AppText tone="tint" weight="medium" style={styles.eyebrow}>{expired ? 'PAST COVERAGE' : 'YOUR TRAINING PLAN'}</AppText>
-      <Layers3 size={19} color={colors.tintText} strokeWidth={1.5} />
-    </View>
-    <AppText style={compact ? styles.heading : styles.heroTitle}>{expired ? 'Ready for a refresh.' : 'Training, with room to adapt.'}</AppText>
-    <AppText>{end ? `Planned through ${calendarLabel(end, { month: 'short', day: 'numeric', year: 'numeric' })}` : 'Your first plan has not been published yet.'}</AppText>
-    <AppText tone="secondary" style={styles.caption}>{schedule.horizon_days % 7 === 0 ? `${schedule.horizon_days / 7} weeks` : `${schedule.horizon_days} days`} · {cadence}</AppText>
-    {!compact && from && through ? <>
-      <View style={[styles.weekPicker, { backgroundColor: colors.card }]}>
-        {Array.from({ length: weeks }, (_, index) => <Pressable key={index} accessibilityRole="button"
-          accessibilityLabel={`Plan week ${index + 1}`} accessibilityState={{ selected: index === selected }}
-          onPress={() => setWeek(index)} style={[styles.week, index === selected && { backgroundColor: colors.tintSoft }]}>
-          <AppText tone={index === selected ? 'tint' : 'secondary'} weight="medium" style={styles.caption}>Week {index + 1}</AppText>
-        </Pressable>)}
+  return <>
+    {expired ? <AppText tone="tint" weight="medium" style={styles.eyebrow}>PAST COVERAGE</AppText> : null}
+    {schedule.horizon_days > days ? <AppText tone="secondary" style={styles.caption}>Showing the last {days} days of the plan.</AppText> : null}
+    <Card style={styles.hero}>
+      {from && through ? <>
+        {weeks.length > 1 ? <View style={[styles.switchGroup, { backgroundColor: colors.fill }]}>
+          {weeks.map((date, index) => <Pressable key={date} accessibilityRole="button"
+            accessibilityLabel={`Plan week ${index + 1}`} accessibilityState={{ selected: index === selected }}
+            onPress={() => setWeek(index)} style={({ pressed }) => [styles.option, index === selected && { backgroundColor: colors.card }, pressed && styles.pressed]}>
+            <AppText maxFontSizeMultiplier={1.25} tone={index === selected ? 'tint' : 'secondary'} weight="medium" style={styles.caption}>Week {index + 1}</AppText>
+          </Pressable>)}
+        </View> : null}
+        <View accessibilityLiveRegion="polite" style={styles.stack}>
+          <AppText accessibilityRole="header" weight="medium" style={styles.heroTitle} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.4}>
+            {from === through ? day(from) : `${day(from)} – ${day(through)}`}
+          </AppText>
+          {calendar ? <WeekSummary from={from} through={through} entries={entries} />
+            : <AppText tone="secondary" style={styles.body}>Session summary unavailable.</AppText>}
+        </View>
+      </> : <AppText>Your first plan has not been published yet.</AppText>}
+      <View style={[styles.footer, { borderTopColor: colors.separator }]}>
+        {end ? <View style={styles.between}>
+          <AppText tone="secondary" style={styles.caption}>Planned through</AppText>
+          <AppText weight="medium" style={styles.caption}>{calendarLabel(end, { month: 'short', day: 'numeric', year: 'numeric' })}</AppText>
+        </View> : null}
+        <View style={styles.between}>
+          <AppText tone="secondary" style={styles.caption}>{due ? 'Refresh due' : 'Next refresh'}</AppText>
+          <AppText weight="medium" style={styles.caption}>{new Date(schedule.next_refresh_at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</AppText>
+        </View>
       </View>
-      <View accessibilityLiveRegion="polite" style={styles.stack}>
-        <AppText weight="medium" style={styles.body}>{day(from)} – {day(through)}</AppText>
-        {calendar ? <>
-          <AppText style={styles.body}>{workouts.length} training {workouts.length === 1 ? 'session' : 'sessions'} · {sports.length} sports {sports.length === 1 ? 'session' : 'sessions'}</AppText>
-          {sportNames ? <AppText tone="secondary" style={styles.body}>{sportNames} on your schedule.</AppText> : null}
-        </> : <AppText tone="secondary" style={styles.body}>Session summary unavailable.</AppText>}
-      </View>
-    </> : null}
-    {!compact ? <View style={[styles.footer, { borderTopColor: colors.controlBorder }]}>
-      <AppText tone="secondary" style={styles.caption}>{due ? 'Refresh due' : 'Next refresh'}</AppText>
-      <AppText weight="medium" style={styles.caption}>{new Date(schedule.next_refresh_at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</AppText>
-    </View> : null}
-  </Card>;
+    </Card>
+  </>;
 }
 
 function ChangeCard({ change, onPress }: { change: PlanningChange; onPress: () => void }) {
@@ -100,14 +135,14 @@ function ChangeCard({ change, onPress }: { change: PlanningChange; onPress: () =
     <Card style={styles.stack}>
       <View style={styles.between}>
         <AppText tone="tint" weight="medium" style={styles.eyebrow}>{changeKind(change).toUpperCase()}</AppText>
-        <AppText tone="secondary" style={styles.caption}>{changeLabels[change.status]} · V{change.revision}</AppText>
+        <AppText tone="secondary" style={styles.caption}>{changeLabels[change.status]} · v{change.revision}</AppText>
       </View>
-      <AppText weight="medium" style={styles.heading}>{changeTitle(change)}</AppText>
-      <AppText tone="secondary" style={styles.body}>{reasons[change.reason] ?? change.reason}</AppText>
-      <AppText style={styles.body}>{day(change.effective_from)} – {day(change.effective_through)}</AppText>
-      <View style={[styles.footer, { borderTopColor: colors.separator }]}>
-        <AppText tone="tint" weight="medium" style={styles.caption}>See what changed</AppText>
-        <ChevronRight size={17} color={colors.textSecondary} />
+      <View style={styles.row}>
+        <View style={[styles.grow, styles.changeCopy]}>
+          <AppText weight="medium" style={styles.changeTitle}>{reasons[change.reason] ?? change.reason}</AppText>
+          <AppText tone="secondary" style={styles.caption}>Affects {day(change.effective_from)} – {day(change.effective_through)}</AppText>
+        </View>
+        <ChevronRight size={18} color={colors.textTertiary} />
       </View>
     </Card>
   </Pressable>;
@@ -152,7 +187,7 @@ function ChangeDetails({ change, userId, visible, onClose }: {
     <ScrollView style={styles.detailScroll} contentContainerStyle={styles.detailContent}>
       <AppText tone="secondary" style={styles.caption}>Version {change.revision} · {changeLabels[change.status]} · {timestamp(change.created_at)}</AppText>
       <AppText>{reasons[change.reason] ?? change.reason}</AppText>
-      <AppText tone="secondary" style={styles.body}>Only workouts affected by this update are shown. This is a historical record, not the full current plan.</AppText>
+      <AppText tone="secondary" style={styles.body}>Only workouts affected by this update are shown. Your current plan may differ.</AppText>
       {error ? <>
         <AppText tone="secondary">Could not load this update.</AppText>
         <SecondaryButton onPress={() => { setError(false); setAttempt(value => value + 1); }}>Retry details</SecondaryButton>
@@ -175,7 +210,8 @@ function PlansContent({ userId }: { userId: string }) {
   const latest = changes[0];
   const filtered = changes.filter(change => !adjustmentsOnly || change.kind === 'adjustment');
   return <>
-    <Screen key={String(timeline)} title={timeline ? 'Plan history' : 'Your plan'} subtitle={timeline ? 'Every adjustment, in one place.' : 'Built around the way you train.'}
+    <Screen key={String(timeline)} title={timeline ? 'Plan history' : 'Your plan'}
+      subtitle={!timeline && schedule?.initial_plan_status === 'ready' ? planSubtitle(schedule) : undefined}
       preview={false} onRefresh={refresh} refreshing={loading}>
       {timeline ? <Pressable accessibilityRole="button" accessibilityLabel="Back to plan overview" onPress={() => setTimeline(false)} style={styles.back}>
         <ArrowLeft size={17} color={colors.tintText} /><AppText tone="tint" weight="medium" style={styles.body}>Your plan</AppText>
@@ -186,20 +222,21 @@ function PlansContent({ userId }: { userId: string }) {
         <SecondaryButton onPress={() => void refresh()} disabled={loading}>Retry</SecondaryButton>
       </Card> : null}
       <InitialPlanStatus schedule={schedule} loading={!overviewLoaded && loading} retrying={retrying} onRetry={retryInitialPlan} onRefresh={refresh} />
-      {schedule?.initial_plan_status === 'ready' ? <PlanOverview schedule={schedule} calendar={calendar} checkedAt={checkedAt} compact={timeline} /> : !schedule && overviewLoaded ? <Card style={styles.stack}>
-        <AppText style={styles.heading}>Your plan starts here.</AppText>
+      {!timeline && schedule?.initial_plan_status === 'ready' ? <PlanOverview key={`${schedule.horizon_end}:${schedule.horizon_days}`}
+        schedule={schedule} calendar={calendar} checkedAt={checkedAt} /> : !schedule && overviewLoaded ? <Card style={styles.stack}>
+        <AppText weight="medium" style={styles.sectionTitle}>Your plan starts here.</AppText>
         <AppText tone="secondary">Complete onboarding to set up your training plan.</AppText>
       </Card> : null}
       {jobs.filter(job => job.id !== schedule?.initial_plan_job?.id || schedule?.initial_plan_status === 'ready').map(job => <JobCard key={job.id} job={job} />)}
-      {jobsLoaded && !jobs.length && (!schedule || schedule.initial_plan_status === 'ready') ? <AppText tone="secondary" style={[styles.caption, { textAlign: 'center' }]}>
+      {jobsLoaded && !jobs.length && !schedule && !overviewLoaded ? <AppText tone="secondary" style={styles.caption}>
         No plan updates in progress.
       </AppText> : null}
       {timeline ? <>
-        <View style={styles.row}>
+        <View style={[styles.switchGroup, { backgroundColor: colors.fill }]}>
           {['All updates', 'Adjustments'].map((label, index) => <Pressable key={label} accessibilityRole="button"
             accessibilityLabel={label} accessibilityState={{ selected: adjustmentsOnly === Boolean(index) }}
             onPress={() => setAdjustmentsOnly(Boolean(index))}
-            style={[styles.filter, { backgroundColor: adjustmentsOnly === Boolean(index) ? colors.tintSoft : colors.card }]}>
+            style={({ pressed }) => [styles.option, adjustmentsOnly === Boolean(index) && { backgroundColor: colors.card }, pressed && styles.pressed]}>
             <AppText tone={adjustmentsOnly === Boolean(index) ? 'tint' : 'secondary'} weight="medium" style={styles.caption}>{label}</AppText>
           </Pressable>)}
         </View>
@@ -215,19 +252,19 @@ function PlansContent({ userId }: { userId: string }) {
         {loaded && !filtered.length ? <AppText tone="secondary">{changes.length ? 'No adjustments in the loaded history.' : 'No plan history yet. Your first plan will appear here once it is ready.'}</AppText> : null}
         {hasMore ? <SecondaryButton onPress={() => void loadMore()} loading={loadingMore} disabled={loading}>Load older updates</SecondaryButton> : null}
       </> : <>
-        <View style={styles.between}><AppText weight="medium" style={styles.sectionTitle}>Latest update</AppText><History size={18} color={colors.textSecondary} /></View>
+        {loaded ? <View style={styles.between}>
+          <AppText accessibilityRole="header" weight="medium" style={styles.sectionTitle}>Plan history</AppText>
+          {latest ? <Pressable accessibilityRole="button" accessibilityLabel="View all plan history" onPress={() => setTimeline(true)}
+            style={({ pressed }) => [styles.textAction, pressed && styles.pressed]}>
+            <AppText tone="tint" weight="medium" style={styles.body}>View all</AppText><ChevronRight size={16} color={colors.tintText} />
+          </Pressable> : null}
+        </View> : null}
         {latest ? <ChangeCard change={latest} onPress={() => open(latest)} /> : loaded ? <Card>
           <AppText tone="secondary">No plan history yet. Your first plan will appear here once it is ready.</AppText>
         </Card> : null}
-        <View style={styles.between}>
-          <AppText weight="medium" style={styles.sectionTitle}>Plan history</AppText>
-          <Pressable accessibilityRole="button" accessibilityLabel="View all plan history" onPress={() => setTimeline(true)} style={styles.textAction}>
-            <AppText tone="tint" weight="medium" style={styles.body}>View all</AppText><ArrowUpRight size={16} color={colors.tintText} />
-          </Pressable>
-        </View>
         {changes.slice(1, 3).map(change => <Pressable key={change.id} accessibilityRole="button" accessibilityLabel={`View plan update ${change.revision}`}
-          onPress={() => open(change)} style={[styles.historyRow, { borderBottomColor: colors.separator }]}>
-          <View style={[styles.grow, styles.stack]}><AppText weight="medium" style={styles.body}>{changeKind(change)} · V{change.revision}</AppText>
+          onPress={() => open(change)} style={({ pressed }) => [styles.historyRow, { borderBottomColor: colors.separator }, pressed && styles.pressed]}>
+          <View style={[styles.grow, styles.changeCopy]}><AppText weight="medium" style={styles.body}>{changeKind(change)} · v{change.revision}</AppText>
             <AppText tone="secondary" style={styles.caption}>{timestamp(change.created_at)} · {changeLabels[change.status]}</AppText>
           </View><ChevronRight size={18} color={colors.textSecondary} />
         </Pressable>)}
@@ -251,20 +288,24 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
   grow: { flex: 1, minWidth: 0 },
-  hero: { padding: 24, borderRadius: 24, gap: 12 },
-  heroTitle: { fontSize: 30, lineHeight: 36, letterSpacing: -1 },
-  heading: { fontSize: 21, lineHeight: 28, letterSpacing: -0.5 },
-  sectionTitle: { fontSize: 18, lineHeight: 25, letterSpacing: -0.3 },
-  body: { fontSize: 14, lineHeight: 22 },
-  caption: { fontSize: 12, lineHeight: 18 },
-  eyebrow: { fontSize: 10, lineHeight: 16, letterSpacing: 1.1 },
-  weekPicker: { flexDirection: 'row', borderRadius: 13, padding: 4, marginVertical: 6, flexWrap: 'wrap' },
-  week: { flex: 1, minWidth: 65, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 10, padding: 6 },
-  footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 14, marginTop: 6 },
+  hero: { gap: 16 },
+  heroTitle: { fontSize: 26, lineHeight: 32, letterSpacing: -0.8 },
+  chart: { flexDirection: 'row', gap: 5, paddingVertical: 4 },
+  chartDay: { flex: 1, alignItems: 'center', gap: 7 },
+  chartTrack: { flexDirection: 'row', width: '100%', height: 5, gap: 2, borderRadius: 3, overflow: 'hidden' },
+  dayLabel: { fontSize: 11, lineHeight: 16 },
+  changeCopy: { gap: 4 },
+  changeTitle: { fontSize: 16, lineHeight: 22, letterSpacing: -0.25 },
+  sectionTitle: { fontSize: 18, lineHeight: 24, letterSpacing: -0.4 },
+  body: { fontSize: 14, lineHeight: 20 },
+  caption: { fontSize: 13, lineHeight: 18 },
+  eyebrow: { fontSize: 11, lineHeight: 16, letterSpacing: 0.8 },
+  switchGroup: { flexDirection: 'row', borderRadius: 14, padding: 4, flexWrap: 'wrap' },
+  option: { flex: 1, minWidth: 68, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 10, paddingHorizontal: 4, paddingVertical: 6 },
+  footer: { gap: 8, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, alignSelf: 'flex-start' },
   textAction: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 4 },
-  historyRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 18 },
-  filter: { minHeight: 44, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 22 },
+  historyRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 12 },
   timelineRow: { flexDirection: 'row', gap: 14 },
   rail: { width: 10, alignItems: 'center' },
   timelineDot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },

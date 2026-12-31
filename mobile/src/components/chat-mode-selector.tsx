@@ -23,10 +23,10 @@ export function ChatModeSelector() {
     <Pressable accessibilityRole="button" accessibilityLabel={`Chat mode: ${mode.name}`} hitSlop={4}
       accessibilityHint="Choose Quick chat or Deep research for your next message."
       aria-expanded={open} onPress={() => { Keyboard.dismiss(); setOpen(true); }}
-      style={({ pressed }) => [styles.toggle, { backgroundColor: colors.fill, borderColor: colors.controlBorder }, pressed && { opacity: 0.7 }]}>
+      style={({ pressed }) => [styles.toggle, pressed && { opacity: 0.7 }]}>
       <mode.Icon color={colors.tintText} size={15} strokeWidth={1.7} />
-      <AppText tone="secondary" weight="medium" style={styles.toggleLabel}>{mode.name}</AppText>
-      <ChevronDown color={colors.textSecondary} size={11} />
+      <AppText tone="tint" weight="medium" style={styles.toggleLabel}>{mode.name}</AppText>
+      <ChevronDown color={colors.tintText} size={14} />
     </Pressable>
     {open ? <Modal transparent visible animationType="slide" statusBarTranslucent onRequestClose={() => setOpen(false)}>
       <SafeAreaProvider style={{ flex: 1 }}>
@@ -61,8 +61,8 @@ export function ChatModeSelector() {
 }
 
 const styles = StyleSheet.create({
-  toggle: { minHeight: 44, maxWidth: '78%', paddingHorizontal: 12, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  toggleLabel: { fontSize: 11, lineHeight: 16, flexShrink: 1 },
+  toggle: { minHeight: 44, flexShrink: 1, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  toggleLabel: { fontSize: 13, lineHeight: 18, flexShrink: 1 },
   backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   overlay: { flex: 1, justifyContent: 'flex-end', paddingHorizontal: 16 },
   menu: { marginBottom: 16, padding: 12, borderRadius: 28, maxWidth: 440, maxHeight: '80%', width: '100%', alignSelf: 'center' },
