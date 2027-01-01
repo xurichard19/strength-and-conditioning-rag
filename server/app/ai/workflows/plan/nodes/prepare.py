@@ -9,10 +9,10 @@ from app.ai.workflows.plan.state import PlanState, SearchQuery
 
 
 async def prepare_node(state: PlanState) -> dict:
-    """ choose the research query and permitted providers for this planning task
+    """ choose the research query for this planning task
 
     - **state**: sanitized planning task, onboarding and calendar
-    - **returns**: a bounded query and allow-listed research providers """
+    - **returns**: a bounded query for research and web search """
     remaining = state["research_deadline"] - monotonic()
     if remaining <= 0:
         raise TimeoutError("planning research budget exhausted")

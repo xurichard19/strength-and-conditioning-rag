@@ -113,7 +113,7 @@ Reasoning off`"]
         Context["`Athlete context
 Supabase`"]
         Search["`Search
-pgvector or Tavily`"]
+pgvector and Tavily`"]
     end
 
     Route -->|Evidence| Search
@@ -142,9 +142,9 @@ flowchart TB
 Initial plan, extension or adjustment`"] --> Context["`Prepare athlete inputs
 Identify fixed dates and editable workouts`"]
     Context --> Prepare["`GPT-6 Luna · low reasoning
-Choose query and providers`"]
-    Prepare --> Search["`Search pgvector or Tavily
-Run both in parallel if selected`"]
+Choose query`"]
+    Prepare --> Search["`Search in parallel
+pgvector and Tavily`"]
     Search --> Evaluate["`GPT-6 Luna · low reasoning
 Enough evidence?`"]
     Evaluate -->|One search retry| Search

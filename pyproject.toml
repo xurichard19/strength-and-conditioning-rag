@@ -18,7 +18,6 @@ dependencies = [
     "langchain-community==0.4.1",
     "langchain-core==1.2.30",
     "langchain-openai",
-    "langchain-tavily",
     "langchain-text-splitters==1.1.1",
     "openai==2.32.0",
     "pillow==12.2.0",
