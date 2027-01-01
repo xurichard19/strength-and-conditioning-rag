@@ -1,12 +1,13 @@
-import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { backendFor, onSubscriptionRequired } from '@/services/api';
 import { billingEnabled, purchases } from '@/services/purchases';
 import { useApp } from './app-context';
+import { SubscriptionContext } from './contexts';
 import { createSubscriptionStore, subscriptionAllowsAccess, subscriptionDestination,
   type SubscriptionDestination, type SubscriptionState } from './subscription-store';
 
-type SubscriptionContextValue = SubscriptionState & {
+export type SubscriptionContextValue = SubscriptionState & {
   enabled: boolean;
   hasAccess: boolean;
   destination: SubscriptionDestination;
@@ -17,7 +18,6 @@ type SubscriptionContextValue = SubscriptionState & {
   restore: () => Promise<void>;
   manage: () => Promise<void>;
 };
-const Context = createContext<SubscriptionContextValue | null>(null);
 
 export function SubscriptionProvider({ children }: { children: ReactNode }) {
   const { authSession, hydrated, clearProtectedData } = useApp();
@@ -60,11 +60,11 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     rememberDestination: preferred => { setDestination({ owner: userId, value: preferred }); },
     refresh: () => store.refresh(), purchase: store.purchase, restore: store.restore, manage: store.manage,
   }), [destination, state, store, userId]);
-  return <Context.Provider value={value}>{children}</Context.Provider>;
+  return <SubscriptionContext.Provider value={value}>{children}</SubscriptionContext.Provider>;
 }
 
 export function useSubscription() {
-  const value = useContext(Context);
+  const value = useContext(SubscriptionContext);
   if (!value) throw new Error('useSubscription must be used inside SubscriptionProvider.');
   return value;
 }

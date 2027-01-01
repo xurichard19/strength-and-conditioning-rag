@@ -79,20 +79,19 @@ export function ConversationSidebar({ onClose, onSelect }: { onClose: () => void
       <SafeAreaView style={[styles.sidebar, { backgroundColor: colors.background, borderColor: colors.separator }]}>
         <View style={[styles.flex, refreshing && styles.refreshing]}>
         <View style={styles.sidebarHeader}>
-          <View style={styles.sidebarHeaderCopy}><AppText tone="tint" weight="medium" style={styles.eyebrow}>ARCEL / CHAT</AppText><AppText style={styles.sidebarTitle}>Conversations</AppText></View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close conversations" onPress={onClose} style={[styles.close, { backgroundColor: colors.fill }]}><X color={colors.text} size={19} /></Pressable>
+          <AppText accessibilityRole="header" weight="medium" style={styles.sidebarTitle}>Conversations</AppText>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close conversations" onPress={onClose} style={styles.close}><X color={colors.text} size={20} /></Pressable>
         </View>
         <Pressable accessibilityRole="button" onPress={() => onSelect()} style={({ pressed }) => [styles.newChat, { backgroundColor: colors.tintSoft }, pressed && styles.pressed]}>
           <SquarePen color={colors.tintText} size={18} strokeWidth={1.7} /><AppText tone="tint" weight="medium" style={styles.newChatLabel}>New chat</AppText>
         </Pressable>
-        <AppText tone="secondary" weight="medium" style={[styles.eyebrow, styles.historyLabel]}>HISTORY</AppText>
         <FlatList data={conversations} keyExtractor={item => item.id}
           style={styles.flex}
           contentContainerStyle={{ flexGrow: 1 }} alwaysBounceVertical
           accessibilityState={{ busy: conversationsLoading || refreshing }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh}
             tintColor={colors.tint} colors={[colors.tint]} progressBackgroundColor={colors.card} />}
-          renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: item.id === activeConversationId }} onPress={() => onSelect(item.id, item.title)} style={({ pressed }) => [styles.conversation, { borderColor: colors.separator }, (pressed || item.id === activeConversationId) && { backgroundColor: colors.fill }]}>
+          renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: item.id === activeConversationId }} onPress={() => onSelect(item.id, item.title)} style={({ pressed }) => [styles.conversation, (pressed || item.id === activeConversationId) && { backgroundColor: colors.fill }]}>
             <AppText weight={item.id === activeConversationId ? 'medium' : 'regular'} style={styles.conversationTitle}>{item.title}</AppText>
             {item.id === activeConversationId ? <View style={[styles.activeDot, { backgroundColor: colors.tint }]} /> : null}
           </Pressable>}
@@ -120,18 +119,15 @@ const styles = StyleSheet.create({
   confirmation: { fontSize: 15, lineHeight: 23, marginBottom: 8 },
   nameInput: { fontFamily: fonts.regular, fontSize: 15, padding: 16, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth },
   sidebarOverlay: { flex: 1, flexDirection: 'row' },
-  sidebar: { width: '88%', maxWidth: 380, paddingHorizontal: 24, paddingBottom: 20, borderRightWidth: StyleSheet.hairlineWidth },
-  sidebarHeader: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingVertical: 28 },
-  sidebarHeaderCopy: { flex: 1, gap: 9 },
-  eyebrow: { fontSize: 10, lineHeight: 14, letterSpacing: 1.5 },
-  sidebarTitle: { fontSize: 26, lineHeight: 33, letterSpacing: -0.9 },
-  close: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  newChat: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 52, borderRadius: 26 },
+  sidebar: { width: '88%', maxWidth: 380, paddingHorizontal: 12, paddingBottom: 20, borderRightWidth: StyleSheet.hairlineWidth },
+  sidebarHeader: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingVertical: 12, paddingLeft: 8 },
+  sidebarTitle: { flex: 1, fontSize: 23, lineHeight: 30, letterSpacing: -0.7 },
+  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  newChat: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, borderRadius: 12, paddingHorizontal: 12, marginBottom: 12 },
   newChatLabel: { fontSize: 14, lineHeight: 20 },
-  historyLabel: { marginTop: 36, marginBottom: 16 },
-  conversation: { minHeight: 60, paddingVertical: 18, paddingHorizontal: 10, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 12, alignItems: 'center' },
+  conversation: { minHeight: 48, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12, flexDirection: 'row', gap: 12, alignItems: 'center' },
   conversationTitle: { flex: 1, fontSize: 14, lineHeight: 22 },
   activeDot: { width: 5, height: 5, borderRadius: 3 },
-  notice: { paddingVertical: 18 },
+  notice: { paddingVertical: 14, paddingHorizontal: 12 },
   noticeText: { fontSize: 13, lineHeight: 21 },
 });

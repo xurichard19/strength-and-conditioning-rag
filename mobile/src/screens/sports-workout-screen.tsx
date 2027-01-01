@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
-import { ArrowLeft, CheckCircle2 } from 'lucide-react-native';
+import { ArrowLeft, CalendarDays, CheckCircle2 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SelectionField } from '@/components/selection-field';
 import { AppText, Card, PrimaryButton } from '@/components/ui';
 import { fonts } from '@/design/tokens';
-import { calendarLabel } from '@/lib/calendar';
+import { calendarLabel, calendarTime } from '@/lib/calendar';
 import { errorMessage } from '@/lib/errors';
 import { durationOptions, intensityOptions, sportsWorkoutInput, sportOptions, startTimeOptions, validScheduledDate } from '@/lib/sports-workout';
 import { backendFor } from '@/services/api';
@@ -28,6 +28,7 @@ function SportsWorkoutForm({ date, userId }: { date: string; userId: string }) {
   const [duration, setDuration] = useState('60');
   const [intensity, setIntensity] = useState('moderate');
   const [notes, setNotes] = useState('');
+  const [editingNotes, setEditingNotes] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<SportsWorkout | null>(null);
@@ -53,26 +54,43 @@ function SportsWorkoutForm({ date, userId }: { date: string; userId: string }) {
     }
   };
 
-  if (saved) return <Card style={styles.success}>
-    <CheckCircle2 color={colors.success} size={32} />
-    <AppText style={styles.successTitle}>Sports workout saved</AppText>
-    <AppText tone="secondary">Saved to your calendar for {calendarLabel(saved.scheduled_date, { month: 'short', day: 'numeric' })}.</AppText>
-    <PrimaryButton onPress={close}>Back to calendar</PrimaryButton>
-  </Card>;
+  if (saved) {
+    const time = [calendarTime(saved.start_time), saved.planned_duration_minutes != null ? `${saved.planned_duration_minutes} min` : null]
+      .filter(Boolean).join(' · ');
+    return <View style={styles.success} accessibilityLiveRegion="polite">
+      <CheckCircle2 color={colors.success} size={36} strokeWidth={1.8} />
+      <AppText accessibilityRole="header" weight="medium" style={styles.title}>Sports workout saved</AppText>
+      <Card style={styles.receipt}>
+        <AppText weight="medium" style={styles.sport}>{sportOptions.find(option => option.value === saved.sport)?.label ?? saved.sport}</AppText>
+        <AppText tone="secondary" style={styles.detail}>{calendarLabel(saved.scheduled_date, { dateStyle: 'full' })}</AppText>
+        {time ? <AppText tone="secondary" style={styles.detail}>{time}</AppText> : null}
+      </Card>
+      <PrimaryButton onPress={close}>Done</PrimaryButton>
+    </View>;
+  }
 
   return <>
-    <AppText tone="secondary" style={styles.description}>Add a practice, game, or session you already have planned.</AppText>
+    <View style={styles.intro}>
+      <AppText accessibilityRole="header" weight="medium" style={styles.title}>Add sports workout</AppText>
+      <View style={styles.date}>
+        <CalendarDays color={colors.tintText} size={16} strokeWidth={1.8} />
+        <AppText tone="secondary" style={styles.detail}>{calendarLabel(date, { dateStyle: 'full' })}</AppText>
+      </View>
+    </View>
     <Card style={styles.fields}>
       <SelectionField label="Sport" value={sport} options={sportOptions} onChange={setSport} disabled={busy} />
       <SelectionField label="Start time" value={startTime} options={startTimeOptions} onChange={setStartTime} wheel disabled={busy} />
       <SelectionField label="Duration" value={duration} options={durationOptions} onChange={setDuration} wheel disabled={busy} />
       <SelectionField label="Intensity" value={intensity} options={intensityOptions} onChange={setIntensity} disabled={busy} last />
     </Card>
-    <AppText tone="secondary" style={styles.caption}>Start time uses your local timezone.</AppText>
-    <AppText weight="medium" style={styles.notesTitle}>Notes <AppText tone="secondary">(optional)</AppText></AppText>
-    <TextInput accessibilityLabel="Workout notes" placeholder="Anything useful to know about this session…" placeholderTextColor={colors.textTertiary}
-      value={notes} onChangeText={setNotes} editable={!busy} multiline maxLength={4000} textAlignVertical="top"
-      style={[styles.notes, { backgroundColor: colors.card, color: colors.text, borderColor: colors.controlBorder }]} />
+    <AppText tone="secondary" style={styles.caption}>Times are local.</AppText>
+    <View style={styles.notesGroup}>
+      <AppText weight="medium">Notes <AppText tone="secondary" style={styles.detail}>(optional)</AppText></AppText>
+      <TextInput accessibilityLabel="Workout notes" placeholder="Practice focus, drills or reminders" placeholderTextColor={colors.textTertiary}
+        value={notes} onChangeText={setNotes} editable={!busy} multiline maxLength={4000} textAlignVertical="top"
+        onFocus={() => setEditingNotes(true)} onBlur={() => setEditingNotes(false)}
+        style={[styles.notes, { backgroundColor: colors.card, color: colors.text, borderColor: editingNotes ? colors.tint : colors.separator }]} />
+    </View>
     {error ? <View accessibilityLiveRegion="polite" style={styles.error}>
       <AppText style={{ color: colors.danger }}>{error}</AppText>
       <AppText tone="secondary" style={styles.caption}>Try again with the same details. If you changed them, check your calendar first.</AppText>
@@ -89,14 +107,13 @@ export default function SportsWorkoutScreen() {
   return <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to calendar" onPress={close} style={styles.back}>
-          <ArrowLeft color={colors.text} size={22} /><AppText weight="medium">Calendar</AppText>
+        <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={close} style={({ pressed }) => [styles.back, pressed && { opacity: 0.6 }]}>
+          <ArrowLeft color={colors.textSecondary} size={19} strokeWidth={1.8} /><AppText tone="secondary" weight="medium" style={styles.detail}>Back</AppText>
         </Pressable>
-        <AppText tone="secondary" weight="medium" style={styles.eyebrow}>Your training</AppText>
-        <AppText style={styles.title}>Add sports workout</AppText>
-        {validDate ? <AppText tone="secondary" style={styles.date}>{calendarLabel(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</AppText> : null}
-        {!validDate || !userId ? <Card><AppText>{!validDate ? 'Select a day from the calendar to add a workout.' : 'Sign in to save a sports workout.'}</AppText></Card>
-          : <SportsWorkoutForm key={`${userId}:${date}`} date={date} userId={userId} />}
+        {!validDate || !userId ? <>
+          <AppText accessibilityRole="header" weight="medium" style={styles.title}>Add sports workout</AppText>
+          <Card><AppText>{!validDate ? 'Select a day from the calendar to add a workout.' : 'Sign in to save a sports workout.'}</AppText></Card>
+        </> : <SportsWorkoutForm key={`${userId}:${date}`} date={date} userId={userId} />}
       </ScrollView>
     </KeyboardAvoidingView>
   </SafeAreaView>;
@@ -104,18 +121,19 @@ export default function SportsWorkoutScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { paddingHorizontal: 22, paddingBottom: 40, gap: 14, width: '100%', maxWidth: 680, alignSelf: 'center' },
-  back: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', marginBottom: 8 },
-  eyebrow: { fontSize: 10, lineHeight: 16, letterSpacing: 1.4, textTransform: 'uppercase' },
-  title: { fontSize: 36, lineHeight: 42, letterSpacing: -1.1 },
-  date: { fontSize: 14, lineHeight: 20 },
-  description: { fontSize: 15, lineHeight: 23, marginTop: 4, marginBottom: 12 },
+  content: { paddingHorizontal: 20, paddingBottom: 88, gap: 12, width: '100%', maxWidth: 680, alignSelf: 'center' },
+  back: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
+  intro: { gap: 8, marginBottom: 8 },
+  title: { fontSize: 32, lineHeight: 38, letterSpacing: -1.1 },
+  date: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  detail: { flexShrink: 1, fontSize: 14, lineHeight: 20 },
   fields: { paddingVertical: 0 },
-  caption: { fontSize: 12, lineHeight: 18 },
-  notesTitle: { marginTop: 16 },
-  notes: { minHeight: 140, padding: 18, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, fontFamily: fonts.regular, fontSize: 15, lineHeight: 23 },
+  caption: { fontSize: 13, lineHeight: 18 },
+  notesGroup: { gap: 8, marginTop: 4 },
+  notes: { minHeight: 96, padding: 16, borderRadius: 16, borderWidth: 1, fontFamily: fonts.regular, fontSize: 15, lineHeight: 22 },
   save: { marginTop: 8 },
   error: { gap: 6 },
-  success: { gap: 20, marginTop: 20, padding: 22 },
-  successTitle: { fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
+  success: { gap: 16, marginTop: 12 },
+  receipt: { gap: 4 },
+  sport: { fontSize: 19, lineHeight: 25, letterSpacing: -0.4 },
 });

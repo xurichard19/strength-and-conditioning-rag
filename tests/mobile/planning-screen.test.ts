@@ -139,7 +139,7 @@ test('first-plan states stay in Plans and terminal failures offer retry without 
 
 test('overview uses saved weeks and counts, distinguishes missing summary and expired coverage', async () => {
   const f = fixture({ schedule, calendar }); await f.flush();
-  assert.equal(f.screen().props.title, 'Your plan'); assert.match(f.text(), /3 weeks · refreshes weekly/);
+  assert.equal(f.screen().props.title, 'Your plan'); assert.equal(f.screen().props.subtitle, '3 weeks · refreshes weekly');
   assert.match(f.text(), /Oct 18 – Oct 24/); assert.match(f.text(), /1 training session · 1 sports session/);
   assert.match(f.text(), /Boxing on your schedule/); assert.match(f.text(), /Next refresh/);
   f.click('Plan week 2'); await f.flush();
@@ -152,6 +152,15 @@ test('overview uses saved weeks and counts, distinguishes missing summary and ex
   assert.doesNotMatch(f.text(), /0 training sessions/);
   f.state.schedule = { ...schedule, horizon_end: '2026-10-17', next_refresh_at: '2026-10-18T12:00:00Z' }; f.render();
   assert.match(f.text(), /PAST COVERAGE/); assert.match(f.text(), /Refresh due/);
+});
+
+test('the plan opens to the current week and keeps a manual week selection across data refreshes', async () => {
+  const f = fixture({ schedule, calendar, checkedAt: new Date(2026, 9, 29, 12).getTime() });
+  await f.flush();
+  assert.match(f.text(), /Oct 25 – Oct 31/);
+  f.click('Plan week 3'); await f.flush();
+  f.state.checkedAt = new Date(2026, 9, 30, 12).getTime(); f.render();
+  assert.match(f.text(), /Nov 1 – Nov 7/);
 });
 
 test('overview and timeline expose real job and history status, filtering and pagination', async () => {

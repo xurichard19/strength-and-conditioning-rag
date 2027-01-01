@@ -98,7 +98,6 @@ function fixture(sessions: TestModule[] = [], state: TestModule = {}, today = '2
     '@/components/calendar-day-actions': { CalendarDayActions: 'day-actions' },
     '@/components/sports-workout-details': { SportsWorkoutDetails: 'sport-details' },
     '@/components/workout-details': { WorkoutDetails: 'workout-details' },
-    '@/data/mock': { milestones: [{ text: 'First time squatting 60 kg', when: '12 Aug' }] },
     '@/lib/calendar': calendar,
     '@/lib/dates': { todayIso: () => today, isToday: date => date === today, formatDay: date => calendar.calendarLabel(date, { weekday: 'short' }) },
     '@/state/app-context': { useApp: () => ({ sessions, colors, authSession: owner ? { user: { id: owner } } : null, block: { week: 3, of: 8, name: 'Strength' }, refreshPreview: refresh }) },
@@ -138,6 +137,11 @@ test('Today never labels initial generation or a failed status read as a rest da
   assert.match(f.text(), /Checking your plan/); assert.doesNotMatch(f.text(), /No workout today/);
   state.initialPlan = { schedule: null, loading: false, error: 'Could not check your plan.' };
   assert.match(f.text(), /Could not check your plan/); assert.doesNotMatch(f.text(), /No workout today/);
+  assert.doesNotMatch(f.text(), /No training plan yet/);
+  state.initialPlan = { schedule: null, loading: false };
+  assert.match(f.text(), /No training plan yet/); assert.doesNotMatch(f.text(), /No workout today/);
+  nodes(f.render()).find(node => node.props.children === 'Review training preferences')!.props.onPress();
+  assert.deepEqual(f.routes, ['/onboarding?edit=1']);
   for (const status of ['queued', 'running', 'deferred', 'failed']) {
     state.initialPlan = { schedule: { initial_plan_status: status, initial_plan_job: { id: 'job' } } };
     assert.doesNotMatch(f.text(), /No workout today/);
@@ -160,11 +164,16 @@ test('Today features only planned workouts and opens real details for every work
   ], sports_workouts: [sports('boxing', '2026-01-31'), sports('deleted', '2026-01-31', { status: 'cancelled' })] }).entries;
   const screen = fixture(entries, {}, '2026-01-31', 'today');
   assert.equal(screen.render().props.preview, false);
-  assert.deepEqual(screen.ranges.at(-1), ['2026-01-31', '2026-01-31']);
+  assert.deepEqual(screen.ranges.at(-1), ['2026-01-31', '2026-02-06']);
   assert.equal(nodes(screen.render()).filter(node => node.type === 'primary').length, 1);
   assert.match(screen.text(), /Squat/);
-  assert.doesNotMatch(screen.text(), /Tomorrow|Old plan|deleted|Move|No workout today|training preview|Ease this week/);
-  assert.match(screen.text(), /Recent progress.*First time squatting 60 kg.*A milestone from .*12 Aug/);
+  assert.doesNotMatch(screen.text(), /Old plan|deleted|Move|No workout today|training preview|Ease this week|First time squatting/);
+  assert.match(screen.text(), /1 × 8/);
+  assert.match(screen.text(), /Up next.*Tomorrow/);
+  assert.equal(screen.find('View Tomorrow workout'), undefined);
+  screen.click('View Tomorrow on Sun, Feb 1');
+  assert.equal(screen.details()?.props.session.title, 'Tomorrow');
+  screen.details()!.props.onClose();
   screen.click('View Strength workout');
   assert.equal(screen.details()?.type, 'workout-details');
   assert.equal(screen.details()?.props.session.exercises[0].prescriptions[0], 'Set 1 · 8 reps');
@@ -197,6 +206,36 @@ test('Today distinguishes rest days from loading and failed reads and keeps pull
   }
 });
 
+test('Today shows two upcoming sessions on rest days and adds sports on the current local date', () => {
+  const entries = calendar.calendarSnapshot({ revision: 2, workouts: [
+    workout('Strength', '2026-02-02'), workout('Recovery', '2026-02-03'),
+    workout('Past', '2026-01-30'), workout('Skipped', '2026-02-01', { status: 'skipped' }),
+  ], sports_workouts: [sports('boxing', '2026-02-01')] }).entries;
+  const screen = fixture(entries, {}, '2026-01-31', 'today');
+  assert.match(screen.text(), /No workout today.*Up next.*Boxing.*Strength/);
+  assert.doesNotMatch(screen.text(), /Recovery|Past|Skipped/);
+  screen.click('View Boxing on Sun, Feb 1');
+  assert.equal(screen.details()?.type, 'sport-details');
+  screen.midnight('2026-02-01');
+  assert.equal(screen.details(), undefined, 'a future session becoming today must not leave the previous sheet open');
+  screen.render().props.headerAction.props.onPress();
+  assert.deepEqual(plain(screen.routes), [{ pathname: '/sports-workout', params: { date: '2026-02-01' } }]);
+  screen.unmount();
+});
+
+test('Today limits the exercise preview and opens all targets in the workout sheet', () => {
+  const exercises = Array.from({ length: 6 }, (_, index) => ({
+    id: String(index), name: `Exercise ${index + 1}`, reps_per_side: true, sets: [{ planned_reps: 6 }, { planned_reps: 6 }],
+  }));
+  const entries = calendar.calendarSnapshot({ ...empty(), workouts: [workout('Strength', '2026-01-31', { exercises })] }).entries;
+  const screen = fixture(entries, {}, '2026-01-31', 'today');
+  assert.match(screen.text(), /Exercise 4.*2 × 6 \/ side/);
+  assert.doesNotMatch(screen.text(), /Exercise 5/);
+  screen.click('View Strength workout');
+  assert.equal(screen.details()?.props.session.exercises.length, 6);
+  screen.unmount();
+});
+
 test('Today updates at midnight/resume and open details track saved changes, deletions and account switches', () => {
   const entries = calendar.calendarSnapshot({ ...empty(), workouts: [workout('Today', '2026-01-31'), workout('Next day', '2026-02-01')] }).entries;
   const screen = fixture(entries, {}, '2026-01-31', 'today');
@@ -205,11 +244,11 @@ test('Today updates at midnight/resume and open details track saved changes, del
   assert.equal(screen.details()?.props.session.title, 'Updated');
   screen.midnight('2026-02-01');
   assert.match(screen.text(), /Next day/); assert.equal(screen.details(), undefined);
-  assert.deepEqual(screen.ranges.at(-1), ['2026-02-01', '2026-02-01']);
+  assert.deepEqual(screen.ranges.at(-1), ['2026-02-01', '2026-02-07']);
   screen.click('View Next day workout'); screen.setOwner('other'); assert.equal(screen.details(), undefined);
   screen.setOwner('owner'); screen.setEntries([]); assert.equal(screen.details(), undefined);
   screen.resume('2026-02-03'); screen.render();
-  assert.deepEqual(screen.ranges.at(-1), ['2026-02-03', '2026-02-03']);
+  assert.deepEqual(screen.ranges.at(-1), ['2026-02-03', '2026-02-09']);
   assert.equal(screen.timerCount, 1); assert.equal(screen.listenerCount, 1);
   screen.unmount(); assert.equal(screen.timerCount, 0); assert.equal(screen.listenerCount, 0);
 });
@@ -392,7 +431,7 @@ test('calendar combines both types and retains prescriptions without set results
   assert.equal(result.revision, 3);
   assert.deepEqual(plain(result.entries.map(row => row.id)), ['early', 'lift', 'late']);
   assert.deepEqual(plain(result.entries[1].exercises), [
-    { id: 'exercise', name: 'Squat', notes: null, prescriptions: ['Set 1 · 5 reps'] },
+    { id: 'exercise', name: 'Squat', notes: null, prescriptions: ['Set 1 · 5 reps'], targetSummary: '1 × 5' },
   ]);
   assert.doesNotMatch(JSON.stringify(result), /actual_reps|Private result|result_notes/);
   assert.equal('minutes' in result.entries[1], false);
@@ -419,6 +458,7 @@ test('calendar prescriptions preserve units, per-side reps, variable sets and ex
   assert.deepEqual(plain(result[2].prescriptions), ['Set 1 · 2 km · 10 min 5s']);
   assert.deepEqual(plain(result[3].prescriptions), ['Set 1 · 45s', 'Set 2 · 1 min']);
   assert.deepEqual(plain(result[4].prescriptions), []);
+  assert.deepEqual(Array.from(result, item => item.targetSummary), ['4 sets', '1 set', '1 × 10 min 5s', '2 sets', undefined]);
 });
 
 test('workout cards stay compact while details retain every cached exercise and prescription', () => {

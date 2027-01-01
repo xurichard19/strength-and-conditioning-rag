@@ -672,6 +672,7 @@ function providerFixture(apiOverrides: Record<string, (...args: TestValue[]) => 
       supabase: { auth: { onAuthStateChange: fn => (authListener = fn, { data: { subscription: { unsubscribe() {} } } }) } },
     },
   };
+  modules['./contexts'] = load('state/contexts.ts', modules);
   modules['./use-preview-training'] = load('state/use-preview-training.ts', modules);
   const provider = load('state/app-context.tsx', modules, {
     setTimeout: (callback: () => void, delay: number) => { const id = ++timerId; timers.set(id, { at: now + delay, callback }); return id; },
@@ -1630,7 +1631,10 @@ test('You refreshes account data, Today and Calendar refresh ranges, Progress re
         '@/components/sports-workout-details': { SportsWorkoutDetails: 'sport-details' },
         '@/components/workout-details': { WorkoutDetails: 'workout-details' },
         '@/components/policy-links': { PolicyLinks: 'policy-links' },
-        '@/data/mock': { milestones: [{ text: 'Preview' }], consistency: [], rememberedNotes: [] },
+        '@/data/mock': { milestones: [{ text: 'Preview' }], consistency: [] },
+        '@/design/tokens': load('design/tokens.ts'),
+        '@/lib/onboarding': { TRAINING_DAYS: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+          onboardingDraft: () => ({ sport: '', sportGoal: '', trainingDays: profile.trainingDays, notes: [] }) },
         '@/lib/dates': { isToday: () => true, todayIso: () => '2026-09-15' },
         '@/lib/calendar': load('lib/calendar.ts'), '@/state/app-context': { useApp: () => value },
         '@/state/use-calendar-range': { useCalendarRange: () => ({ data: { entries: [] }, loading: false, error: null, refresh: refreshCalendar }) },

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppText, PrimaryButton } from '@/components/ui';
+import { AppText, ArcelBrand, PrimaryButton } from '@/components/ui';
 import { fonts, radius } from '@/design/tokens';
 import { useApp } from '@/state/app-context';
 
@@ -63,8 +63,8 @@ export default function ResetPasswordScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-          <AppText weight="medium" style={styles.brand}>Arcel</AppText>
-          <AppText style={styles.title}>{saved ? 'Password updated' : 'Choose a new password'}</AppText>
+          <ArcelBrand />
+          <AppText weight="medium" accessibilityRole="header" style={styles.title}>{saved ? 'Password updated' : 'Choose a new password'}</AppText>
           <AppText tone="secondary" style={styles.copy}>{saved ? 'Sign out to finish resetting your password.' : "Use something unique that you don't use for another account."}</AppText>
           <View style={styles.card}>
             {!saved ? <>
@@ -97,12 +97,12 @@ function PasswordField({ label, value, onChange, visible, onToggle }: { label: s
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 36 },
-  brand: { fontSize: 15, lineHeight: 20, letterSpacing: 3, textTransform: 'uppercase' },
-  title: { marginTop: 44, fontSize: 38, lineHeight: 43, letterSpacing: -1.5 }, copy: { marginTop: 12, marginBottom: 30, fontSize: 15, lineHeight: 24 },
-  card: { gap: 22 }, label: { fontSize: 12, marginBottom: 9, marginLeft: 2 },
-  inputShell: { minHeight: 56, borderRadius: radius.panel, borderWidth: StyleSheet.hairlineWidth, paddingLeft: 13, flexDirection: 'row', alignItems: 'center', gap: 9 },
-  input: { flex: 1, height: 55, fontFamily: fonts.regular, fontSize: 15 }, eyeButton: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
+  content: { flexGrow: 1, width: '100%', maxWidth: 460, alignSelf: 'center', justifyContent: 'center', padding: 24 },
+  title: { marginTop: 26, fontSize: 30, lineHeight: 36, letterSpacing: -1 },
+  copy: { marginTop: 6, marginBottom: 24, fontSize: 15, lineHeight: 22 },
+  card: { gap: 16 }, label: { fontSize: 13, lineHeight: 18, marginBottom: 6 },
+  inputShell: { minHeight: 52, borderRadius: radius.button, borderWidth: StyleSheet.hairlineWidth, paddingLeft: 13, flexDirection: 'row', alignItems: 'center', gap: 9 },
+  input: { flex: 1, minHeight: 50, fontFamily: fonts.regular, fontSize: 16 }, eyeButton: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
   requirements: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }, requirement: { fontSize: 11, lineHeight: 16, marginRight: 8 },
   feedback: { borderRadius: 13, paddingHorizontal: 12, paddingVertical: 10 }, feedbackText: { fontSize: 12, lineHeight: 17 },
 });

@@ -8,8 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BalanceSlider } from '@/components/balance-slider';
 import { DurationWheel } from '@/components/duration-wheel';
-import { AppText, Card, PrimaryButton, SecondaryButton } from '@/components/ui';
-import { fonts, radius, shadow } from '@/design/tokens';
+import { AppText, ArcelBrand, Card, PrimaryButton, SecondaryButton } from '@/components/ui';
+import { fonts, radius } from '@/design/tokens';
 import {
   BALANCE_LABELS, onboardingDraft, onboardingSubmission, QUESTION_IDS, questionError,
   SPORTS, TRAINING_DAYS, VENUE_LABELS, type OnboardingDraft, type QuestionId, type Venue,
@@ -108,18 +108,18 @@ function OnboardingFlow() {
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.topbar}>
-          <View style={styles.topSpacer} />
-          <View accessibilityRole="progressbar" accessibilityLabel={reviewing ? 'Review your answers' : `Question ${step} of ${QUESTION_IDS.length}`}
+          <View accessible accessibilityRole="progressbar" accessibilityLabel={reviewing ? 'Review your answers' : `Question ${step} of ${QUESTION_IDS.length}`}
             accessibilityValue={{ min: 0, max: QUESTION_IDS.length, now: Math.min(step, QUESTION_IDS.length) }}
-            style={[styles.progress, { backgroundColor: colors.fillStrong }]}>
-            <View style={[styles.progressFill, { backgroundColor: colors.tint, width: `${Math.min(step, QUESTION_IDS.length) / QUESTION_IDS.length * 100}%` }]} />
+            style={styles.progress}>
+            <AppText weight="medium" tone="secondary" style={styles.counter}>{reviewing ? 'Review' : `${step} / ${QUESTION_IDS.length}`}</AppText>
+            {QUESTION_IDS.map((id, index) => <View key={id} style={[styles.segment, { backgroundColor: index < step ? colors.tint : colors.fillStrong }]} />)}
           </View>
           {editing ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Close onboarding without saving" disabled={saving}
               onPress={() => router.replace('/(tabs)/you')} style={styles.close}>
               <X color={colors.textSecondary} size={21} />
             </Pressable>
-          ) : <View style={styles.topSpacer} />}
+          ) : null}
         </View>
         <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
           <Animated.View key={step} entering={(direction > 0 ? FadeInRight : FadeInLeft).duration(220).reduceMotion(ReduceMotion.System)} style={styles.stage}>
@@ -140,8 +140,8 @@ function OnboardingFlow() {
             <Pressable accessibilityRole="button" onPress={() => move(step - 1)} style={styles.navLink}>
               <ChevronLeft color={colors.textSecondary} size={19} /><AppText tone="secondary" weight="medium">Back</AppText>
             </Pressable>
-            <Pressable accessibilityRole="button" onPress={next} style={styles.navLink}>
-              <AppText tone="tint" weight="semibold">{question === 'notes' ? 'Review answers' : 'Next'}</AppText><ChevronRight color={colors.tintText} size={19} />
+            <Pressable accessibilityRole="button" onPress={next} style={({ pressed }) => [styles.navLink, styles.next, { backgroundColor: colors.strong }, pressed && styles.pressed]}>
+              <AppText tone="inverse" weight="medium" style={styles.nextLabel}>{question === 'notes' ? 'Review answers' : 'Next'}</AppText><ChevronRight color={colors.strongText} size={18} />
             </Pressable>
           </View>
         )}
@@ -154,36 +154,36 @@ function WelcomeStep({ editing, onStart }: { editing: boolean; onStart: () => vo
   const { colors } = useApp();
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
-      <View style={styles.welcomeBrand}><AppText weight="medium" style={styles.brand}>Arcel</AppText></View>
+      <View style={styles.welcomeBrand}><ArcelBrand /></View>
       <ScrollView contentContainerStyle={styles.welcome}>
-        <AppText accessibilityRole="header" style={styles.welcomeTitle}>{editing ? 'Make room for\nwhat’s changed.' : 'Your sport.\nYour week.'}</AppText>
+        <AppText accessibilityRole="header" weight="medium" style={styles.welcomeTitle}>{editing ? 'What’s changed?' : 'Your sport.\nYour week.'}</AppText>
         <AppText tone="secondary" style={styles.welcomeCopy}>{editing
-          ? 'Update your sport, your schedule, and what you want to work toward. Your current answers stay saved until you finish.'
-          : 'Tell us what you play and what fits your life. We’ll keep that context close as you train.'}</AppText>
+          ? 'Review your training preferences. Your current answers stay in place until you save changes.'
+          : 'Tell us when you train and what you’re working toward. Arcel will build your first three weeks around your schedule.'}</AppText>
       </ScrollView>
       <View style={styles.welcomeFooter}>
         <PrimaryButton onPress={onStart}>{editing ? 'Update my answers' : 'Let’s get started'}</PrimaryButton>
         {editing ? <SecondaryButton onPress={() => router.replace('/(tabs)/you')}>Keep my current answers</SecondaryButton>
-          : <AppText tone="secondary" style={styles.footerNote}>8 short questions · change your answers anytime</AppText>}
+          : <AppText tone="secondary" style={styles.footerNote}>{QUESTION_IDS.length} questions · Edit your answers anytime</AppText>}
       </View>
     </SafeAreaView>
   );
 }
 
 function Heading({ children }: { children: ReactNode }) {
-  return <AppText accessibilityRole="header" style={styles.title}>{children}</AppText>;
+  return <AppText accessibilityRole="header" weight="medium" style={styles.title}>{children}</AppText>;
 }
 
 function ChoiceTile({ label, selected, onPress, multi = false, compact = false }: {
   label: string; selected: boolean; onPress: () => void; multi?: boolean; compact?: boolean;
 }) {
-  const { colors, colorScheme } = useApp();
-  const foreground = selected ? colorScheme === 'dark' ? colors.background : colors.white : colors.text;
+  const { colors } = useApp();
+  const foreground = selected ? colors.tintText : colors.text;
   return (
     <Pressable accessibilityRole={multi ? 'checkbox' : 'radio'} accessibilityLabel={label}
       accessibilityState={{ checked: selected }} aria-checked={selected} onPress={() => { selectionFeedback(); onPress(); }}
       style={({ pressed }) => [styles.tile, compact && styles.dayTile, {
-        backgroundColor: selected ? colors.tint : colors.card, borderColor: selected ? colors.tint : colors.controlBorder,
+        backgroundColor: selected ? colors.tintSoft : colors.card, borderColor: selected ? colors.tint : colors.separator,
       }, pressed && styles.pressed]}>
       <AppText weight={selected ? 'semibold' : 'medium'} style={[styles.tileText, compact && styles.dayText, { color: foreground }]}>{label}</AppText>
       {selected ? <Check color={foreground} size={compact ? 12 : 16} strokeWidth={2.5} style={compact ? styles.dayCheck : styles.check} /> : null}
@@ -214,10 +214,10 @@ function Question({ id, draft, update, note, setNote }: QuestionProps) {
       <TextInput accessibilityLabel="Goals for your sport" value={draft.sportGoal} onChangeText={sportGoal => update({ sportGoal })}
         multiline placeholder="Make the starting team, get faster off the line, last the whole game…"
         placeholderTextColor={colors.textTertiary} style={[inputStyle, styles.textarea]} />
-      <AppText tone="secondary" style={styles.hint}>Optional — it’s okay to figure this out as you go.</AppText>
+      <AppText tone="secondary" style={styles.hint}>Optional. You can add a goal later.</AppText>
     </>;
     case 'balance': return <>
-      <Heading>Around your sport, what should the week lean toward?</Heading>
+      <Heading>How should we balance lifting and cardio?</Heading>
       <View style={styles.wide}>
         <View style={styles.sliderLabels}><AppText tone="secondary">Lifting</AppText><AppText tone="secondary">Cardio</AppText></View>
         <BalanceSlider balance={draft.balance} onChange={balance => { if (balance !== draft.balance) { selectionFeedback(); update({ balance }); } }} />
@@ -264,7 +264,7 @@ function NotesStep({ draft, update, note, setNote }: Pick<QuestionProps, 'draft'
     <Heading>Anything else I should know?</Heading>
     {!draft.notes.length ? <View style={[styles.choices, styles.wide]}>{NOTE_PROMPTS.map(prompt => (
       <Pressable key={prompt} accessibilityRole="button" onPress={() => add(prompt, false)}
-        style={({ pressed }) => [styles.tile, { backgroundColor: colors.card, borderColor: colors.controlBorder }, pressed && styles.pressed]}>
+        style={({ pressed }) => [styles.tile, { backgroundColor: colors.card, borderColor: colors.separator }, pressed && styles.pressed]}>
         <AppText style={styles.promptText}>{prompt}</AppText>
       </Pressable>
     ))}</View> : (
@@ -300,8 +300,8 @@ function ReviewStep({ draft }: { draft: OnboardingDraft }) {
   const days = TRAINING_DAYS.filter(day => draft.trainingDays.includes(day));
   return <>
     <View style={[styles.reviewIcon, { backgroundColor: colors.tintSoft }]}><ShieldCheck color={colors.tintText} size={26} strokeWidth={1.5} /></View>
-    <Heading>A little more you.</Heading>
-    <AppText tone="secondary" style={styles.reviewCopy}>Your sport, your goals, and the time you have. Save these answers so Arcel has your context when you chat.</AppText>
+    <Heading>Review your training setup</Heading>
+    <AppText tone="secondary" style={styles.reviewCopy}>Arcel uses these answers to plan your workouts.</AppText>
     <Card style={styles.summary}>
       <Summary label="Sport" value={draft.sport} />
       {draft.sportGoal.trim() ? <Summary label="This season" value={draft.sportGoal.trim()} /> : null}
@@ -311,7 +311,7 @@ function ReviewStep({ draft }: { draft: OnboardingDraft }) {
       <Summary label="Recent lifting" value={`${draft.lifts14 === 6 ? '6+' : draft.lifts14} sessions in 2 weeks`} />
       {draft.notes.length ? <Summary label="Your notes" value={draft.notes.join('\n\n')} /> : null}
     </Card>
-    <AppText tone="secondary" style={styles.hint}>You can update these anytime in You → Settings.</AppText>
+    <AppText tone="secondary" style={styles.hint}>To change your answers later, open You and tap Training preferences.</AppText>
   </>;
 }
 
@@ -322,19 +322,19 @@ function Summary({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  topbar: { width: '100%', maxWidth: 600, alignSelf: 'center', minHeight: 60, paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  topSpacer: { width: 44 },
+  topbar: { width: '100%', maxWidth: 460, alignSelf: 'center', minHeight: 60, paddingHorizontal: 20, flexDirection: 'row', gap: 12, alignItems: 'center' },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  progress: { width: 120, height: 4, borderRadius: 2, overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: 2 },
+  progress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  segment: { flex: 1, height: 4, borderRadius: 2 },
+  counter: { marginRight: 8, fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
   content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 28 },
   stage: { width: '100%', maxWidth: 420, alignSelf: 'center' },
-  title: { fontSize: 30, lineHeight: 37, letterSpacing: -0.9, textAlign: 'center', marginBottom: 32 },
+  title: { fontSize: 28, lineHeight: 34, letterSpacing: -0.8, textAlign: 'center', marginBottom: 24 },
   choices: { width: '100%', maxWidth: 300, alignSelf: 'center', gap: 10 },
   wide: { width: '100%', maxWidth: 340, alignSelf: 'center' },
-  tile: { ...shadow, minHeight: 56, borderWidth: 1, borderRadius: radius.card, paddingVertical: 16, paddingHorizontal: 32, justifyContent: 'center' },
+  tile: { minHeight: 52, borderWidth: 1, borderRadius: radius.button, paddingVertical: 12, paddingHorizontal: 32, justifyContent: 'center' },
   tileText: { fontSize: 16, lineHeight: 22, textAlign: 'center' },
-  check: { position: 'absolute', right: 12, top: 19 },
+  check: { position: 'absolute', right: 12 },
   pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
   days: { width: '100%', maxWidth: 340, alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4 },
   dayTile: { flex: 1, minWidth: 44, maxWidth: 48, minHeight: 66, paddingHorizontal: 1, paddingTop: 12, paddingBottom: 24, borderRadius: radius.segment },
@@ -347,12 +347,13 @@ const styles = StyleSheet.create({
   hint: { fontSize: 12, lineHeight: 19, textAlign: 'center', marginTop: 20, maxWidth: 340, alignSelf: 'center' },
   footer: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 18, width: '100%', maxWidth: 520, alignSelf: 'center' },
   navLink: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
+  next: { minWidth: 108, flexShrink: 1, justifyContent: 'center', borderRadius: radius.button, paddingHorizontal: 18, paddingVertical: 10 },
+  nextLabel: { flexShrink: 1, textAlign: 'center' },
   message: { fontSize: 14, lineHeight: 21, textAlign: 'center', marginTop: 20 },
-  welcomeBrand: { paddingHorizontal: 28, paddingTop: 28 },
-  brand: { fontSize: 14, lineHeight: 20, letterSpacing: 3, textTransform: 'uppercase' },
-  welcome: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 28, paddingVertical: 44, width: '100%', maxWidth: 460, alignSelf: 'center' },
-  welcomeTitle: { fontSize: 46, lineHeight: 52, letterSpacing: -1.7 },
-  welcomeCopy: { marginTop: 22, fontSize: 16, lineHeight: 26 },
+  welcomeBrand: { width: '100%', maxWidth: 460, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 24 },
+  welcome: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 24, paddingVertical: 40, width: '100%', maxWidth: 460, alignSelf: 'center' },
+  welcomeTitle: { fontSize: 42, lineHeight: 48, letterSpacing: -1.6 },
+  welcomeCopy: { marginTop: 16, fontSize: 16, lineHeight: 25 },
   welcomeFooter: { width: '100%', maxWidth: 460, alignSelf: 'center', paddingHorizontal: 24, paddingBottom: 24, gap: 14 },
   footerNote: { textAlign: 'center', fontSize: 12, lineHeight: 19 },
   promptText: { fontSize: 15, lineHeight: 22 },

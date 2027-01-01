@@ -197,11 +197,6 @@ export const milestones = [
   { text: 'First session back after a week off', when: '21 Jul' },
 ];
 
-export const rememberedNotes = [
-  { text: "Travel weeks are a write-off — don’t try to make them up, just restart lighter.", when: 'captured in June' },
-  { text: 'Left knee complains if split squats go above 20 kg.', when: 'captured in May' },
-];
-
 export const quickQuestions = [
   'How should I place intervals around heavy lower-body lifting?',
   'What is a sensible weekly strength volume for endurance athletes?',

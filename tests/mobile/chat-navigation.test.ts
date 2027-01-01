@@ -186,7 +186,7 @@ test('page headers omit the chat shortcut and reserve space for the floating tab
   const bottomPadding = (screen: TestValue) => Object.assign({}, ...nodes(screen)
     .find(node => node.type === 'scroll')!.props.contentContainerStyle.flat(Infinity).filter(Boolean)).paddingBottom;
   assert.equal(TabDockContext.defaultValue, false);
-  assert.equal(bottomPadding(tree), 138);
+  assert.equal(bottomPadding(tree), 182, 'last action clears the floating chat launcher and tab bar');
   docked = false;
   assert.equal(bottomPadding(Screen({ title: 'Workout', children: 'details' })), 40);
 });

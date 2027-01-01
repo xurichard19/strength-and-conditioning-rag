@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import { ArrowLeft, Cloud, CloudOff, LogOut } from 'lucide-react-native';
+import { ArrowLeft, Cloud, CloudOff, LogOut, RefreshCw } from 'lucide-react-native';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText, Card, PrimaryButton, SecondaryButton } from '@/components/ui';
@@ -12,30 +12,42 @@ import { useSubscription } from '@/state/subscription-context';
 import { subscriptionRecoveryMessage } from '@/state/subscription-store';
 import { PolicyLinks } from '@/components/policy-links';
 
+function RefreshButton({ label, refresh, disabled }: { label: string; refresh: () => Promise<void>; disabled?: boolean }) {
+  const { colors } = useApp();
+  const [pending, setPending] = useState(false);
+  const run = async () => {
+    setPending(true);
+    try { await refresh(); }
+    finally { setPending(false); }
+  };
+  return <Pressable accessibilityRole="button" accessibilityLabel={label}
+    accessibilityState={{ busy: pending, disabled: disabled || pending }} disabled={disabled || pending}
+    onPress={() => void run()} style={({ pressed }) => [styles.iconButton, (disabled || pressed) && styles.dimmed]}>
+    {pending ? <ActivityIndicator color={colors.tint} /> : <RefreshCw color={colors.tintText} size={18} strokeWidth={1.8} />}
+  </Pressable>;
+}
+
 function ConnectionStatus() {
-  const { colors, authSession } = useApp();
-  const connected = Boolean(authSession);
+  const { colors, authSession, refreshLiveData, accountError } = useApp();
+  const Icon = authSession ? Cloud : CloudOff;
   return (
-    <Card style={styles.statusCard}>
-      <View style={[styles.cloud, { borderColor: colors.separator }]}>{connected ? <Cloud color={colors.tint} size={23} strokeWidth={1.5} /> : <CloudOff color={colors.textSecondary} size={23} strokeWidth={1.5} />}</View>
-      <View style={styles.copy}><AppText weight="semibold">{connected ? 'Signed in' : 'Not signed in'}</AppText><AppText tone="secondary" style={styles.statusCopy}>{connected ? authSession?.user.email : 'Sign in to access your account.'}</AppText></View>
+    <Card>
+      <View style={styles.row}>
+        <Icon color={authSession ? colors.tintText : colors.textSecondary} size={22} strokeWidth={1.7} />
+        <View style={styles.copy}>
+          <AppText weight="medium">{authSession ? 'Signed in' : 'Not signed in'}</AppText>
+          <AppText tone="secondary" style={styles.statusCopy}>{authSession ? authSession.user.email : 'Sign in to access your account.'}</AppText>
+        </View>
+        {authSession ? <RefreshButton label="Refresh account" refresh={refreshLiveData} /> : null}
+      </View>
+      {accountError ? <AppText accessibilityRole="alert" style={[styles.infoCopy, { color: colors.danger }]}>{accountError}</AppText> : null}
     </Card>
   );
 }
 
 function BackendNotice() {
   if (liveApiConfigured) return null;
-  return <Card style={styles.info}><AppText weight="semibold">Backend connection is not configured</AppText><AppText tone="secondary" style={styles.infoCopy}>Add the three public environment values described in the mobile README. These values are required for authentication and chat.</AppText></Card>;
-}
-
-function SignedInActions() {
-  const { refreshLiveData, signOut } = useApp();
-  return (
-    <View style={styles.form}>
-      <PrimaryButton onPress={() => void refreshLiveData()}>Refresh account</PrimaryButton>
-      <SecondaryButton icon={LogOut} onPress={() => void signOut()}>Sign out</SecondaryButton>
-    </View>
-  );
+  return <Card><AppText weight="medium">Account services unavailable</AppText><AppText tone="secondary" style={styles.infoCopy}>This build needs the three public environment values listed in the mobile README to enable sign-in and chat.</AppText></Card>;
 }
 
 function SubscriptionActions() {
@@ -48,17 +60,19 @@ function SubscriptionActions() {
   const expiryLabel = subscription.hasAccess ? status?.will_renew ? 'Renews' : 'Access until'
     : status?.phase === 'trial' ? 'Trial ends' : status?.phase === 'grace' ? 'Paid period ended' : null;
   return <Card>
-    <AppText weight="semibold">Subscription</AppText>
+    <View style={[styles.row, styles.subscriptionHeader]}>
+      <AppText weight="medium" accessibilityRole="header" style={[styles.copy, styles.sectionTitle]}>Subscription</AppText>
+      <RefreshButton label="Refresh subscription" disabled={busy} refresh={subscription.refresh} />
+    </View>
     <AppText tone="secondary" style={styles.infoCopy}>{subscription.loading ? 'Checking subscription…'
       : subscription.hasAccess ? status?.enabled === false ? 'Subscription access is not required in this environment.'
         : 'Arcel Pro is active.' : recovery ?? 'No verified active subscription.'}</AppText>
     {expiry && expiryLabel ? <AppText tone="secondary" style={styles.infoCopy}>{expiryLabel} {expiry}</AppText> : null}
     {subscription.error || subscription.message && subscription.message !== recovery ? <AppText accessibilityRole="alert" style={styles.infoCopy}>{subscription.error ?? subscription.message}</AppText> : null}
     <View style={styles.form}>
-      <SecondaryButton disabled={busy} onPress={() => void subscription.refresh()}>Refresh subscription</SecondaryButton>
-      <SecondaryButton disabled={busy} loading={subscription.busy === 'restore'} onPress={() => void subscription.restore()}>Restore purchases</SecondaryButton>
       <PrimaryButton disabled={busy} loading={subscription.busy === 'manage'} onPress={() => void subscription.manage()}>Manage subscription</PrimaryButton>
       {!subscription.hasAccess && !recovery ? <SecondaryButton disabled={busy} onPress={() => router.replace('/paywall')}>View plans</SecondaryButton> : null}
+      <SecondaryButton disabled={busy} loading={subscription.busy === 'restore'} onPress={() => void subscription.restore()}>Restore purchases</SecondaryButton>
     </View>
   </Card>;
 }
@@ -78,7 +92,7 @@ function AccountForm() {
   const disabled = !liveApiConfigured || !email || password.length < 6;
   return (
     <View style={styles.form}>
-      <AppText weight="medium" style={styles.sectionTitle}>Connect when the backend is ready</AppText>
+      <AppText weight="medium" accessibilityRole="header" style={styles.sectionTitle}>Sign in to Arcel</AppText>
       <AppText weight="medium" style={styles.label}>Email</AppText>
       <TextInput accessibilityLabel="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} placeholder="Email" placeholderTextColor={colors.textTertiary} style={[styles.input, { color: colors.text, backgroundColor: colors.card, borderColor: colors.controlBorder }]} />
       <AppText weight="medium" style={styles.label}>Password</AppText>
@@ -91,7 +105,7 @@ function AccountForm() {
 }
 
 export default function AccountScreen() {
-  const { colors, authSession } = useApp();
+  const { colors, authSession, signOut } = useApp();
   const goBack = () => {
     if (router.canGoBack()) router.back();
     // Billing rechecks can remove protected routes from the stack. Reuse the entry guards.
@@ -101,13 +115,19 @@ export default function AccountScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={[styles.header, { borderBottomColor: colors.separator }]}><Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={goBack} style={styles.back}><ArrowLeft color={colors.text} size={21} strokeWidth={1.5} /></Pressable><AppText weight="medium" style={styles.headerLabel}>Your account</AppText><View style={styles.back} /></View>
+        <View style={styles.header}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={goBack}
+            style={({ pressed }) => [styles.iconButton, pressed && styles.dimmed]}>
+            <ArrowLeft color={colors.text} size={22} strokeWidth={1.7} />
+          </Pressable>
+          <AppText accessibilityRole="header" weight="medium" style={styles.headerLabel}>Account & sync</AppText>
+          <View style={styles.iconButton} />
+        </View>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.intro}><AppText style={styles.title}>Account & sync</AppText><AppText tone="secondary" style={styles.subtitle}>Manage your connection to Arcel.</AppText></View>
           <ConnectionStatus />
           <BackendNotice />
           {authSession ? <SubscriptionActions /> : null}
-          {authSession ? <SignedInActions /> : <AccountForm />}
+          {authSession ? <SecondaryButton icon={LogOut} onPress={() => void signOut()}>Sign out</SecondaryButton> : <AccountForm />}
           <PolicyLinks />
         </ScrollView>
       </KeyboardAvoidingView>
@@ -117,21 +137,18 @@ export default function AccountScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: { minHeight: 60, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
-  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  headerLabel: { flex: 1, textAlign: 'center', fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase' },
-  intro: { marginTop: 12, marginBottom: 18 },
-  title: { fontSize: 36, lineHeight: 42, letterSpacing: -1.2 },
-  subtitle: { marginTop: 12, fontSize: 14, lineHeight: 22 },
-  content: { padding: 24, gap: 16 },
-  statusCard: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  cloud: { width: 48, height: 48, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
-  copy: { flex: 1 },
-  statusCopy: { fontSize: 12, lineHeight: 18, marginTop: 5 },
-  info: { marginTop: 4 },
-  infoCopy: { fontSize: 13, lineHeight: 21, marginTop: 10 },
-  form: { gap: 12, marginTop: 16 },
-  sectionTitle: { fontSize: 22, lineHeight: 29, letterSpacing: -0.4, marginBottom: 10 },
+  header: { minHeight: 60, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center' },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  dimmed: { opacity: 0.5 },
+  headerLabel: { flex: 1, textAlign: 'center', fontSize: 18, lineHeight: 24, letterSpacing: -0.4 },
+  content: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 20, paddingVertical: 12, gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginRight: -10 },
+  subscriptionHeader: { marginVertical: -8 },
+  copy: { flex: 1, minWidth: 0 },
+  statusCopy: { fontSize: 13, lineHeight: 19, marginTop: 2 },
+  infoCopy: { fontSize: 14, lineHeight: 21, marginTop: 6 },
+  form: { gap: 10, marginTop: 16 },
+  sectionTitle: { fontSize: 18, lineHeight: 24, letterSpacing: -0.4 },
   label: { fontSize: 12, lineHeight: 17, marginTop: 8, marginLeft: 2 },
   input: { height: 56, borderRadius: radius.panel, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, fontFamily: fonts.regular, fontSize: 15 },
   message: { fontSize: 12, lineHeight: 18 },

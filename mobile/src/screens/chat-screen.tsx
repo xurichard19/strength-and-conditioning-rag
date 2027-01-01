@@ -12,7 +12,7 @@ import { ConversationActions, ConversationSidebar } from '@/components/conversat
 import { MarkdownText, markdownPlainText } from '@/components/markdown-text';
 import { MessageTextSelection, messageTextProps } from '@/components/message-text-selection';
 import { quickQuestions } from '@/data/mock';
-import { fonts } from '@/design/tokens';
+import { fonts, radius } from '@/design/tokens';
 import type { ChatMessage, ChatSource } from '@/domain/types';
 import { webUrl } from '@/lib/links';
 import { useApp } from '@/state/app-context';
@@ -46,23 +46,21 @@ function SourceRow({ source, index, onExcerpt }: { source: ChatSource; index: nu
   const title = sourceTitle(source, index);
   const preview = source.content?.trim().slice(0, 180).replace(/\s+/g, ' ');
   return (
-    <View style={[styles.sourceRow, { backgroundColor: colors.card, borderColor: colors.separator }]}>
-      <View style={[styles.sourceRowHeading, { backgroundColor: colors.tintSoft }]}>
+    <View style={[styles.sourceRow, { backgroundColor: colors.card }]}>
+      <View style={styles.sourceRowHeading}>
         <View style={styles.sourceKind}><Icon color={colors.tintText} size={16} strokeWidth={1.7} />
           <AppText tone="tint" numberOfLines={1} style={styles.sourceMeta}>{sourceMeta(source)}</AppText></View>
-        <AppText tone="tint" style={styles.sourceNumber}>{String(index + 1).padStart(2, '0')}</AppText>
+        <AppText tone="secondary" style={styles.sourceNumber}>{index + 1}</AppText>
       </View>
       <View style={styles.sourceRowBody}>
-        <AppText numberOfLines={3} style={styles.sourceTitle}>{title}</AppText>
-        {preview ? <View style={[styles.sourcePreviewWrap, { borderLeftColor: colors.tint }]}>
-          <AppText tone="secondary" numberOfLines={2} style={styles.sourcePreview}>{preview}</AppText>
-        </View> : null}
+        <AppText weight="medium" numberOfLines={3} style={styles.sourceTitle}>{title}</AppText>
+        {preview ? <AppText tone="secondary" numberOfLines={2} style={styles.sourcePreview}>{preview}</AppText> : null}
         <View style={styles.sourceRowActions}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Read excerpt from ${title}`} onPress={onExcerpt} style={({ pressed }) => [styles.sourceExcerptButton, styles.sourceReadButton, { backgroundColor: colors.tintSoft }, pressed && { opacity: 0.65 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Read excerpt from ${title}`} onPress={onExcerpt} style={({ pressed }) => [styles.sourceExcerptButton, styles.sourceReadButton, pressed && styles.pressed]}>
             <AppText tone="tint" weight="medium" style={styles.sourceActionText}>Read excerpt</AppText>
             <ChevronRight color={colors.tintText} size={15} />
           </Pressable>
-          {url ? <Pressable accessibilityRole="link" accessibilityLabel={`Open source: ${title}`} hitSlop={4} onPress={() => void Linking.openURL(url).catch(() => undefined)} style={[styles.sourceLink, styles.sourceOpenButton, { borderColor: colors.controlBorder, backgroundColor: colors.fill }]}>
+          {url ? <Pressable accessibilityRole="link" accessibilityLabel={`Open source: ${title}`} hitSlop={4} onPress={() => void Linking.openURL(url).catch(() => undefined)} style={[styles.sourceLink, styles.sourceOpenButton]}>
             <ArrowUpRight color={colors.tintText} size={18} strokeWidth={1.8} />
           </Pressable> : null}
         </View>
@@ -82,12 +80,12 @@ function SourceExcerpt({ source, index }: { source: ChatSource; index: number })
   const licenseUrl = webUrl(citationText(source.license_url));
   const Icon = source.source_type === 'research' ? BookOpen : Globe2;
   return <View style={styles.sourceExcerpt}>
-    <View style={[styles.sourceDocument, { backgroundColor: colors.card, borderColor: colors.separator }]}>
+    <View style={[styles.sourceDocument, { backgroundColor: colors.card }]}>
       <View style={styles.sourceDocumentHeading}>
-        <View style={[styles.sourceDocumentIcon, { backgroundColor: colors.tintSoft }]}><Icon color={colors.tintText} size={24} strokeWidth={1.5} /></View>
+        <Icon color={colors.tintText} size={18} strokeWidth={1.7} />
         <AppText tone="secondary" numberOfLines={2} style={styles.sourceDocumentMeta}>{sourceMeta(source)}</AppText>
       </View>
-      <AppText selectable style={styles.sourceExcerptTitle}>{sourceTitle(source, index)}</AppText>
+      <AppText selectable weight="medium" style={styles.sourceExcerptTitle}>{sourceTitle(source, index)}</AppText>
       {author ? <AppText selectable tone="secondary" style={styles.sourceOriginalLink}>{author}</AppText> : null}
       {publisher ? <AppText selectable tone="secondary" style={styles.sourceOriginalLink}>{publisher}</AppText> : null}
       {copyright ? <AppText selectable tone="secondary" style={styles.sourceOriginalLink}>{copyright}</AppText> : null}
@@ -102,8 +100,8 @@ function SourceExcerpt({ source, index }: { source: ChatSource; index: number })
         </Pressable>
       </> : null}
     </View>
-    <View style={[styles.sourcePassage, { backgroundColor: colors.tintSoft }]}>
-      <View style={styles.sourcePassageHeading}><Quote color={colors.tintText} size={24} strokeWidth={1.4} /><AppText tone="tint" style={styles.sourceEyebrow}>RETRIEVED PASSAGE{source.page ? ` · PAGE ${source.page}` : ''}</AppText></View>
+    <View style={styles.sourcePassage}>
+      <View style={styles.sourcePassageHeading}><Quote color={colors.tintText} size={17} strokeWidth={1.6} /><AppText tone="tint" weight="medium" style={styles.sourceEyebrow}>RETRIEVED PASSAGE{source.page ? ` · PAGE ${source.page}` : ''}</AppText></View>
       <AppText selectable style={styles.sourceExcerptText}>{source.content?.trim() || 'No excerpt is available for this source.'}</AppText>
     </View>
   </View>;
@@ -123,27 +121,23 @@ function MessageSources({ sources }: { sources: ChatSource[] }) {
         accessibilityRole="button"
         accessibilityLabel={`Open ${label}`}
         onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.sourceToggle, { borderColor: colors.controlBorder, backgroundColor: colors.card }, pressed && { opacity: 0.7 }]}>
-        <View style={[styles.sourceToggleIcon, { backgroundColor: colors.tintSoft }]}><BookOpen color={colors.tintText} size={20} strokeWidth={1.6} /></View>
-        <View style={styles.sourceToggleCopy}><AppText weight="medium" style={styles.sourceToggleText}>Sources</AppText>
-          <AppText tone="secondary" style={styles.sourceToggleHint}>{label} · View excerpts</AppText></View>
-        <ChevronRight color={colors.tintText} size={18} />
+        accessibilityHint="View references and read excerpts from this answer."
+        style={({ pressed }) => [styles.sourceToggle, pressed && styles.pressed]}>
+        <BookOpen color={colors.tintText} size={17} strokeWidth={1.8} />
+        <AppText tone="tint" weight="medium" style={styles.sourceToggleText}>{label}</AppText>
+        <ChevronRight color={colors.tintText} size={16} />
       </Pressable>
       {open ? (
         <Modal animationType="fade" onRequestClose={() => selected === null ? close() : setSelected(null)} statusBarTranslucent transparent visible>
           <View accessibilityViewIsModal style={styles.sourceModal}>
             <Pressable accessibilityRole="button" accessibilityLabel="Close sources" onPress={close} style={[styles.sourceBackdrop, { backgroundColor: colors.overlay }]} />
-            <SafeAreaView edges={['bottom']} style={[styles.sourceSheet, { backgroundColor: colors.background, borderColor: colors.separator }]}>
+            <SafeAreaView edges={['bottom']} style={[styles.sourceSheet, { backgroundColor: colors.background }]}>
               <View style={[styles.sourceHandle, { backgroundColor: colors.controlBorder }]} />
-              <View style={[styles.sourceSheetHeader, { borderBottomColor: colors.separator }]}>
+              <View style={styles.sourceSheetHeader}>
                 {source ? <Pressable accessibilityRole="button" accessibilityLabel="Back to sources" onPress={() => setSelected(null)} style={styles.sourceLink}><ArrowLeft color={colors.tintText} size={20} /></Pressable>
                   : null}
-                <View style={styles.sourceSheetCopy}>
-                  <AppText tone="tint" style={styles.sourceEyebrow}>{source ? `REFERENCE ${String((selected ?? 0) + 1).padStart(2, '0')}` : 'ANSWER REFERENCES'}</AppText>
-                  <AppText style={styles.sourceSheetTitle}>{source ? 'Source excerpt' : 'Sources'}</AppText>
-                  <AppText tone="secondary" style={styles.sourceSheetSubtitle}>{source ? sourceMeta(source) : `${label} retrieved for this answer`}</AppText>
-                </View>
-                <Pressable accessibilityRole="button" accessibilityLabel="Close sources" onPress={close} style={[styles.sourceClose, { backgroundColor: colors.fill }]}><X color={colors.textSecondary} size={18} /></Pressable>
+                <AppText accessibilityRole="header" weight="medium" style={styles.sourceSheetTitle}>{selected === null ? label : `Source ${selected + 1} of ${sources.length}`}</AppText>
+                <Pressable accessibilityRole="button" accessibilityLabel="Close sources" onPress={close} style={styles.sourceLink}><X color={colors.textSecondary} size={20} /></Pressable>
               </View>
               <ScrollView key={selected ?? 'list'} contentContainerStyle={styles.sourceList}>
                 {source ? <SourceExcerpt source={source} index={selected ?? 0} /> : sources.map((source, index) => <SourceRow key={`${source.document_id ?? source.doi ?? source.url ?? 'source'}-${index}`} source={source} index={index} onExcerpt={() => setSelected(index)} />)}
@@ -167,7 +161,7 @@ function ChatBubble({ message, onSelectText }: { message: ChatMessage; onSelectT
   const fromUser = message.role === 'user';
   return (
     <View style={[styles.message, fromUser ? styles.userWrap : styles.assistantWrap]}>
-      {!fromUser ? <View style={styles.responseLabel}><View style={[styles.responseDot, { backgroundColor: colors.tint }]} /><AppText tone="secondary" weight="medium" style={styles.responseName}>ARCEL</AppText></View> : null}
+      {!fromUser ? <AppText tone="tint" weight="medium" style={styles.responseName}>Arcel</AppText> : null}
       <View style={[styles.bubble, fromUser ? [styles.userBubble, { backgroundColor: colors.tintSoft }] : styles.assistantBubble]}>
         <MessageContent message={message} onSelectText={onSelectText} />
         {!fromUser && message.pending && !message.text ? <ChatProgress stage={message.progress} /> : null}
@@ -182,13 +176,21 @@ function QuickQuestions({ context, compact }: { context?: string; compact?: bool
   const { colors, sendChat } = useApp();
   return (
     <View style={styles.quickArea}>
-      {compact ? <AppText style={styles.compactWelcome}>What’s on your mind?</AppText> : <View style={styles.welcome}>
-        <AppText tone="tint" weight="medium" style={styles.eyebrow}>RESEARCH MEETS YOUR ROUTINE</AppText>
-        <AppText style={styles.welcomeTitle}>A clearer view of your training.</AppText>
-        <AppText tone="secondary" style={styles.welcomeCopy}>Ask about your week, explore the research, or work through a training decision.</AppText>
-      </View>}
-      <AppText tone="secondary" weight="medium" style={styles.quickTitle}>START WITH A QUESTION</AppText>
-      <View style={styles.quickList}>{(compact ? quickQuestions.slice(0, 2) : quickQuestions).map((question) => <Pressable accessibilityRole="button" accessibilityLabel={question} key={question} onPress={() => void sendChat(question, context)} style={({ pressed }) => [styles.quick, { borderColor: colors.controlBorder }, pressed && { backgroundColor: colors.fill }]}><AppText style={styles.quickText}>{question}</AppText><ArrowUpRight color={colors.tintText} size={18} strokeWidth={1.7} /></Pressable>)}</View>
+      {!compact ? <View style={styles.welcome}>
+        <AppText accessibilityRole="header" weight="medium" style={styles.welcomeTitle}>What’s on your mind?</AppText>
+        <AppText tone="secondary" style={styles.welcomeCopy}>Ask about your training plan or dig into the research.</AppText>
+      </View> : null}
+      <AppText tone="secondary" weight="medium" style={styles.quickTitle}>Suggested questions</AppText>
+      <View style={[styles.quickList, { backgroundColor: colors.card }]}>
+        {(compact ? quickQuestions.slice(0, 2) : quickQuestions).map((question, index) => (
+          <Pressable accessibilityRole="button" accessibilityLabel={question} accessibilityHint="Send this question to Arcel."
+            key={question} onPress={() => void sendChat(question, context)}
+            style={({ pressed }) => [styles.quick, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator }, pressed && styles.pressed]}>
+            <AppText style={styles.quickText}>{question}</AppText>
+            <ArrowUpRight color={colors.tintText} size={18} strokeWidth={1.7} />
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }
@@ -198,10 +200,16 @@ function Composer({ draft, busy, onChange, onSubmit }: { draft: string; busy: bo
   const canSend = Boolean(draft.trim()) && !busy;
   return (
     <View style={[styles.composerWrap, { backgroundColor: colors.background }]}>
-      <View style={[styles.composer, { backgroundColor: colors.card, borderColor: colors.controlBorder }]}>
-        <TextInput value={draft} onChangeText={onChange} onSubmitEditing={onSubmit} placeholder="Ask a training question…" placeholderTextColor={colors.textTertiary} style={[styles.input, { color: colors.text }]} multiline maxLength={800} accessibilityLabel="Message Arcel" />
-        <ChatModeSelector />
-        <Pressable accessibilityRole="button" accessibilityLabel="Send message" onPress={onSubmit} disabled={!canSend} style={({ pressed }) => [styles.send, { backgroundColor: canSend ? colors.strong : colors.fillStrong }, pressed && { opacity: 0.75 }]}><ArrowUp color={canSend ? colors.strongText : colors.textTertiary} size={20} strokeWidth={2} /></Pressable>
+      <View style={[styles.composer, { backgroundColor: colors.card, borderColor: colors.separator }]}>
+        <TextInput value={draft} onChangeText={onChange} onSubmitEditing={onSubmit} placeholder="Ask a training question…" placeholderTextColor={colors.textTertiary}
+          selectionColor={colors.tint} style={[styles.input, { color: colors.text }]} multiline maxLength={800} accessibilityLabel="Message Arcel" />
+        <View style={styles.composerActions}>
+          <ChatModeSelector />
+          <Pressable accessibilityRole="button" accessibilityLabel="Send message" accessibilityState={{ disabled: !canSend }}
+            onPress={onSubmit} disabled={!canSend} style={({ pressed }) => [styles.send, { backgroundColor: canSend ? colors.strong : colors.fill }, pressed && styles.pressed]}>
+            <ArrowUp color={canSend ? colors.strongText : colors.textTertiary} size={20} strokeWidth={2} />
+          </Pressable>
+        </View>
       </View>
       <AppText tone="secondary" style={styles.disclaimer}>Training guidance, not medical care.</AppText>
     </View>
@@ -212,9 +220,9 @@ type WindowControls = { compact?: boolean; onExpand?: () => void; onClose?: () =
 
 function ChatHeader({ onMenu, onOptions, compact, onExpand, onClose }: WindowControls & { onMenu: () => void; onOptions: () => void }) {
   const { colors, chatTitle, activeConversationId } = useApp();
-  return <View style={[styles.header, compact && styles.compactHeader, { borderBottomColor: colors.separator }]}>
-    {!compact ? <Pressable accessibilityRole="button" accessibilityLabel="Open conversations" onPress={onMenu} style={[styles.headerButton, { borderColor: colors.controlBorder }]}><Menu color={colors.text} size={21} strokeWidth={1.7} /></Pressable> : null}
-    <View style={styles.headerCopy}><AppText tone="secondary" style={styles.subtitle}>TRAINING ASSISTANT</AppText><AppText weight="medium" style={[styles.title, compact && styles.compactTitle]} numberOfLines={compact ? 1 : 2}>{chatTitle}</AppText></View>
+  return <View style={[styles.header, compact && styles.compactHeader]}>
+    {!compact ? <Pressable accessibilityRole="button" accessibilityLabel="Open conversations" onPress={onMenu} style={styles.headerButton}><Menu color={colors.text} size={21} strokeWidth={1.7} /></Pressable> : null}
+    <AppText accessibilityRole="header" weight="medium" style={styles.title} numberOfLines={compact ? 1 : 2}>{chatTitle}</AppText>
     {compact ? <Pressable accessibilityRole="button" accessibilityLabel="Expand chat" onPress={onExpand} style={styles.headerButton}><Maximize2 color={colors.text} size={19} /></Pressable>
       : activeConversationId ? <Pressable accessibilityRole="button" accessibilityLabel="Conversation options" onPress={onOptions} style={styles.headerButton}><MoreHorizontal color={colors.text} size={22} /></Pressable> : null}
     {onClose ? <Pressable accessibilityRole="button" accessibilityLabel="Close chat" onPress={onClose} style={styles.headerButton}><X color={colors.textSecondary} size={21} /></Pressable> : null}
@@ -308,85 +316,72 @@ export default function ChatScreen({ compact, onExpand, onClose }: WindowControl
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: { minHeight: 92, paddingHorizontal: 22, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', gap: 14, borderBottomWidth: StyleSheet.hairlineWidth },
-  compactHeader: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 6, gap: 4 },
-  compactTitle: { fontSize: 17, lineHeight: 23 },
-  compactWelcome: { fontSize: 24, lineHeight: 30, letterSpacing: -0.6 },
-  compactMessages: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 18, gap: 20 },
-  headerButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: 'transparent' },
-  headerCopy: { flex: 1 },
-  title: { fontSize: 21, lineHeight: 27, letterSpacing: -0.6, marginTop: 3 },
-  subtitle: { fontSize: 9, lineHeight: 13, letterSpacing: 1.4 },
-  messages: { paddingHorizontal: 24, paddingTop: 28, paddingBottom: 28, gap: 28, flexGrow: 1 },
+  pressed: { opacity: 0.68 },
+  header: { minHeight: 56, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  compactHeader: { minHeight: 48, paddingLeft: 20 },
+  headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  title: { flex: 1, fontSize: 18, lineHeight: 24, letterSpacing: -0.4 },
+  messages: { width: '100%', maxWidth: 640, alignSelf: 'center', padding: 20, gap: 22, flexGrow: 1 },
+  compactMessages: { paddingVertical: 12, gap: 16 },
   message: { maxWidth: '100%' },
   userWrap: { alignSelf: 'flex-end', alignItems: 'flex-end', maxWidth: '90%' },
   assistantWrap: { alignSelf: 'stretch', alignItems: 'flex-start' },
-  responseLabel: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 12 },
-  responseDot: { width: 5, height: 5, borderRadius: 3 },
-  responseName: { fontSize: 10, lineHeight: 14, letterSpacing: 1.6 },
+  responseName: { fontSize: 13, lineHeight: 18, marginBottom: 6 },
   bubble: { minHeight: 32, maxWidth: '100%' },
-  userBubble: { borderRadius: 20, borderBottomRightRadius: 6, paddingHorizontal: 17, paddingVertical: 13 },
+  userBubble: { borderRadius: radius.card, borderBottomRightRadius: 6, paddingHorizontal: 16, paddingVertical: 12 },
   assistantBubble: { alignSelf: 'stretch' },
   messageText: { fontSize: 15, lineHeight: 23 },
-  basis: { fontSize: 11, lineHeight: 17, marginTop: 12 },
-  sources: { alignSelf: 'stretch', marginTop: 20 },
-  sourceToggle: { minHeight: 76, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  sourceToggleIcon: { width: 42, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  sourceToggleCopy: { flex: 1, gap: 4 },
-  sourceToggleText: { fontSize: 15, lineHeight: 20 },
-  sourceToggleHint: { fontSize: 11, lineHeight: 16 },
+  basis: { fontSize: 12, lineHeight: 18, marginTop: 10 },
+  sources: { marginTop: 4 },
+  sourceToggle: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sourceToggleText: { fontSize: 14, lineHeight: 20 },
   sourceModal: { flex: 1, justifyContent: 'flex-end' },
   sourceBackdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-  sourceSheet: { maxHeight: '86%', borderTopLeftRadius: 28, borderTopRightRadius: 28, borderTopWidth: StyleSheet.hairlineWidth, paddingBottom: 18 },
-  sourceHandle: { alignSelf: 'center', width: 32, height: 3, borderRadius: 2, marginTop: 10 },
-  sourceSheetHeader: { minHeight: 114, paddingVertical: 18, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 22 },
-  sourceSheetCopy: { flex: 1 },
-  sourceEyebrow: { fontSize: 9, lineHeight: 14, letterSpacing: 1.4 },
-  sourceSheetTitle: { fontSize: 27, lineHeight: 34, letterSpacing: -0.9, marginTop: 4 },
-  sourceSheetSubtitle: { marginTop: 4, fontSize: 11, lineHeight: 16 },
-  sourceClose: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  sourceList: { padding: 18, gap: 12 },
-  sourceRow: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 20, overflow: 'hidden' },
-  sourceRowHeading: { minHeight: 62, paddingHorizontal: 20, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  sourceSheet: { width: '100%', maxWidth: 640, alignSelf: 'center', maxHeight: '86%', borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  sourceHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginTop: 10 },
+  sourceSheetHeader: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 20, paddingRight: 8 },
+  sourceEyebrow: { fontSize: 11, lineHeight: 16, letterSpacing: 0.8, flexShrink: 1 },
+  sourceSheetTitle: { flex: 1, fontSize: 20, lineHeight: 26, letterSpacing: -0.4 },
+  sourceList: { paddingHorizontal: 20, paddingBottom: 20, gap: 12 },
+  sourceRow: { borderRadius: radius.card, padding: 16, paddingBottom: 6 },
+  sourceRowHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   sourceKind: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sourceRowBody: { padding: 20 },
-  sourceNumber: { fontSize: 28, lineHeight: 34, fontVariant: ['tabular-nums'], letterSpacing: -1.4 },
-  sourceTitle: { fontSize: 21, lineHeight: 28, letterSpacing: -0.5 },
-  sourceMeta: { flexShrink: 1, fontSize: 10, lineHeight: 15, letterSpacing: 0.5 },
-  sourcePreviewWrap: { borderLeftWidth: 2, paddingLeft: 12, marginTop: 18 },
-  sourcePreview: { fontSize: 12, lineHeight: 20 },
-  sourceRowActions: { marginTop: 22, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  sourceReadButton: { flex: 1, borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sourceActionText: { fontSize: 12, lineHeight: 18, flexShrink: 1 },
+  sourceRowBody: { gap: 8, marginTop: 8 },
+  sourceNumber: { fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
+  sourceTitle: { fontSize: 17, lineHeight: 23, letterSpacing: -0.3 },
+  sourceMeta: { flexShrink: 1, fontSize: 12, lineHeight: 17 },
+  sourcePreview: { fontSize: 13, lineHeight: 20 },
+  sourceRowActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  sourceReadButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 4 },
+  sourceActionText: { fontSize: 14, lineHeight: 20, flexShrink: 1 },
   sourceLink: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  sourceOpenButton: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 22, flexShrink: 0 },
+  sourceOpenButton: { marginRight: -10 },
   sourceExcerptButton: { minHeight: 44, justifyContent: 'center' },
-  sourceExcerpt: { gap: 16 },
-  sourceDocument: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, padding: 22 },
-  sourceDocumentHeading: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 22 },
-  sourceDocumentIcon: { width: 46, height: 54, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  sourceDocumentMeta: { flex: 1, fontSize: 11, lineHeight: 17 },
-  sourceExcerptTitle: { fontSize: 25, lineHeight: 33, letterSpacing: -0.7 },
-  sourceOriginalLink: { fontSize: 11, lineHeight: 18, marginTop: 12 },
-  sourceOriginalButton: { minHeight: 52, paddingTop: 12, marginTop: 18, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  sourcePassage: { borderRadius: 20, padding: 22, gap: 20 },
-  sourcePassageHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  sourceExcerptText: { fontSize: 15, lineHeight: 26 },
-  quickArea: { gap: 16 },
-  welcome: { gap: 16, paddingTop: 14, paddingBottom: 24 },
-  eyebrow: { fontSize: 9, lineHeight: 14, letterSpacing: 1.5 },
-  welcomeTitle: { fontSize: 36, lineHeight: 42, letterSpacing: -1.5, maxWidth: 330 },
-  welcomeCopy: { fontSize: 14, lineHeight: 23, maxWidth: 330 },
-  quickTitle: { fontSize: 10, lineHeight: 15, letterSpacing: 1.3 },
-  quickList: { gap: 0 },
-  quick: { minHeight: 70, paddingVertical: 17, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', gap: 16 },
-  quickText: { fontSize: 13, lineHeight: 20, flex: 1 },
-  historyNotice: { padding: 16, borderRadius: 16 },
+  sourceExcerpt: { gap: 20 },
+  sourceDocument: { borderRadius: radius.card, padding: 16 },
+  sourceDocumentHeading: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
+  sourceDocumentMeta: { flex: 1, fontSize: 13, lineHeight: 18 },
+  sourceExcerptTitle: { fontSize: 21, lineHeight: 27, letterSpacing: -0.5 },
+  sourceOriginalLink: { fontSize: 13, lineHeight: 19, marginTop: 8 },
+  sourceOriginalButton: { minHeight: 44, paddingTop: 8, marginTop: 12, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  sourcePassage: { gap: 10 },
+  sourcePassageHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sourceExcerptText: { fontSize: 15, lineHeight: 25 },
+  quickArea: { gap: 10 },
+  welcome: { gap: 8, paddingTop: 8, paddingBottom: 16 },
+  welcomeTitle: { fontSize: 28, lineHeight: 35, letterSpacing: -0.8 },
+  welcomeCopy: { fontSize: 15, lineHeight: 22 },
+  quickTitle: { fontSize: 14, lineHeight: 20 },
+  quickList: { paddingHorizontal: 16, borderRadius: radius.card },
+  quick: { minHeight: 52, paddingVertical: 13, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  quickText: { fontSize: 14, lineHeight: 21, flex: 1 },
+  historyNotice: { padding: 16, borderRadius: radius.card },
   historyNoticeText: { fontSize: 13, lineHeight: 20 },
   historyMore: { minHeight: 44, justifyContent: 'center', alignSelf: 'center' },
-  composerWrap: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: Platform.OS === 'ios' ? 5 : 12 },
-  composer: { minHeight: 112, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 8, padding: 10 },
-  input: { flexBasis: '100%', minWidth: 0, minHeight: 40, maxHeight: 104, fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, paddingHorizontal: 6, paddingTop: 7, paddingBottom: 7 },
-  send: { width: 44, height: 44, marginLeft: 'auto', borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  disclaimer: { fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 8 },
+  composerWrap: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 8, paddingBottom: Platform.OS === 'ios' ? 5 : 12 },
+  composer: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, gap: 4, padding: 8 },
+  input: { minHeight: 40, maxHeight: 104, fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, paddingHorizontal: 8, paddingVertical: 8 },
+  composerActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  disclaimer: { fontSize: 11, lineHeight: 16, textAlign: 'center', marginTop: 6 },
 });
