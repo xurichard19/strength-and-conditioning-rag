@@ -14,6 +14,7 @@ test('bottom tabs retain Plans and remove Chat', () => {
     react, 'react/jsx-runtime': runtime, 'react-native': native,
     'expo-router/js-top-tabs': { TopTabs: { Screen: 'tab' } },
     '@/components/glass-tab-bar': { default: 'glass-bar', __esModule: true },
+    '@/components/tab-bar-items': { TabBlob: 'blob', TabIcon: 'icon' },
     '@/components/ui': { TabDockContext: 'tab-dock' },
     'lucide-react-native': {}, 'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: 0 }) },
     '@/design/tokens': { fonts: {} }, '@/state/app-context': { useApp: () => app },
@@ -21,6 +22,8 @@ test('bottom tabs retain Plans and remove Chat', () => {
   const tree = Tabs();
   assert.deepEqual(nodes(tree).filter(node => node.type === 'tab').map(node => node.props.name),
     ['today', 'week', 'plans', 'progress', 'you']);
+  assert.deepEqual(nodes(tree).filter(node => node.type === 'tab').map(node => node.props.options.title),
+    ['Today', 'Calendar', 'Plans', 'Progress', 'You'], 'icon-only tabs keep a name for screen readers');
   assert.equal(tree.type, 'tab-dock');
   assert.equal(tree.props.value, true);
   assert.equal(tree.props.children.props.screenOptions.swipeEnabled, true);

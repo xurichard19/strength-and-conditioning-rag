@@ -1,11 +1,16 @@
-import { TopTabs, type MaterialTopTabBarProps } from 'expo-router/js-top-tabs';
-import { CalendarDays, ChartNoAxesCombined, Layers, Sparkles, UserRound } from 'lucide-react-native';
-import { StyleSheet, type ColorValue } from 'react-native';
+import { TopTabs, type MaterialTopTabBarProps, type MaterialTopTabNavigationOptions } from 'expo-router/js-top-tabs';
+import { StyleSheet } from 'react-native';
 
 import GlassTabBar from '@/components/glass-tab-bar';
+import { TabBlob, TabIcon } from '@/components/tab-bar-items';
 import { TabDockContext } from '@/components/ui';
-import { fonts } from '@/design/tokens';
 import { useApp } from '@/state/app-context';
+
+// Icons only. tabBarLabel renders nothing, but the title still names each tab for screen readers.
+const tab = (title: string, name: Parameters<typeof TabIcon>[0]['name']): MaterialTopTabNavigationOptions => ({
+  title,
+  tabBarIcon: ({ color, focused }) => <TabIcon name={name} color={color} focused={focused} />,
+});
 
 export default function TabsLayout() {
   const { colors } = useApp();
@@ -15,19 +20,21 @@ export default function TabsLayout() {
         swipeEnabled: true,
         lazy: false,
         tabBarShowIcon: true,
-        tabBarActiveTintColor: colors.tintText,
-        tabBarInactiveTintColor: colors.textTertiary,
+        tabBarLabel: () => null,
+        tabBarActiveTintColor: colors.strongText,
+        tabBarInactiveTintColor: colors.text,
         sceneStyle: { backgroundColor: colors.background },
-        tabBarIndicatorStyle: { backgroundColor: colors.tintSoft, height: 56, top: 4, borderRadius: 28, marginHorizontal: 4 },
-        tabBarLabelStyle: styles.label,
+        tabBarIndicator: ({ state, position, getTabWidth, direction }) => (
+          <TabBlob state={state} position={position} getTabWidth={getTabWidth} direction={direction} color={colors.strong} />
+        ),
         tabBarItemStyle: styles.item,
         tabBarStyle: styles.bar,
       }}>
-        <TopTabs.Screen name="today" options={{ title: 'Today', tabBarIcon: ({ color }: { color: ColorValue }) => <Sparkles color={color} size={22} strokeWidth={1.85} /> }} />
-        <TopTabs.Screen name="week" options={{ title: 'Calendar', tabBarIcon: ({ color }: { color: ColorValue }) => <CalendarDays color={color} size={22} strokeWidth={1.85} /> }} />
-        <TopTabs.Screen name="plans" options={{ title: 'Plans', tabBarIcon: ({ color }: { color: ColorValue }) => <Layers color={color} size={22} strokeWidth={1.85} /> }} />
-        <TopTabs.Screen name="progress" options={{ title: 'Progress', tabBarIcon: ({ color }: { color: ColorValue }) => <ChartNoAxesCombined color={color} size={22} strokeWidth={1.85} /> }} />
-        <TopTabs.Screen name="you" options={{ title: 'You', tabBarIcon: ({ color }: { color: ColorValue }) => <UserRound color={color} size={22} strokeWidth={1.85} /> }} />
+        <TopTabs.Screen name="today" options={tab('Today', 'today')} />
+        <TopTabs.Screen name="week" options={tab('Calendar', 'calendar')} />
+        <TopTabs.Screen name="plans" options={tab('Plans', 'plans')} />
+        <TopTabs.Screen name="progress" options={tab('Progress', 'progress')} />
+        <TopTabs.Screen name="you" options={tab('You', 'you')} />
       </TopTabs>
     </TabDockContext>
   );
@@ -35,6 +42,5 @@ export default function TabsLayout() {
 
 const styles = StyleSheet.create({
   bar: { height: 64, backgroundColor: 'transparent', elevation: 0, shadowOpacity: 0 },
-  item: { height: 64, paddingVertical: 8, paddingHorizontal: 0 },
-  label: { fontFamily: fonts.medium, fontSize: 11, lineHeight: 15, letterSpacing: 0, textTransform: 'none' },
+  item: { minHeight: 64, padding: 0 },
 });

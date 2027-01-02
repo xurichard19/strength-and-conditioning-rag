@@ -25,7 +25,7 @@ export default function GlassTabBar(props: MaterialTopTabBarProps) {
 }
 
 const styles = StyleSheet.create({
-  dock: { position: 'absolute', height: 64, borderRadius: 32, shadowColor: '#000', shadowOpacity: 0.16,
-    shadowOffset: { width: 0, height: 6 }, shadowRadius: 18, elevation: 8 },
+  dock: { position: 'absolute', height: 64, borderRadius: 32, shadowColor: '#000', shadowOpacity: 0.14,
+    shadowOffset: { width: 0, height: 8 }, shadowRadius: 12, elevation: 8 },
   surface: { borderRadius: 32, overflow: 'hidden' },
 });
