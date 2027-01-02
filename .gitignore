@@ -54,3 +54,6 @@ dist-ssr
 
 # local database/tunnel runtime files and credentials
 .local-dev/
+
+CLAUDE.md
+AGENTS.md
